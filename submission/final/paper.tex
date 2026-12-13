@@ -1,0 +1,254 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{microtype}
+\usepackage{url}
+
+\title{Condition-Number-Adaptive Muon and Fixed Spectral Transforms:\\
+An Exploratory Study of Language-Model Training}
+\author{Junhui Shi}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Muon orthogonalizes matrix updates, motivating the question of whether
+preserving or modifying their singular-value spectrum can improve language
+model training.  We summarize previously recorded experiments on FineWeb10B,
+without running new trials.  In an initial 124M-parameter GPT experiment,
+condition-number-adaptive Muon ended at validation loss 3.7021 versus 3.2776
+for Muon and used 18.2\% more logged time per step; differing schedules and
+single runs preclude a causal attribution.  In separate six-layer GPT trials,
+five paired seeds at 100 and 500 steps gave lower validation loss for several
+fixed transforms relative to their own baselines.  For power
+$\alpha=0.9375$, the mean candidate-minus-baseline difference changed from
+$+0.000565$ at 100 steps to $-0.040974$ at 500.  Because baselines and
+implementations differ across experiment families, these findings do not
+establish superiority to a common practical Muon or AdamW baseline.
+\end{abstract}
+
+\section{Overview}
+This project studies how a matrix optimizer's update spectrum relates to
+language-model validation loss.  The original condition-number-adaptive
+proposal did not outperform the recorded Muon run, and the analysis shifted
+to fixed spectral transformations in a smaller, controlled testbed.  The
+strongest supported conclusion is conditional: several selected transforms
+improved on their \emph{own} matched-seed reference at short budgets, but
+baseline differences, limited tuning, and incomplete diagnostics prevent an
+overall optimizer ranking.
+
+\section{Summary}
+We revisit an adaptive optimizer pilot and existing fixed-transform screening
+and confirmation results.  We compare paired validation-loss differences at
+100 and 500 steps, describe the dataset and model revisions, and distinguish
+these controlled small-model comparisons from unpaired 124M-parameter
+speedruns.  Our recommendation is to treat fixed transforms as candidates for
+further study, not established replacements for Muon or AdamW.
+
+\section{Project Description}
+\subsection{Motivation and aims}
+Muon applies an approximate polar transformation to momentum matrices for
+hidden-layer updates~\cite{muon}; AdamW is a widely used adaptive
+baseline~\cite{adamw}.  The project initially asked whether the degree of
+orthogonalization could adapt to an estimated condition number while retaining
+competitive throughput.  After an unfavorable, confounded pilot, the final
+question became: \emph{for a small GPT trained on FineWeb10B, do selected
+fixed spectral transforms change validation loss relative to their
+experiment-specific reference at a fixed training budget?}
+
+For each paired comparison, the null is zero mean candidate-minus-baseline
+loss; the directional research hypothesis is a negative difference.
+Additional aims are to examine budget dependence and document which
+conclusions the existing runs cannot support.  Prior work motivating the
+study includes the Muon implementation and the spectral-dynamics discussion
+in the process notebook~\cite{muon,spectral}.
+
+\subsection{Data}
+FineWeb is a filtered and deduplicated web-text corpus derived from Common
+Crawl~\cite{fineweb}; its dataset card and the benchmark data preparation are
+available online~\cite{finewebcard,modded}.  These experiments used
+GPT-2-tokenized FineWeb10B binary shards; the paired confirmation recorded
+33 training shards and validation shard 0, with 1,048,576 validation tokens
+per evaluation.  For the 100- and 500-step trials, a global batch of 512
+sequences of length 1,024 corresponds to approximately 52.4 million and
+262.1 million training tokens, respectively; the full available FineWeb10B
+corpus is larger.
+
+The notebook's exploratory data analysis used document-length, punctuation,
+metadata, quality-score, embedding, and clustering summaries to inspect
+possible data issues; no observations were removed in the reported
+confirmation analysis.  In a separate ordered 10,000-document sample,
+3,069 documents lacked terminal sentence punctuation; this heuristic does not
+prove truncation or imply biased gradients.  Document-embedding spectra and
+singleton-cluster cohesion likewise do not establish training-gradient
+geometry or semantic quality.
+
+\section{Methods}
+\subsection{Models and optimizer revisions}
+The original pilot used a 124M-parameter, 12-layer GPT-style decoder.  The
+adaptive implementation estimated a condition-number proxy from spectral
+moments of each momentum block, then selected an exponent to interpolate
+between a momentum-like and a polar update using a polynomial fractional-power
+approximation.  Its recorded defaults used $\kappa_0=10$, polynomial degree
+32, and spectral floor 0.01.  The proxy may miss small singular values; its
+error, selected exponent, and polynomial approximation were not validated
+against exact singular value decompositions (SVDs) for these runs.  The
+optimizer stored exponent values but did not log per-layer $\alpha$ and
+$\widehat\kappa$ trajectories, so the results cannot explain the adaptive
+rule's failure.  The identity $\alpha=1$ corresponds to a polar transform
+in the ideal formula, but an end-to-end equivalence check against the
+practical Muon implementation is not established by these results.
+
+The revision uses a six-layer, six-head GPT of width 384 and sequence length
+1,024.  For a Frobenius-normalized momentum block
+$M=U\operatorname{diag}(\sigma)V^\top$, the exact-SVD studies considered:
+linear interpolation $(1-\alpha)\sigma_i+\alpha$ on active directions;
+upper clipping at twice the median active singular value; selective flattening
+of the top 25\%; and top-25\% low-rank orthogonalization, which zeros the
+remaining directions.  Active singular values exceed $10^{-7}$, and nonzero
+output blocks are rescaled to a Frobenius norm of
+$\sqrt{\min(m,n)}$.  Exact SVD is used even for the low-rank experiment, so
+the results do not demonstrate a cheaper low-rank algorithm.  A separate
+power family uses regularized eigendecomposition, not this exact-SVD
+implementation; its $\alpha=1$ reference is therefore not interchangeable
+with the exact-SVD reference.
+
+\subsection{Evaluation and statistical analysis}
+The initial comparisons were unpaired single runs.  The small-model screening
+was exploratory; selected candidates were then evaluated in independent
+100- and 500-step runs from scratch using paired seeds 2--6 and a shared
+validation shard.  The confirmation used an NVIDIA RTX 4090, PyTorch
+2.8.0+cu128, global batch 512, device batch 8, validation every 25 steps, and
+a 10-step warmdown.  The reported intervals are two-sided paired Student-$t$
+intervals with Bonferroni adjustment for 12 comparisons, using
+full-precision final losses; differences in Table~\ref{tab:paired} are
+candidate minus the corresponding reference.  Five seeds measure variation
+across these initializations, not across validation datasets, and the
+intervals depend on the paired-$t$ assumptions.
+
+\section{Results}
+\subsection{Original adaptive pilot}
+The notebook's initial single-run results were 3.2790 for AdamW after 9,536
+steps, 3.2776 for Muon after 6,200, and 3.7021 for adaptive Muon after
+6,200.  Logged average step times were 1,154.05, 1,191.35, and 1,408.53 ms,
+respectively, excluding the first ten steps, validation, and checkpointing.
+The adaptive result was 13.0\% higher in loss and 18.2\% slower per logged
+step than Muon.  AdamW's budget differs, and the recorded scripts specify a
+10-step adaptive warmdown versus 1,800 for Muon, as well as momentum
+differences; command-line schedule overrides were not recorded.  Consequently
+the gap cannot be attributed to the adaptive spectral rule alone.
+
+\subsection{Paired fixed-transform confirmation}
+Table~\ref{tab:paired} reports the existing selected-candidate comparisons.
+At 500 steps the four non-power candidates and power $\alpha=0.9375$ have
+adjusted intervals below their respective references; power $\alpha=1.0625$
+has an interval above its reference.  At 100 steps $\alpha=0.9375$ is instead
+above its reference, and the $\alpha=1.0625$ interval crosses zero.
+Figure~\ref{fig:paired} reproduces the saved notebook figure.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Mean paired candidate-minus-reference validation-loss differences
+and Bonferroni-adjusted 95\% intervals; five seeds per comparison.  Each row
+has its own reference, so differences are not a common-baseline ranking.}
+\label{tab:paired}
+\begin{tabular}{@{}lllrr@{}}
+\toprule
+Candidate & Reference & Steps & Difference & 95\% interval \\
+\midrule
+Linear $\alpha=0.25$ & linear $\alpha=1$ & 100 & $-0.00185$ & $[-0.00299,-0.00070]$ \\
+Upper clip $2\times$ median & exact Muon & 100 & $-0.01084$ & $[-0.01163,-0.01005]$ \\
+Selective top 25\% & all directions & 100 & $-0.01189$ & $[-0.01338,-0.01041]$ \\
+Low-rank top 25\% & top 100\% & 100 & $-0.01173$ & $[-0.01321,-0.01026]$ \\
+Power $\alpha=0.9375$ & power $\alpha=1$ & 100 & $+0.00056$ & $[+0.00016,+0.00097]$ \\
+Power $\alpha=1.0625$ & power $\alpha=1$ & 100 & $-0.00021$ & $[-0.00064,+0.00021]$ \\
+\midrule
+Linear $\alpha=0.25$ & linear $\alpha=1$ & 500 & $-0.19245$ & $[-0.22747,-0.15743]$ \\
+Upper clip $2\times$ median & exact Muon & 500 & $-0.10294$ & $[-0.12996,-0.07593]$ \\
+Selective top 25\% & all directions & 500 & $-0.17134$ & $[-0.20266,-0.14003]$ \\
+Low-rank top 25\% & top 100\% & 500 & $-0.17029$ & $[-0.20211,-0.13848]$ \\
+Power $\alpha=0.9375$ & power $\alpha=1$ & 500 & $-0.04097$ & $[-0.04924,-0.03271]$ \\
+Power $\alpha=1.0625$ & power $\alpha=1$ & 500 & $+0.04685$ & $[+0.03631,+0.05739]$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{paired_intervals.png}
+\caption{Saved notebook visualization of paired differences and adjusted
+intervals at the two budgets; the panels use different horizontal scales.}
+\label{fig:paired}
+\end{figure}
+
+The 500-step exact-SVD linear reference has a mean loss of approximately
+5.4430, compared with approximately 5.1999 for the separate power
+$\alpha=1$ reference, using rounded logs.  The linear candidate is therefore
+approximately 5.2505 despite its $-0.19245$ within-family difference.
+These numbers expose baseline sensitivity, but differing implementations,
+schedules, and other settings make cross-family comparisons descriptive,
+not a controlled ranking.
+
+Separate A100 speedruns recorded final losses of 3.2790 for AdamW,
+3.2789 for Muon, 3.6825 for adaptive Muon, and 3.6409 for fixed
+$\alpha=0.9375$; the AdamW run used 9,536 steps and the others 6,200.
+Seeds were not explicitly set and the runs were separate launches.
+These figures are distinct from the original pilot and do not supply a
+matched 124M comparison of the fixed candidates with AdamW or practical
+Newton--Schulz Muon.
+
+\section{Limitations and reproducibility}
+Candidates were selected using earlier exploratory sweeps, then assessed on
+different seeds but the same validation shard; results remain conditional on
+that dataset, implementation, budget, and limited learning-rate tuning.
+The published confirmation records are at commit
+\href{https://github.com/jhshi1879/condition-number-adaptive-muon/commit/b490423a817b7d19807a4f20c865b886d808447d}{\texttt{b490423a817b}};
+speedrun records are at
+\href{https://github.com/jhshi1879/condition-number-adaptive-muon/commit/313e8994e0f13c79a6bb36bc4ead74ced1872ea3}{\texttt{313e8994e0f1}}.
+The notebook reports SHA-256 hashes for sources staged from a dirty working
+tree, which the result commit alone does not reconstruct.  The accompanying
+archive includes local copies of the 15 named source files, verified against
+those hashes; it does not include the dataset or guarantee a complete runtime
+environment.  Hardware nondeterminism, missing shard
+checksums, absent layerwise diagnostics, and unvalidated estimator and
+polynomial errors further limit reproducibility and interpretation.
+
+Future work could match schedules, momentum, tuning budgets, token budgets,
+and seeds against AdamW and practical Muon; validate the approximate
+transform against exact SVD; and record per-layer $\alpha$ and
+$\widehat\kappa$.  Those experiments were not performed for this report.
+
+\section{Conclusion}
+The existing evidence does not establish that condition-number-adaptive Muon
+improves on Muon: its pilot was worse under a confounded configuration, and
+the measurements needed to diagnose it were not logged.  Fixed spectral
+transforms show promising within-family, short-budget differences across five
+paired seeds, including a budget-dependent reversal for one power exponent.
+The appropriate recommendation is to retain these as exploratory candidates
+and avoid claims of a general or practical optimizer advantage until common,
+matched baselines and additional validation are available.
+
+\begin{thebibliography}{9}
+\bibitem{muon} K. Jordan et al. \emph{Muon: An optimizer for hidden layers
+in neural networks}. 2024. \url{https://kellerjordan.github.io/posts/muon/}.
+\bibitem{adamw} I. Loshchilov and F. Hutter. \emph{Decoupled Weight Decay
+Regularization}. arXiv:1711.05101, 2017.
+\bibitem{spectral} P. Beneventano, M. Abdelmoneum, and T. Poggio.
+\emph{The Spectral Dynamics and Noise Geometry of Muon}. arXiv:2606.08388,
+2026.
+\bibitem{fineweb} G. Penedo et al. \emph{The FineWeb Datasets: Decanting
+the Web for the Finest Text Data at Scale}. NeurIPS Datasets and Benchmarks,
+2024.
+\bibitem{finewebcard} HuggingFaceFW. \emph{FineWeb dataset card}.
+\url{https://huggingface.co/datasets/HuggingFaceFW/fineweb}.
+\bibitem{modded} K. Jordan et al. \emph{modded-nanogpt}.
+\url{https://github.com/KellerJordan/modded-nanogpt}.
+\end{thebibliography}
+\end{document}
