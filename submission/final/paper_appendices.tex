@@ -1,0 +1,269 @@
+\newcommand{\savedplot}[3][0.46\textheight]{%
+  \par\medskip\noindent
+  \begin{minipage}{\linewidth}
+    \centering
+    \captionsetup{hypcap=false}
+    \includegraphics[width=\linewidth,height=#1,keepaspectratio]{notebook_figures/#2}
+    \captionof{figure}{#3}
+  \end{minipage}\par\medskip
+}
+
+\section{Original Pilot: Training Curves and Timing}
+These saved curves preserve the original pilot, including the unfavorable
+adaptive run.  The three runs were unpaired; AdamW used a different step
+budget and the recorded Muon and adaptive configurations differed in
+warmdown and momentum.  Timing excludes the first ten steps, validation,
+and checkpointing.  Consequently neither the loss difference nor the timing
+is a controlled estimate of the adaptive spectral rule's effect.
+
+\savedplot{cell_09_0.png}{Original pilot training-loss trajectories.}
+\savedplot{cell_10_0.png}{Original pilot validation-loss trajectories.}
+\savedplot{cell_12_0.png}{Original pilot per-step duration comparison.}
+
+\clearpage
+\section{Exploratory Spectral Screens}
+The following tables and plots reproduce all four saved seed-0,
+100-step screens.  Each table reports final validation loss and the
+recorded trial wall time, not paired uncertainty or end-to-end production
+throughput.  The 28 configurations were used for exploration and candidate
+selection; the later confirmation uses different seeds but the same
+validation shard.
+
+\subsection{Linear interpolation}
+\begin{center}
+\small
+\begin{tabular}{lrr}
+\toprule
+Interpolation $\alpha$ & Final loss & Seconds \\
+\midrule
+0 & 5.925003529 & 789.41 \\
+0.25 & 5.904471874 & 735.69 \\
+0.5 & 5.905240536 & 729.56 \\
+0.75 & 5.906167507 & 724.18 \\
+1 & 5.906872272 & 725.97 \\
+1.25 & 5.907358170 & 721.43 \\
+1.5 & 5.907796860 & 721.76 \\
+2 & 5.908371449 & 721.55 \\
+\bottomrule
+\end{tabular}
+\end{center}
+Here $\alpha=1$ is the exact-SVD reference, not the practical
+Newton--Schulz Muon baseline.  The intermediate setting $0.25$ had the
+lowest saved final loss; extrapolations above $1$ were worse than the
+reference in this screen.
+
+\savedplot{cell_18_0.png}{Linear interpolation: validation loss by step.}
+\savedplot{cell_19_0.png}{Linear interpolation: final validation losses.}
+\savedplot{cell_20_0.png}{Linear interpolation: trial wall times.}
+\savedplot{cell_21_0.png}{Linear interpolation: last-microbatch training loss by step.}
+\savedplot{cell_22_0.png}{Linear interpolation: final validation loss versus trial wall time.}
+
+\subsection{Singular-value clipping}
+\begin{center}
+\small
+\begin{tabular}{lrr}
+\toprule
+Configuration & Final loss & Seconds \\
+\midrule
+Momentum & 5.925015926 & 722.74 \\
+Exact Muon & 5.906845093 & 725.07 \\
+Lower $0.5\times$ median & 5.924998283 & 724.31 \\
+Lower $1\times$ median & 5.924961567 & 723.47 \\
+Lower $2\times$ median & 5.924919128 & 723.39 \\
+Upper $0.5\times$ median & 5.903738976 & 722.66 \\
+Upper $1\times$ median & 5.899913788 & 722.20 \\
+Upper $2\times$ median & 5.895493984 & 722.84 \\
+\bottomrule
+\end{tabular}
+\end{center}
+The upper-clipping candidates outperformed the exact-SVD reference in this
+single seed; the lower-clipping candidates did not.  This does not imply
+that clipping generally outperforms practical Muon.
+
+\savedplot{cell_29_0.png}{Singular-value clipping: validation loss by step.}
+\savedplot{cell_30_0.png}{Singular-value clipping: final validation losses.}
+\savedplot{cell_31_0.png}{Singular-value clipping: trial wall times.}
+\savedplot{cell_32_0.png}{Singular-value clipping: last-microbatch training loss by step.}
+\savedplot{cell_33_0.png}{Singular-value clipping: final validation loss versus trial wall time.}
+
+\subsection{Selective transformation}
+\begin{center}
+\small
+\begin{tabular}{lrr}
+\toprule
+Configuration & Final loss & Seconds \\
+\midrule
+Momentum & 5.925014019 & 720.70 \\
+Top 25\% & 5.894187927 & 720.89 \\
+Top 50\% & 5.897603512 & 721.56 \\
+Bottom 25\% & 5.943700314 & 721.65 \\
+Bottom 50\% & 5.943418503 & 721.41 \\
+All 100\% & 5.906872749 & 721.44 \\
+\bottomrule
+\end{tabular}
+\end{center}
+Both bottom-selective settings were worse than momentum and the all-direction
+reference, while both top-selective settings were better in this screen.
+Selection is by singular-value ordering, not by an independently measured
+causal importance of a direction.
+
+\savedplot{cell_40_0.png}{Selective transformation: validation loss by step.}
+\savedplot{cell_41_0.png}{Selective transformation: final validation losses.}
+\savedplot{cell_42_0.png}{Selective transformation: trial wall times.}
+\savedplot{cell_43_0.png}{Selective transformation: last-microbatch training loss by step.}
+\savedplot{cell_44_0.png}{Selective transformation: final validation loss versus trial wall time.}
+
+\subsection{Low-rank orthogonalization}
+\begin{center}
+\small
+\begin{tabular}{lrr}
+\toprule
+Configuration & Final loss & Seconds \\
+\midrule
+Momentum & 5.925040245 & 720.71 \\
+Top 10\% & 5.901765347 & 720.10 \\
+Top 25\% & 5.894351959 & 721.00 \\
+Top 50\% & 5.897649765 & 720.97 \\
+Top 75\% & 5.902502537 & 721.61 \\
+Top 100\% & 5.906902313 & 721.29 \\
+\bottomrule
+\end{tabular}
+\end{center}
+Top 25\% had the lowest saved final loss; top 10\% was worse than top
+25\%.  The implementation used exact SVD, so these timings do not establish
+an efficient low-rank implementation or a practical speedup.
+
+\savedplot{cell_51_0.png}{Low-rank orthogonalization: validation loss by step.}
+\savedplot{cell_52_0.png}{Low-rank orthogonalization: final validation losses.}
+\savedplot{cell_53_0.png}{Low-rank orthogonalization: trial wall times.}
+\savedplot{cell_54_0.png}{Low-rank orthogonalization: last-microbatch training loss by step.}
+\savedplot{cell_55_0.png}{Low-rank orthogonalization: final validation loss versus trial wall time.}
+
+\clearpage
+\section{Paired Confirmation and Exploratory Power Sweeps}
+Table~\ref{tab:paired} reports the full-precision paired means and
+Bonferroni-adjusted intervals.  For the four non-power candidates, all five
+seeds favored the candidate at both budgets.  For power $\alpha=0.9375$,
+zero of five seeds favored the candidate at 100 steps and five of five did
+at 500; for $\alpha=1.0625$, the corresponding counts were four of five and
+zero of five.  These win counts use rounded per-seed logs; the paired
+intervals use full-precision final losses.
+
+At 500 steps, the rounded-log reference losses and descriptive relative
+candidate differences were: linear 5.4430 and $-3.5358\%$; clipping 5.4431
+and $-1.8913\%$; selective 5.4431 and $-3.1479\%$; low rank 5.4430 and
+$-3.1286\%$; power $\alpha=0.9375$ 5.1999 and $-0.7880\%$; and power
+$\alpha=1.0625$ 5.1999 and $+0.9010\%$.  The baselines are not
+interchangeable, the relative differences are descriptive, and the
+100-to-500-step contrast is not a formal interaction test.
+
+\savedplot{cell_60_0.png}{Paired final-loss differences with Bonferroni-adjusted 95\% family intervals. Each comparison uses its own baseline; the two panels have different horizontal scales.}
+\savedplot{cell_61_0.png}{Individual matched-seed differences from rounded logs. Lower values favor the candidate; colors encode seeds 2--6.}
+\savedplot[0.68\textheight]{cell_62_0.png}{500-step paired validation trajectories: mean candidate-minus-baseline loss across seeds, with bands of one seed standard deviation, not confidence intervals.}
+\savedplot[0.68\textheight]{cell_63_0.png}{500-step optimizer diagnostics, averaged across seeds and smoothed over 25 steps. Gradient-coordinate variance is within the accumulated gradient, not variance across seeds; update cosine compares consecutive applied updates.}
+\savedplot{cell_64_0.png}{Candidate-minus-baseline differences at 100 and 500 steps for matched seeds. This plot does not constitute a formal budget-interaction test.}
+\savedplot[0.68\textheight]{cell_64_1.png}{Trailing 25-step last-microbatch training loss minus checkpoint validation loss. This is not a matched evaluation-set generalization gap.}
+
+The separate exploratory power sweeps selected $\alpha=0.9375$ in the
+three-round search (mean 5.15316, two runs) and $\alpha=1.03125$ in the
+fifth round of the five-round search (mean 5.21907, two runs).  Early rounds
+used seed 0 at 100 steps; finalist rounds used seeds 0 and 1 at 500 steps.
+The selected values were chosen on these data and do not establish a common
+optimum.
+
+\savedplot{cell_66_0.png}{Five-round exploratory power sweep. Axes are independent across rounds; bars, where shown, are population standard deviations rather than confidence intervals.}
+\savedplot{cell_66_1.png}{Three-round exploratory power sweep, with independent axes and descriptive population-standard-deviation bars.}
+
+\clearpage
+\section{Separate A100 Speedruns}
+These were single, unpaired launches on an A100-SXM4-80GB with seeds not
+explicitly set and dataset revision not recorded.  Each validation used
+10,485,760 tokens.  AdamW ran 9,536 steps and the other configurations
+6,200, with differing setups; the plotted curves do not establish a
+controlled optimizer ranking.
+
+\begin{center}
+\small
+\begin{tabular}{lrrrr}
+\toprule
+Run & Final loss & First step & Tokens & Hours \\
+\midrule
+AdamW & 3.2790 & 875 & 458,752,000 & 0.617 \\
+Muon & 3.2789 & 625 & 327,680,000 & 0.445 \\
+Adaptive Muon & 3.6825 & 2,375 & 1,245,184,000 & 1.974 \\
+Fixed $\alpha=0.9375$ & 3.6409 & 2,250 & 1,179,648,000 & 2.051 \\
+\bottomrule
+\end{tabular}
+\end{center}
+``First step'' is the first \emph{observed validation checkpoint} with loss
+at most 4.0, not the exact crossing time.  Logged training hours omit some
+end-to-end overhead; GPU memory was not recorded.
+
+\savedplot{cell_67_0.png}{Separate A100 speedruns: validation loss against tokens and steps, plus 125-step-smoothed gradient-coordinate variance and consecutive-update cosine. The runs are unpaired and differently configured.}
+
+\clearpage
+\section{FineWeb Exploratory Analysis}
+The following diagnostics describe an ordered sample of 10,000 documents,
+not the optimizer gradient matrices.  The punctuation flag is a heuristic:
+lacking terminal sentence punctuation does not prove a document was
+truncated.  The saved distribution summaries are:
+
+\begin{center}
+\small
+\begin{tabular}{lrrrrr}
+\toprule
+Flagged & Count & Mean tokens & Median & 10th pct. & 90th pct. \\
+\midrule
+No & 6,931 & 692.42 & 408 & 127.0 & 1345.0 \\
+Yes & 3,069 & 672.44 & 376 & 114.8 & 1337.4 \\
+\bottomrule
+\end{tabular}
+\end{center}
+The distributions overlap; the flag does not establish web-document
+completeness or explain optimizer performance.
+
+\savedplot{cell_72_2.png}{Document-length distributions grouped by the terminal-punctuation heuristic.}
+
+The 20 smallest displayed clusters each contain one document, so their
+within-cluster cosine of 1 is automatic and is not evidence of semantic
+coherence.  The table reports their saved flagged fractions and
+nearest-centroid cosine similarities; all were marked small.
+
+\begin{center}
+\small
+\begin{tabular}{rrr@{\qquad}rrr}
+\toprule
+Cluster & Flagged & Nearest cosine & Cluster & Flagged & Nearest cosine \\
+\midrule
+5 & 0 & 0.635008 & 74 & 1 & 0.487447 \\
+6 & 1 & 0.544048 & 83 & 0 & 0.276335 \\
+8 & 0 & 0.572713 & 95 & 0 & 0.442542 \\
+10 & 0 & 0.567036 & 98 & 0 & 0.486194 \\
+18 & 0 & 0.468607 & 99 & 0 & 0.480719 \\
+26 & 0 & 0.498609 & 100 & 1 & 0.431216 \\
+27 & 0 & 0.505230 & 107 & 0 & 0.470624 \\
+36 & 1 & 0.349062 & 124 & 1 & 0.402511 \\
+44 & 0 & 0.579316 & 141 & 1 & 0.521590 \\
+53 & 1 & 0.637909 & 144 & 0 & 0.629537 \\
+\bottomrule
+\end{tabular}
+\end{center}
+Manual review and clustering-seed stability were not available.
+
+\savedplot{cell_73_2.png}{Saved cluster-size and nearest-centroid diagnostics. Singleton within-cluster similarity is not a coherence test.}
+
+The $10{,}000\times384$ document-embedding matrix had numerical rank
+382 at tolerance $5.684725\times10^{-11}$ and energy-weighted effective
+rank 182.354173.  Its full-spectrum condition number was infinite under
+that saved tolerance.  These are document representations, not GPT
+token-embedding weights or optimizer-update spectra.
+
+\savedplot{cell_74_2.png}{Saved singular-value spectrum of the document embeddings; it is not an optimizer-gradient spectrum.}
+
+\subsection{Provenance}
+All 35 appendix figures and the tabulated results were extracted from saved
+notebook outputs without executing notebook cells or performing new
+experiments.  The separate process notebook and archived original cell
+outputs retain the underlying code and output objects.  The source
+manifest, experiment commits, and remaining reproducibility limitations
+are described in the main report.

@@ -8,7 +8,7 @@
 \usepackage{hyperref}
 \usepackage{microtype}
 \usepackage{url}
-\usepackage{pdfpages}
+\usepackage{caption}
 
 \title{Condition-Number-Adaptive Muon and Fixed Spectral Transforms:\\
 An Exploratory Study of Language-Model Training}
@@ -51,8 +51,8 @@ and confirmation results.  We compare paired validation-loss differences at
 these controlled small-model comparisons from unpaired 124M-parameter
 speedruns.  Our recommendation is to treat fixed transforms as candidates for
 further study, not established replacements for Muon or AdamW.
-The appendix contains the full process notebook rendering, including all
-saved plots, tables, outputs, exploratory comparisons, and negative results.
+The appendices present the saved plots, results, and analysis extracted from
+the process notebook, including exploratory comparisons and negative results.
 
 \section{Project Description}
 \subsection{Motivation and aims}
@@ -65,12 +65,21 @@ question became: \emph{for a small GPT trained on FineWeb10B, do selected
 fixed spectral transforms change validation loss relative to their
 experiment-specific reference at a fixed training budget?}
 
-For each paired comparison, the null is zero mean candidate-minus-baseline
-loss; the directional research hypothesis is a negative difference.
-Additional aims are to examine budget dependence and document which
-conclusions the existing runs cannot support.  Prior work motivating the
-study includes the Muon implementation and the spectral-dynamics discussion
-in the process notebook~\cite{muon,spectral}.
+The revised hypothesis is that, in this training setting, the effect of
+spectral modification on held-out loss depends on both the transformation
+and training budget; partial flattening is not uniformly beneficial.  This
+hypothesis is motivated by the observed positive and negative differences,
+including the power-$\alpha=0.9375$ reversal, and is therefore a
+\emph{post hoc} interpretation requiring independent validation.  It does
+not assert that the adaptive rule improves Muon or explain its pilot result.
+For each original paired comparison, the null was zero mean
+candidate-minus-baseline loss and the directional research alternative was
+lower candidate loss; the reported intervals are two-sided.  No formal
+interaction test establishes that effects differ between budgets.
+
+Additional aims are to document which conclusions the existing runs cannot
+support.  Prior work motivating the study includes the Muon implementation
+and the spectral-dynamics discussion in the process notebook~\cite{muon,spectral}.
 Bernstein derives Muon's polar update from an operator-norm
 perspective~\cite{bernstein}.  Shumaylov et al.\ study alternative update
 spectra and emphasize the role of step-size tuning~\cite{alternative-spectra},
@@ -79,6 +88,13 @@ budgets.  LoRA-Muon
 also studies spectral optimization in a low-rank setting~\cite{lora-muon},
 but its low-rank adaptation method is distinct from the direct truncation
 of dense update matrices tested here.
+Muon$^p$ studies fractional spectral powers~\cite{muon-p}; Musec clips
+momentum singular values~\cite{musec}; Spectrally Targeted Muon
+orthogonalizes selected spectral regions~\cite{targeted-muon}; and He
+et al.\ study low-rank orthogonalization~\cite{low-rank-muon}.  These are
+related methods rather than implementations of our exact experiments:
+notably, our clipping thresholds, fraction-based selection, regularized
+power map, and exact-SVD low-rank calculation differ from those methods.
 
 \subsection{Data}
 FineWeb is a filtered and deduplicated web-text corpus derived from Common
@@ -134,6 +150,132 @@ power family uses regularized eigendecomposition, not this exact-SVD
 implementation; its $\alpha=1$ reference is therefore not interchangeable
 with the exact-SVD reference.
 
+\subsection{Formalism for the experiments}
+\paragraph{Objective and baselines.}
+For held-out tokens $x_1,\ldots,x_N$, the evaluation loss is
+\[
+ L(\theta)=-\frac{1}{N}\sum_{i=1}^{N}\log p_\theta(x_i\mid x_{<i}).
+\]
+Smaller is better.  For a matrix parameter $W_t$, let $G_t$ denote its gradient.  In
+the adaptive, fixed-power, and exact-SVD spectral runs, the matrix momentum
+is $M_t=\beta M_{t-1}+(1-\beta)G_t$, with $\beta=0.95$.  These methods
+apply a blockwise transform $T$ and take $W_{t+1}=W_t-\eta_t T(M_t)$;
+stacked $3{:}1$ attention matrices are split into three blocks first.
+The output head uses AdamW in these runs.
+
+For comparison, the original practical Muon script uses
+$B_t=\beta B_{t-1}+G_t$ and the Nesterov direction
+$D_t=G_t+\beta B_t$.  After normalization and, if needed, transposition,
+its five-step Newton--Schulz approximation iterates
+\[
+ X_{j+1}=aX_j+b(X_jX_j^\top)X_j
+          +c(X_jX_j^\top)^2X_j,\quad
+ (a,b,c)=(3.4445,-4.7750,2.0315).
+\]
+The resulting update has implementation-specific shape scaling, rather
+than the spectral experiments' normalization below.  This approximate
+practical baseline is not the exact-SVD reference.  AdamW maintains
+$m_t=\beta_1m_{t-1}+(1-\beta_1)g_t$ and
+$v_t=\beta_2v_{t-1}+(1-\beta_2)g_t^2$, and applies the bias-corrected
+coordinatewise update
+$\theta_{t+1}=(1-\eta_t\lambda)\theta_t-
+\eta_t\widehat m_t/(\sqrt{\widehat v_t}+\epsilon_A)$.
+The original AdamW pilot applied AdamW across the model; the Muon variants
+used their matrix optimizers with AdamW for the head.
+
+\paragraph{Adaptive condition-number proxy.}
+For a momentum block of shape $m\times n$, let $r=\min(m,n)$ and
+$X=M_t/\max(\|M_t\|_F,\epsilon)$ with $\epsilon=10^{-7}$; transpose $X$
+if needed so that $A=XX^\top$ is the smaller Gram matrix.  The implementation
+computes
+\[
+ m_2=\operatorname{tr}(A)/r,\quad m_4=\|A\|_F^2/r,\quad
+ \rho=\max\!\left(\frac{m_4}{\max(m_2^2,\mathrm{tiny})},1\right),\quad
+ \ell=1.64485\sqrt{\log\rho}.
+\]
+Here $\ell=\log\widehat\kappa$ is a moment-based proxy, not the measured
+exact condition number.  For $\kappa_0=10$, the per-block exponent is
+\[
+ \alpha_t=
+ \begin{cases}
+ 0,&\ell\leq\log\kappa_0,\\
+ \operatorname{clip}_{[0,1]}(1-\log\kappa_0/\ell),&\ell>\log\kappa_0.
+ \end{cases}
+\]
+Ideally, for $X=U\operatorname{diag}(\sigma_i)V^\top$, the unregularized
+transform is $U\operatorname{diag}(\sigma_i^{1-\alpha_t})V^\top$.  The
+implemented adaptive update instead uses a degree-32 Chebyshev
+approximation to $(A+\delta^2 I)^{-\alpha_t/2}X$, with
+$\delta=0.01$, then restores the original orientation.  These approximations
+and per-layer $\widehat\kappa,\alpha_t$ were not validated or logged in
+the pilot, respectively.
+
+\paragraph{Fixed spectral families.}
+For each Frobenius-normalized block, write
+$X=U\operatorname{diag}(\sigma_i)V^\top$ and let
+$I_i=\mathbf 1\{\sigma_i>\epsilon\}$.  The exact-SVD reference uses
+$\widetilde\sigma_i=I_i$; the momentum reference uses
+$\widetilde\sigma_i=\sigma_i$.  The four exact-SVD families use
+\[
+ \begin{aligned}
+ \text{linear:}\quad
+ &\widetilde\sigma_i=I_i[(1-\alpha)\sigma_i+\alpha]+(1-I_i)\sigma_i,\\
+ \text{upper/lower clipping:}\quad
+ &\widetilde\sigma_i=
+ \begin{cases}
+ \min(\sigma_i,q)\ \text{or}\ \max(\sigma_i,q),&I_i=1,\\
+ \sigma_i,&I_i=0,
+ \end{cases}\\[-1mm]
+ &q=c\,\operatorname{median}\{\sigma_j:I_j=1\},\\
+ \text{selective:}\quad
+ &\widetilde\sigma_i=
+ \begin{cases}1,&i\in J,\\ \sigma_i,&i\notin J,\end{cases}\\
+ \text{low-rank:}\quad
+ &\widetilde\sigma_i=\mathbf 1\{i\in J\}.
+ \end{aligned}
+\]
+For selective flattening, $J$ contains the selected largest or smallest
+active directions; for low-rank orthogonalization it contains the largest.
+Its size is $\lceil f\sum_i I_i\rceil$, where $f$ is the selected
+fraction.  The fixed-power family instead uses a regularized Gram
+eigendecomposition with
+$\widetilde\sigma_i=\sigma_i(\sigma_i^2+\delta^2)^{-\alpha/2}$;
+thus even $\alpha=1$ is not the exact polar map.  The initial spectral
+screen used linear $\alpha\in\{0,0.25,0.5,0.75,1,1.25,1.5,2\}$,
+clipping $c\in\{0.5,1,2\}$ on both sides, selective top and bottom
+$f\in\{0.25,0.5\}$ plus the all-direction reference, and low-rank top
+$f\in\{0.1,0.25,0.5,0.75,1\}$.  The selected confirmation candidates
+were linear $\alpha=0.25$, upper clipping $c=2$, selective and low-rank
+top $f=0.25$, and power $\alpha\in\{0.9375,1.0625\}$.
+Each nonzero transformed block $P=U\operatorname{diag}
+(\widetilde\sigma_i)V^\top$ is rescaled as
+$T(M_t)=\sqrt r\,P/\max(\|P\|_F,\epsilon)$.
+
+\paragraph{Comparisons and diagnostics.}
+For candidate $c$, its own family reference $b$, seed $s$, and final
+budget $T$, define $d_{c,T,s}=L_{c,T,s}-L_{b,T,s}$ and
+$\overline d_{c,T}=n^{-1}\sum_s d_{c,T,s}$.  Confirmation used $n=5$
+paired seeds and $K=12$ candidate--budget comparisons; the two-sided
+Bonferroni-adjusted interval is
+\[
+ \overline d_{c,T}\ \pm\
+ t_{n-1,\,1-0.05/(2K)}\,\frac{s_d}{\sqrt n}.
+\]
+The two budgets were independently trained from scratch; this interval is
+not a test of their interaction.  Pilot and A100 comparisons instead use
+unpaired single runs, and the first observed loss-threshold crossing is
+limited to validation checkpoints.  Logged training time excludes specified
+startup and evaluation overhead and is not end-to-end wall time.
+
+For the optimizer diagnostics, coordinate variance is the population
+variance of the accumulated gradient coordinates, not variation across
+seeds; update stability is the cosine between consecutive applied
+parameter-update vectors.  For the separate ordered 10,000-document
+exploration, the punctuation flag is only a truncation heuristic, and
+embedding effective rank is $\exp(-\sum_i p_i\log p_i)$ with
+$p_i=\sigma_i^2/\sum_j\sigma_j^2$.  These diagnostics are descriptive,
+not evidence of an optimizer mechanism.
+
 \subsection{Evaluation and statistical analysis}
 The initial comparisons were unpaired single runs.  The small-model screening
 was exploratory; selected candidates were then evaluated in independent
@@ -163,7 +305,7 @@ unfavorable adaptive result.
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.88\linewidth]{pilot_validation_loss.png}
+\includegraphics[width=0.72\linewidth]{pilot_validation_loss.png}
 \caption{Original pilot validation loss against logged training time.
 The loss axis is clipped, and timing excludes the first ten steps,
 validation, and checkpointing.  The unpaired runs differ in schedules and
@@ -226,7 +368,7 @@ Power $\alpha=1.0625$ & power $\alpha=1$ & 500 & $+0.04685$ & $[+0.03631,+0.0573
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=\linewidth]{paired_intervals.png}
+\includegraphics[width=0.88\linewidth]{paired_intervals.png}
 \caption{Saved notebook visualization of paired differences and adjusted
 intervals at the two budgets; the panels use different horizontal scales.}
 \label{fig:paired}
@@ -252,7 +394,7 @@ plots, including the less favorable adaptive and fixed-power runs.
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.9\linewidth]{a100_speedruns.png}
+\includegraphics[width=0.75\linewidth]{a100_speedruns.png}
 \caption{Saved A100 speedrun trajectories and optimizer diagnostics.
 These are unpaired single runs, with different budgets and separate
 launches; the bottom panels are smoothed over 125 steps and do not establish
@@ -261,20 +403,19 @@ why loss differs.}
 \end{figure}
 
 \section{Limitations and reproducibility}
-Candidates were selected using earlier exploratory sweeps, then assessed on
-different seeds but the same validation shard; results remain conditional on
-that dataset, implementation, budget, and limited learning-rate tuning.
+Candidates were selected in exploratory sweeps and assessed on new seeds
+but the same validation shard; results depend on that dataset, implementation,
+budget, and limited learning-rate tuning.
 The published confirmation records are at commit
 \href{https://github.com/jhshi1879/condition-number-adaptive-muon/commit/b490423a817b7d19807a4f20c865b886d808447d}{\texttt{b490423a817b}};
 speedrun records are at
 \href{https://github.com/jhshi1879/condition-number-adaptive-muon/commit/313e8994e0f13c79a6bb36bc4ead74ced1872ea3}{\texttt{313e8994e0f1}}.
 The notebook reports SHA-256 hashes for sources staged from a dirty working
-tree, which the result commit alone does not reconstruct.  The accompanying
-archive includes local copies of the 15 named source files, verified against
-those hashes; it does not include the dataset or guarantee a complete runtime
-environment.  Hardware nondeterminism, missing shard
-checksums, absent layerwise diagnostics, and unvalidated estimator and
-polynomial errors further limit reproducibility and interpretation.
+tree, which the result commit alone does not reconstruct.  The archive
+includes 15 hash-verified source files, but no dataset or complete runtime
+environment.  Hardware nondeterminism, missing shard checksums, absent
+layerwise diagnostics, and unvalidated estimator and polynomial errors
+further limit reproducibility and interpretation.
 
 Future work could match schedules, momentum, tuning budgets, token budgets,
 and seeds against AdamW and practical Muon; validate the approximate
@@ -295,16 +436,15 @@ matched baselines and additional validation are available.
 Project repository:
 \url{https://github.com/jhshi1879/condition-number-adaptive-muon}.
 
-For preparation of this final submission, GitHub Copilot, an AI assistant
-using the Copilot SDK in VS Code, assisted with summarizing saved notebook
-results, drafting and editing the report, selecting references, and
-preparing the appendices and submission package.  The reported experiments
-and results come from previously saved notebook outputs; no existing
-notebook cells were executed during this preparation.
+GitHub Copilot assisted in summarizing saved results, drafting and editing
+the report, selecting references, and preparing the appendices and
+submission package.  Results came from saved notebook outputs; no notebook
+cells were executed during preparation.
 
 \begingroup
 \small
 \begin{thebibliography}{99}
+\setlength{\itemsep}{0pt}
 \bibitem{muon} K. Jordan et al. \emph{Muon: An optimizer for hidden layers
 in neural networks}. 2024. \url{https://kellerjordan.github.io/posts/muon/}.
 \bibitem{adamw} I. Loshchilov and F. Hutter. \emph{Decoupled Weight Decay
@@ -320,6 +460,19 @@ arXiv:2605.11181, 2026. \url{https://arxiv.org/abs/2605.11181}.
 \bibitem{lora-muon} F. L. Cesista, K. Crowson, C. Simal, and S. Biderman.
 \emph{LoRA-Muon: Spectral Steepest Descent on the Low-Rank Manifold}.
 arXiv:2606.12921, 2026. \url{https://arxiv.org/abs/2606.12921}.
+\bibitem{muon-p} Y. Dong and W. Sawin. \emph{Muon$^p$: Muon with
+Fractional Spectral Powers}. arXiv:2606.13867, 2026.
+\url{https://arxiv.org/abs/2606.13867}.
+\bibitem{musec} Z. Liu, M. Wang, and L. Luo. \emph{Musec: MomentUm
+SpEctral Clipping for Stable Muon-type Training}. arXiv:2609.11655, 2026.
+\url{https://arxiv.org/abs/2609.11655}.
+\bibitem{targeted-muon} V. Goyal and R. Ramkumar. \emph{Spectrally
+Targeted Muon}. arXiv:2610.10965, 2026.
+\url{https://arxiv.org/abs/2610.10965}.
+\bibitem{low-rank-muon} C. He, Z. Deng, and Z. Lu. \emph{Low-rank
+Orthogonalization for Large-scale Matrix Optimization with Applications to
+Foundation Model Training}. arXiv:2509.11983, 2025.
+\url{https://arxiv.org/abs/2509.11983}.
 \bibitem{fineweb} G. Penedo et al. \emph{The FineWeb Datasets: Decanting
 the Web for the Finest Text Data at Scale}. NeurIPS Datasets and Benchmarks,
 2024.
@@ -334,29 +487,5 @@ the Web for the Finest Text Data at Scale}. NeurIPS Datasets and Benchmarks,
 
 \clearpage
 \appendix
-\section{Complete Analysis and Process Notebook}
-The following pages reproduce the complete final process notebook as a
-non-executing PDF export, including all 35 saved figures and the saved text
-and tabular outputs.  They preserve both positive and negative results,
-original code cells, source and experimental provenance, data caveats, and
-the historical proposal.  The notebook and the separately archived output
-JSON retain the underlying machine-readable outputs.
-
-\begin{itemize}
-\item Final analysis, research question, and limitations.
-\item Original optimizer training runs and timing comparisons.
-\item Screening results for linear interpolation, singular-value clipping,
-selective transformation, and low-rank orthogonalization.
-\item Five-seed paired confirmation, power sweeps, confidence intervals,
-optimizer diagnostics, and separate A100 speedruns.
-\item FineWeb exploratory analyses and their limitations.
-\item Source-hash manifest, historical proposal, and references.
-\end{itemize}
-
-No experiment or original code cell was rerun to create this appendix.
-Proposed controls in the historical proposal are not claims about the
-settings used in every completed experiment.
-
-\clearpage
-\includepdf[pages=-,pagecommand={\thispagestyle{empty}}]{analysis_training_runs_final.pdf}
+\input{paper_appendices.tex}
 \end{document}
