@@ -72,6 +72,14 @@ Additional aims are to examine budget dependence and document which
 conclusions the existing runs cannot support.  Prior work motivating the
 study includes the Muon implementation and the spectral-dynamics discussion
 in the process notebook~\cite{muon,spectral}.
+Bernstein derives Muon's polar update from an operator-norm
+perspective~\cite{bernstein}.  Shumaylov et al.\ study alternative update
+spectra and emphasize the role of step-size tuning~\cite{alternative-spectra},
+which motivates caution when comparing candidates without matched tuning
+budgets.  LoRA-Muon
+also studies spectral optimization in a low-rank setting~\cite{lora-muon},
+but its low-rank adaptation method is distinct from the direct truncation
+of dense update matrices tested here.
 
 \subsection{Data}
 FineWeb is a filtered and deduplicated web-text corpus derived from Common
@@ -98,7 +106,8 @@ document-embedding statistics, not momentum-matrix condition numbers.
 
 \section{Methods}
 \subsection{Models and optimizer revisions}
-The original pilot used a 124M-parameter, 12-layer GPT-style decoder.  The
+The original pilot used a 124M-parameter, 12-layer GPT-style decoder in the
+NanoGPT benchmark setting~\cite{modded,nanogpt}.  The
 adaptive implementation estimated a condition-number proxy from spectral
 moments of each momentum block, then selected an exponent to interpolate
 between a momentum-like and a polar update using a polynomial fractional-power
@@ -283,14 +292,22 @@ The appropriate recommendation is to retain these as exploratory candidates
 and avoid claims of a general or practical optimizer advantage until common,
 matched baselines and additional validation are available.
 
-\begin{thebibliography}{9}
+\begin{thebibliography}{99}
 \bibitem{muon} K. Jordan et al. \emph{Muon: An optimizer for hidden layers
 in neural networks}. 2024. \url{https://kellerjordan.github.io/posts/muon/}.
 \bibitem{adamw} I. Loshchilov and F. Hutter. \emph{Decoupled Weight Decay
 Regularization}. arXiv:1711.05101, 2017.
 \bibitem{spectral} P. Beneventano, M. Abdelmoneum, and T. Poggio.
 \emph{The Spectral Dynamics and Noise Geometry of Muon}. arXiv:2606.08388,
-2026.
+2026. \url{https://arxiv.org/abs/2606.08388}.
+\bibitem{bernstein} J. Bernstein. \emph{Deriving Muon}. 2025.
+\url{https://jeremybernste.in/writing/deriving-muon}.
+\bibitem{alternative-spectra} Z. Shumaylov et al. \emph{Muon is Not That
+Special: Random or Inverted Spectra Work Just as Well}.
+arXiv:2605.11181, 2026. \url{https://arxiv.org/abs/2605.11181}.
+\bibitem{lora-muon} F. L. Cesista, K. Crowson, C. Simal, and S. Biderman.
+\emph{LoRA-Muon: Spectral Steepest Descent on the Low-Rank Manifold}.
+arXiv:2606.12921, 2026. \url{https://arxiv.org/abs/2606.12921}.
 \bibitem{fineweb} G. Penedo et al. \emph{The FineWeb Datasets: Decanting
 the Web for the Finest Text Data at Scale}. NeurIPS Datasets and Benchmarks,
 2024.
@@ -298,5 +315,7 @@ the Web for the Finest Text Data at Scale}. NeurIPS Datasets and Benchmarks,
 \url{https://huggingface.co/datasets/HuggingFaceFW/fineweb}.
 \bibitem{modded} K. Jordan et al. \emph{modded-nanogpt}.
 \url{https://github.com/KellerJordan/modded-nanogpt}.
+\bibitem{nanogpt} A. Karpathy. \emph{nanoGPT}.
+\url{https://github.com/karpathy/nanoGPT}.
 \end{thebibliography}
 \end{document}
