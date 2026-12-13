@@ -11,8 +11,9 @@
 \section{Original Pilot: Training Curves and Timing}
 These saved curves preserve the original pilot, including the unfavorable
 adaptive run.  The three runs were unpaired; AdamW used a different step
-budget and the recorded Muon and adaptive configurations differed in
-warmdown and momentum.  Timing excludes the first ten steps, validation,
+budget.  Archived candidate Muon and adaptive scripts differ in default
+warmdown and momentum construction, but the executed code and overrides are
+not established.  Timing excludes the first ten steps, validation,
 and checkpointing.  Consequently neither the loss difference nor the timing
 is a controlled estimate of the adaptive spectral rule's effect.
 
@@ -155,7 +156,8 @@ and $-1.8913\%$; selective 5.4431 and $-3.1479\%$; low rank 5.4430 and
 $-3.1286\%$; power $\alpha=0.9375$ 5.1999 and $-0.7880\%$; and power
 $\alpha=1.0625$ 5.1999 and $+0.9010\%$.  The baselines are not
 interchangeable, the relative differences are descriptive, and the
-100-to-500-step contrast is not a formal interaction test.
+100-to-500-step contrast is not a formal interaction test and also changes
+when warmdown occurs.
 
 \savedplot{cell_60_0.png}{Paired final-loss differences with Bonferroni-adjusted 95\% family intervals. Each comparison uses its own baseline; the two panels have different horizontal scales.}
 \savedplot{cell_61_0.png}{Individual matched-seed differences from rounded logs. Lower values favor the candidate; colors encode seeds 2--6.}
@@ -176,6 +178,7 @@ optimum.
 
 \clearpage
 \section{Separate A100 Speedruns}
+\label{app:speedruns}
 These were single, unpaired launches on an A100-SXM4-80GB with seeds not
 explicitly set and dataset revision not recorded.  Each validation used
 10,485,760 tokens.  AdamW ran 9,536 steps and the other configurations
@@ -267,3 +270,131 @@ experiments.  The separate process notebook and archived original cell
 outputs retain the underlying code and output objects.  The source
 manifest, experiment commits, and remaining reproducibility limitations
 are described in the main report.
+
+\clearpage
+\section{Experiment Configurations and Reproducibility}
+\label{app:configuration}
+The tables distinguish saved run settings from defaults of candidate scripts.
+They document what is available; missing dataset versions, random seeds,
+software dependencies, hardware details, or exact historical commands prevent
+a guarantee of identical reproduction.  Training used next-token loss on
+fixed-length sequences, not full-dataset epochs.  See the respective results
+appendices for every screened transform and the saved outcomes.
+
+\subsection{Original adaptive pilot}
+The final losses and step counts are recorded in the notebook.  The following
+other values are \emph{defaults of archived candidate scripts}, not verified
+historical command-line settings or proof of the executed code.  In particular,
+the adaptive warmdown of 10 versus Muon's 1,800 may have been overridden.
+\begin{center}\small
+\begin{tabular}{@{}p{0.29\linewidth}p{0.65\linewidth}@{}}
+\toprule
+Item & Recorded outcome or candidate-script default \\
+\midrule
+Model defaults & GPT decoder: 12 layers, 12 heads, width 768; GPT-2 vocabulary 50,257; tied input/output weights. \\
+Data and batches & FineWeb10B GPT-2 tokens; 1,024-token sequences; global batch 512; device batch 64. Historical dataset revision, shard checksums and GPU count are unknown. \\
+AdamW & Recorded 9,536 steps; script defaults: learning rate 0.0018, betas $(0.9,0.95)$, warmup 250, warmdown 2,000, weight decay 0. \\
+Muon & Recorded 6,200 steps; defaults: head AdamW learning rate 0.0036, matrix learning rate 0.00036, momentum 0.95 with Nesterov, warmup 0, warmdown 1,800. \\
+Adaptive Muon & Recorded 6,200 steps; defaults: same head and matrix learning rates, EMA momentum 0.95, warmup 0, warmdown 10. The condition threshold is 10, normalization floor $10^{-7}$, polynomial degree 32 and spectral floor 0.01. \\
+Validation defaults & Every 125 steps over 10,485,760 tokens. \\
+Unknowns & Original commands, overrides, seeds, dataset version and exact software/hardware environment were not preserved. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Six-layer screens and paired confirmation}
+The four screens and six confirmation comparisons share the model and
+training setup below; the specific 28 screening configurations and
+candidate/reference definitions appear in Appendices B and C.
+\begin{center}\small
+\begin{tabular}{@{}p{0.29\linewidth}p{0.65\linewidth}@{}}
+\toprule
+Item & Setting \\
+\midrule
+Model & 29,915,520-parameter decoder; 6 layers, 6 heads, width 384, $4\times$ GELU MLP, RMSNorm, rotary positions, tied input/output weights, GPT-2 vocabulary 50,257. \\
+Training data & FineWeb10B GPT-2 shards 000001--000033, sorted and read sequentially without shuffling; validation shard 000000. Shard revisions and hashes were not captured. \\
+Batch and precision & Sequence length 1,024; global batch 512; microbatch 8; one GPU and 64 gradient-accumulation steps; BF16 autocast for training and compiled PyTorch. \\
+Optimizers & Tied weights: AdamW, learning rate 0.0036, betas $(0.9,0.95)$; matrix blocks: learning rate 0.00036, EMA momentum 0.95; weight decay 0. \\
+Schedule & Warmup 0; linear warmdown over the last 10 steps of each independently trained run. \\
+Evaluation & First 1,048,576 validation tokens every 25 steps and at the final step; validation restarts from the same shard position. \\
+Screens & Four families; seed 0; 100 steps; 52,428,800 training tokens per run. \\
+Confirmation & Seeds 2--6, independently trained at 100 and 500 steps; 52,428,800 or 262,144,000 training tokens per run; RTX 4090, PyTorch 2.8.0+cu128. \\
+Provenance limit & The preserved 15-file hash manifest verifies confirmation sources. Earlier screening orchestration and analysis hashes differ from that manifest; the matching trainer and transform sources alone do not establish the entire screening environment. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Exploratory fixed-power sweeps}
+Each grid below is inclusive and shown as $(\text{minimum},\text{maximum},
+\text{increment})$.  Early rounds use seed 0 and 100 steps per candidate;
+the final round uses seeds 0 and 1 and 500 steps per candidate.  Selection
+minimizes mean final loss across both final-round seeds; no trial was recorded
+as divergent or missing.  Every trial evaluated 1,048,576 validation tokens.
+The normalized momentum transform uses a Gram eigendecomposition, spectral
+floor 0.01, normalization floor $10^{-7}$, and Frobenius output rescaling
+to $\sqrt r$; it is not the adaptive polynomial approximation.
+\begin{center}\small
+\begin{tabular}{@{}p{0.19\linewidth}p{0.32\linewidth}p{0.32\linewidth}@{}}
+\toprule
+Round & Five-round grid & Three-round grid \\
+\midrule
+1 & $(0,10,0.25)$ & $(0,3,0.25)$ \\
+2 & $(0.75,1.5,0.0625)$ & $(0.75,1.5,0.0625)$ \\
+3 & $(0.9375,1.125,0.03125)$ & $(0.9375,1.125,0.03125)$ \\
+4 & $(1,1.09375,0.015625)$ & --- \\
+5 & $(1.03125,1.078125,0.0078125)$ & --- \\
+\bottomrule
+\end{tabular}
+\end{center}
+For the three-round sweep, the saved setup additionally records the
+six-layer model, data, batch, optimizer, warmdown and evaluation settings
+in the preceding table, with validation every 25 steps.  It used an RTX PRO
+4000 Blackwell, Python 3.12.3, and PyTorch 2.8.0+cu128.  Its trainer is at
+commit \texttt{1307c00ade72a54bb706b259dd8fd55b0d5ffe33}.
+The trainer SHA-256 is:\\
+\texttt{fa7b76d7976c4baab368cbae1b8e33469c568e9ef7bc52801eccb57fd5192615}.\\
+The saved five-round analysis does not independently establish all of those
+runtime details.  Both saved analyses are at commit\\
+\texttt{313e8994e0f13c79a6bb36bc4ead74ced1872ea3}.  Dataset revisions,
+checksums and a complete dependency lockfile were not captured.
+
+\subsection{Separate A100 speedruns}
+These runs are separate from the original pilot.  Commands recorded one GPU
+and \texttt{--save-every 0}; source hashes match the archived files listed in
+the package manifest.  The settings below combine the recorded commands and
+hash-matching script defaults.
+\begin{center}\small
+\begin{tabular}{@{}p{0.29\linewidth}p{0.65\linewidth}@{}}
+\toprule
+Item & Setting \\
+\midrule
+Environment & NVIDIA A100-SXM4-80GB; Python 3.12.3; PyTorch 2.8.0+cu128, CUDA 12.8; BF16 training autocast and compiled model. \\
+Model and data & 12 layers, 12 heads, width 768, tied embeddings and 50,257-token vocabulary; 33 FineWeb GPT-2 training shards and validation shard 000000. \\
+Batches & Global batch 512, device batch 64, sequence length 1,024; 8 accumulation steps on one GPU; weight decay 0. \\
+AdamW & 9,536 steps; learning rate 0.0018; betas $(0.9,0.95)$; warmup 250 and linear warmdown 2,000. \\
+Muon variants & 6,200 steps; head AdamW learning rate 0.0036 and betas $(0.9,0.95)$; matrix learning rate 0.00036, momentum 0.95; warmup 0 and linear warmdown 1,800. \\
+Muon & Nesterov momentum and five Newton--Schulz iterations; the adaptive variant uses EMA, threshold 10, normalization floor $10^{-7}$, polynomial degree 32 and spectral floor 0.01. \\
+Fixed power & EMA momentum; $\alpha=0.9375$; Gram eigendecomposition with spectral floor 0.01 and output Frobenius rescaling. \\
+Validation & Every 125 steps and at the final step, over 10,485,760 tokens; checkpoints disabled. \\
+Unknowns & No explicit seeds, dataset revision or shard checksums were recorded; the results are unpaired and exact bitwise reproduction is not assured. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{FineWeb document analysis}
+The exploratory notebook at commit
+\texttt{e2d90f204eb5fa6f6ea24980ee704c9c1caf6f5e} records:
+\begin{center}\small
+\begin{tabular}{@{}p{0.29\linewidth}p{0.65\linewidth}@{}}
+\toprule
+Item & Setting \\
+\midrule
+Dataset & \texttt{kjj0/fineweb10B-gpt2}, revision \texttt{889765ea1f903759787a}\allowbreak\texttt{dd96995d81171b632d0c}; shard \texttt{fineweb\_train\_000001.bin}. \\
+Shard SHA-256 & \texttt{771fa4a99b9fe0946ffb6e848b4ba5c6}\newline\texttt{a9b0fe87860ebf03bc2c1c7e45f8178e}. \\
+Sampling & First 10,000 nonempty documents bounded by GPT-2 end-of-text tokens in the first 52,428,800 shard tokens; ordered rather than random. \\
+Embeddings & \texttt{sentence-transformers/all-MiniLM-L6-v2}, revision \texttt{1110a243fdf4706b3f48f1d95db1a4f5529b4d41}; CPU, maximum 256 tokens, batch 64, normalized outputs. \\
+Clustering & MiniBatchKMeans with 400 clusters, random state 42, \texttt{n\_init=3}, batch size 2,048. \\
+Other & Terminal punctuation is a heuristic; the optional gradient probe was not run. The EDA shard checksum does not establish the bytes used by historical training. \\
+\bottomrule
+\end{tabular}
+\end{center}

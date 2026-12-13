@@ -9,6 +9,7 @@
 \usepackage{microtype}
 \usepackage{url}
 \usepackage{caption}
+\usepackage{float}
 
 \title{Condition-Number-Adaptive Muon and Fixed Spectral Transforms:\\
 An Exploratory Study of Language-Model Training}
@@ -24,7 +25,7 @@ preserving or modifying their singular-value spectrum can improve language
 model training.  We summarize previously recorded experiments on FineWeb10B,
 without running new trials.  In an initial 124M-parameter GPT experiment,
 condition-number-adaptive Muon ended at validation loss 3.7021 versus 3.2776
-for Muon and used 18.2\% more logged time per step; differing schedules and
+for Muon and used 18.2\% more logged time per step; potentially differing schedules and
 single runs preclude a causal attribution.  In separate six-layer GPT trials,
 five paired seeds at 100 and 500 steps gave lower validation loss for several
 fixed transforms relative to their own baselines.  For power
@@ -57,7 +58,7 @@ the process notebook, including exploratory comparisons and negative results.
 \section{Project Description}
 \subsection{Motivation and aims}
 Muon applies an approximate polar transformation to momentum matrices for
-hidden-layer updates~\cite{muon}; AdamW is a widely used adaptive
+hidden-layer updates~\cite{muon,higham-polar}; AdamW is a widely used adaptive
 baseline~\cite{adamw}.  The project initially asked whether the degree of
 orthogonalization could adapt to an estimated condition number while retaining
 competitive throughput.  After an unfavorable, confounded pilot, the final
@@ -66,7 +67,7 @@ fixed spectral transforms change validation loss relative to their
 experiment-specific reference at a fixed training budget?}
 
 The revised hypothesis is that, in this training setting, the effect of
-spectral modification on held-out loss depends on both the transformation
+spectral modification on held-out loss may vary with the transformation
 and training budget; partial flattening is not uniformly beneficial.  This
 hypothesis is motivated by the observed positive and negative differences,
 including the power-$\alpha=0.9375$ reversal, and is therefore a
@@ -142,26 +143,33 @@ $M=U\operatorname{diag}(\sigma)V^\top$, the exact-SVD studies considered:
 linear interpolation $(1-\alpha)\sigma_i+\alpha$ on active directions;
 upper clipping at twice the median active singular value; selective flattening
 of the top 25\%; and top-25\% low-rank orthogonalization, which zeros the
-remaining directions.  Active singular values exceed $10^{-7}$, and nonzero
-output blocks are rescaled to a Frobenius norm of
-$\sqrt{\min(m,n)}$.  Exact SVD is used even for the low-rank experiment, so
-the results do not demonstrate a cheaper low-rank algorithm.  A separate
+remaining directions.  Active singular values exceed $10^{-7}$, and transformed blocks are
+Frobenius-rescaled as specified below.  Spectral soft-thresholding in matrix
+completion~\cite{svt} is related to, but distinct from, our clipping maps.
+Truncated SVD minimizes Frobenius approximation error at a given
+rank~\cite{eckart-young}; our low-rank update instead flattens the retained
+singular values, so that guarantee does not establish optimal training loss.
+Exact SVD is used even for the low-rank experiment, so the results do not
+demonstrate a cheaper low-rank algorithm.  A separate
 power family uses regularized eigendecomposition, not this exact-SVD
 implementation; its $\alpha=1$ reference is therefore not interchangeable
 with the exact-SVD reference.
 
 \subsection{Formalism for the experiments}
 \paragraph{Objective and baselines.}
-For held-out tokens $x_1,\ldots,x_N$, the evaluation loss is
+For held-out targets $y_1,\ldots,y_N$ and their causal contexts $c_i$
+within the 1,024-token input windows, the evaluation loss is
 \[
- L(\theta)=-\frac{1}{N}\sum_{i=1}^{N}\log p_\theta(x_i\mid x_{<i}).
+ L(\theta)=-\frac{1}{N}\sum_{i=1}^{N}\log p_\theta(y_i\mid c_i).
 \]
-Smaller is better.  For a matrix parameter $W_t$, let $G_t$ denote its gradient.  In
+Targets are input tokens shifted by one; context does not extend across
+window boundaries.  Smaller is better.  For a matrix parameter $W_t$, let
+$G_t$ denote its gradient.  In
 the adaptive, fixed-power, and exact-SVD spectral runs, the matrix momentum
 is $M_t=\beta M_{t-1}+(1-\beta)G_t$, with $\beta=0.95$.  These methods
 apply a blockwise transform $T$ and take $W_{t+1}=W_t-\eta_t T(M_t)$;
 stacked $3{:}1$ attention matrices are split into three blocks first.
-The output head uses AdamW in these runs.
+The tied input embedding and output-head weights use AdamW in these runs.
 
 For comparison, the original practical Muon script uses
 $B_t=\beta B_{t-1}+G_t$ and the Nesterov direction
@@ -194,7 +202,12 @@ computes
  \ell=1.64485\sqrt{\log\rho}.
 \]
 Here $\ell=\log\widehat\kappa$ is a moment-based proxy, not the measured
-exact condition number.  For $\kappa_0=10$, the per-block exponent is
+exact condition number.  Under a log-normal working model for positive
+singular values with log-standard-deviation $s$, the population moment
+ratio is $e^{4s^2}$, so $\ell$ approximates the log ratio of the 95th to
+5th percentiles, not the extreme-value condition number.  The code's
+empirical moments include zero directions; neither the model nor the
+proxy's accuracy was validated.  For $\kappa_0=10$, the exponent is
 \[
  \alpha_t=
  \begin{cases}
@@ -236,6 +249,9 @@ $\widetilde\sigma_i=\sigma_i$.  The four exact-SVD families use
 \]
 For selective flattening, $J$ contains the selected largest or smallest
 active directions; for low-rank orthogonalization it contains the largest.
+For an even number of active values, the implementation takes the lower
+median.  Inactive directions are unchanged by clipping and selective
+flattening; the exact-SVD reference and low-rank map set them to zero.
 Its size is $\lceil f\sum_i I_i\rceil$, where $f$ is the selected
 fraction.  The fixed-power family instead uses a regularized Gram
 eigendecomposition with
@@ -247,9 +263,10 @@ $f\in\{0.25,0.5\}$ plus the all-direction reference, and low-rank top
 $f\in\{0.1,0.25,0.5,0.75,1\}$.  The selected confirmation candidates
 were linear $\alpha=0.25$, upper clipping $c=2$, selective and low-rank
 top $f=0.25$, and power $\alpha\in\{0.9375,1.0625\}$.
-Each nonzero transformed block $P=U\operatorname{diag}
+Each transformed block $P=U\operatorname{diag}
 (\widetilde\sigma_i)V^\top$ is rescaled as
-$T(M_t)=\sqrt r\,P/\max(\|P\|_F,\epsilon)$.
+$T(M_t)=\sqrt r\,P/\max(\|P\|_F,\epsilon)$; it has norm $\sqrt r$ only
+when $\|P\|_F\geq\epsilon$.
 
 \paragraph{Comparisons and diagnostics.}
 For candidate $c$, its own family reference $b$, seed $s$, and final
@@ -261,8 +278,11 @@ Bonferroni-adjusted interval is
  \overline d_{c,T}\ \pm\
  t_{n-1,\,1-0.05/(2K)}\,\frac{s_d}{\sqrt n}.
 \]
-The two budgets were independently trained from scratch; this interval is
-not a test of their interaction.  Pilot and A100 comparisons instead use
+The two budgets were trained separately from scratch with the same seed
+labels, not as nested checkpoints; this interval is not a test of their
+interaction.  Their final 10-step warmdowns also occur at different
+training steps, so the contrast does not isolate a pure budget effect.
+Pilot and A100 comparisons instead use
 unpaired single runs, and the first observed loss-threshold crossing is
 limited to validation checkpoints.  Logged training time excludes specified
 startup and evaluation overhead and is not end-to-end wall time.
@@ -278,16 +298,23 @@ not evidence of an optimizer mechanism.
 
 \subsection{Evaluation and statistical analysis}
 The initial comparisons were unpaired single runs.  The small-model screening
-was exploratory; selected candidates were then evaluated in independent
+was exploratory; selected candidates were then evaluated in separate
 100- and 500-step runs from scratch using paired seeds 2--6 and a shared
 validation shard.  The confirmation used an NVIDIA RTX 4090, PyTorch
 2.8.0+cu128, global batch 512, device batch 8, validation every 25 steps, and
-a 10-step warmdown.  The reported intervals are two-sided paired Student-$t$
-intervals with Bonferroni adjustment for 12 comparisons, using
+a 10-step warmdown.  Training shards were read in a fixed order, and the
+validation loader restarted at the same shard position at each evaluation.
+The reported intervals are two-sided paired Student-$t$
+intervals with Bonferroni adjustment for 12 comparisons~\cite{bonferroni}, using
 full-precision final losses; differences in Table~\ref{tab:paired} are
-candidate minus the corresponding reference.  Five seeds measure variation
-across these initializations, not across validation datasets, and the
-intervals depend on the paired-$t$ assumptions.
+candidate minus the corresponding reference.  Nominal simultaneous
+coverage requires valid marginal intervals: in particular, treating the
+five fixed seed-pair differences as independent, approximately normal draws
+from a seed population is a modeling assumption that these data cannot
+reliably check~\cite{small-samples}.  Seed variation does not measure
+validation-dataset uncertainty, and the adjustment covers only the 12
+reported comparisons, not selection over earlier searches on the same
+validation shard~\cite{selection-bias}.
 
 \section{Results}
 \subsection{Original adaptive pilot}
@@ -296,14 +323,15 @@ steps, 3.2776 for Muon after 6,200, and 3.7021 for adaptive Muon after
 6,200.  Logged average step times were 1,154.05, 1,191.35, and 1,408.53 ms,
 respectively, excluding the first ten steps, validation, and checkpointing.
 The adaptive result was 13.0\% higher in loss and 18.2\% slower per logged
-step than Muon.  AdamW's budget differs, and the recorded scripts specify a
-10-step adaptive warmdown versus 1,800 for Muon, as well as momentum
-differences; command-line schedule overrides were not recorded.  Consequently
+step than Muon.  AdamW's budget differs, and archived candidate scripts
+default to a 10-step adaptive warmdown versus 1,800 for Muon and use different
+momentum constructions; the exact executed code and overrides were not
+recorded.  Consequently
 the gap cannot be attributed to the adaptive spectral rule alone.
 Figure~\ref{fig:pilot} shows the recorded validation curves, including the
 unfavorable adaptive result.
 
-\begin{figure}[htbp]
+\begin{figure}[!htbp]
 \centering
 \includegraphics[width=0.72\linewidth]{pilot_validation_loss.png}
 \caption{Original pilot validation loss against logged training time.
@@ -338,7 +366,7 @@ has an interval above its reference.  At 100 steps $\alpha=0.9375$ is instead
 above its reference, and the $\alpha=1.0625$ interval crosses zero.
 Figure~\ref{fig:paired} reproduces the saved notebook figure.
 
-\begin{table}[htbp]
+\begin{table}[H]
 \centering
 \small
 \caption{Mean paired candidate-minus-reference validation-loss differences
@@ -366,7 +394,7 @@ Power $\alpha=1.0625$ & power $\alpha=1$ & 500 & $+0.04685$ & $[+0.03631,+0.0573
 \end{tabular}
 \end{table}
 
-\begin{figure}[htbp]
+\begin{figure}[H]
 \centering
 \includegraphics[width=0.88\linewidth]{paired_intervals.png}
 \caption{Saved notebook visualization of paired differences and adjusted
@@ -389,18 +417,8 @@ Seeds were not explicitly set and the runs were separate launches.
 These figures are distinct from the original pilot and do not supply a
 matched 124M comparison of the fixed candidates with AdamW or practical
 Newton--Schulz Muon.
-Figure~\ref{fig:speedruns} retains the recorded trajectories and diagnostic
+Appendix~\ref{app:speedruns} retains the recorded trajectories and diagnostic
 plots, including the less favorable adaptive and fixed-power runs.
-
-\begin{figure}[htbp]
-\centering
-\includegraphics[width=0.75\linewidth]{a100_speedruns.png}
-\caption{Saved A100 speedrun trajectories and optimizer diagnostics.
-These are unpaired single runs, with different budgets and separate
-launches; the bottom panels are smoothed over 125 steps and do not establish
-why loss differs.}
-\label{fig:speedruns}
-\end{figure}
 
 \section{Limitations and reproducibility}
 Candidates were selected in exploratory sweeps and assessed on new seeds
@@ -427,7 +445,7 @@ The existing evidence does not establish that condition-number-adaptive Muon
 improves on Muon: its pilot was worse under a confounded configuration, and
 the measurements needed to diagnose it were not logged.  Fixed spectral
 transforms show promising within-family, short-budget differences across five
-paired seeds, including a budget-dependent reversal for one power exponent.
+paired seeds, including an observed reversal between budgets for one power exponent.
 The appropriate recommendation is to retain these as exploratory candidates
 and avoid claims of a general or practical optimizer advantage until common,
 matched baselines and additional validation are available.
@@ -447,6 +465,9 @@ cells were executed during preparation.
 \setlength{\itemsep}{0pt}
 \bibitem{muon} K. Jordan et al. \emph{Muon: An optimizer for hidden layers
 in neural networks}. 2024. \url{https://kellerjordan.github.io/posts/muon/}.
+\bibitem{higham-polar} N. J. Higham. \emph{Computing the Polar Decomposition---with
+Applications}. SIAM Journal on Scientific and Statistical Computing,
+7(4):1160--1174, 1986. \url{https://doi.org/10.1137/0907079}.
 \bibitem{adamw} I. Loshchilov and F. Hutter. \emph{Decoupled Weight Decay
 Regularization}. arXiv:1711.05101, 2017.
 \bibitem{spectral} P. Beneventano, M. Abdelmoneum, and T. Poggio.
@@ -482,6 +503,22 @@ the Web for the Finest Text Data at Scale}. NeurIPS Datasets and Benchmarks,
 \url{https://github.com/KellerJordan/modded-nanogpt}.
 \bibitem{nanogpt} A. Karpathy. \emph{nanoGPT}.
 \url{https://github.com/karpathy/nanoGPT}.
+\bibitem{svt} J.-F. Cai, E. J. Cand\`es, and Z. Shen. \emph{A Singular
+Value Thresholding Algorithm for Matrix Completion}. SIAM Journal on
+Optimization, 20(4):1956--1982, 2010. \url{https://doi.org/10.1137/080738970}.
+\bibitem{eckart-young} C. Eckart and G. Young. \emph{The Approximation of
+One Matrix by Another of Lower Rank}. Psychometrika, 1:211--218, 1936.
+\url{https://doi.org/10.1007/BF02288367}.
+\bibitem{bonferroni} J. M. Bland and D. G. Altman. \emph{Multiple
+Significance Tests: The Bonferroni Method}. BMJ, 310:170, 1995.
+\url{https://doi.org/10.1136/bmj.310.6973.170}.
+\bibitem{small-samples} J. M. Bland and D. G. Altman. \emph{Analysis of
+Continuous Data from Small Samples}. BMJ, 338:a3166, 2009.
+\url{https://doi.org/10.1136/bmj.a3166}.
+\bibitem{selection-bias} G. C. Cawley and N. L. C. Talbot. \emph{On
+Over-fitting in Model Selection and Subsequent Selection Bias in Performance
+Evaluation}. Journal of Machine Learning Research, 11:2079--2107, 2010.
+\url{https://jmlr.org/papers/v11/cawley10a.html}.
 \end{thebibliography}
 \endgroup
 

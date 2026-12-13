@@ -3,9 +3,9 @@ Final submission files
 
 paper.pdf is the main report with curated appendices containing the saved
 notebook plots, results, and analysis, including negative findings. The
-main text and references occupy eight pages; the full PDF with appendices
+main text and references occupy nine pages; the full PDF with appendices
 exceeds the instructor's eight-page report limit.
-paper.tex, paper_appendices.tex, the three main-text PNG figures, and
+paper.tex, paper_appendices.tex, the main-text PNG figures, and
 notebook_figures/ are its source materials. Compile from this directory with
 pdflatex paper.tex twice; compilation does not execute notebook cells.
 
@@ -20,8 +20,10 @@ every original code cell's outputs, index, ID, and execution count.
 
 submission_bundle.zip contains the report with appendices, notebooks, preserved
 outputs, and source files. The 15 source paths named in the confirmation
-manifest were checked against its recorded SHA-256 hashes. The archive does
-not include FineWeb shards or a complete software environment, and those
+manifest and the 12 sources under src/speedrun_recorded/ were checked against
+their respective recorded SHA-256 hashes. The screening orchestration files
+have different historical hashes from the confirmation manifest. The archive
+does not include FineWeb shards or a complete software environment, and these
 hashes do not prove that unrecorded runtime conditions can be reconstructed.
 
 The confirmation results are pinned to commit
