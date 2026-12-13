@@ -8,6 +8,7 @@
 \usepackage{hyperref}
 \usepackage{microtype}
 \usepackage{url}
+\usepackage{pdfpages}
 
 \title{Condition-Number-Adaptive Muon and Fixed Spectral Transforms:\\
 An Exploratory Study of Language-Model Training}
@@ -50,10 +51,8 @@ and confirmation results.  We compare paired validation-loss differences at
 these controlled small-model comparisons from unpaired 124M-parameter
 speedruns.  Our recommendation is to treat fixed transforms as candidates for
 further study, not established replacements for Muon or AdamW.
-The companion \emph{Complete Analysis Appendices} contains the full process
-notebook rendering, including all saved plots, tables, outputs, exploratory
-comparisons, and negative results; the main report is kept separate to
-respect the eight-page limit.
+The appendix contains the full process notebook rendering, including all
+saved plots, tables, outputs, exploratory comparisons, and negative results.
 
 \section{Project Description}
 \subsection{Motivation and aims}
@@ -187,7 +186,7 @@ beat its Muon reference, and bottom-selective flattening was worse than
 both its reference and the momentum baseline.  Retaining 10\% of
 directions was worse than retaining 25\%, so more aggressive truncation was
 not uniformly better.  The complete sweeps and plots are retained in the
-companion appendices.
+appendix.
 
 \subsection{Paired fixed-transform confirmation}
 Table~\ref{tab:paired} reports the existing selected-candidate comparisons.
@@ -332,4 +331,32 @@ the Web for the Finest Text Data at Scale}. NeurIPS Datasets and Benchmarks,
 \url{https://github.com/karpathy/nanoGPT}.
 \end{thebibliography}
 \endgroup
+
+\clearpage
+\appendix
+\section{Complete Analysis and Process Notebook}
+The following pages reproduce the complete final process notebook as a
+non-executing PDF export, including all 35 saved figures and the saved text
+and tabular outputs.  They preserve both positive and negative results,
+original code cells, source and experimental provenance, data caveats, and
+the historical proposal.  The notebook and the separately archived output
+JSON retain the underlying machine-readable outputs.
+
+\begin{itemize}
+\item Final analysis, research question, and limitations.
+\item Original optimizer training runs and timing comparisons.
+\item Screening results for linear interpolation, singular-value clipping,
+selective transformation, and low-rank orthogonalization.
+\item Five-seed paired confirmation, power sweeps, confidence intervals,
+optimizer diagnostics, and separate A100 speedruns.
+\item FineWeb exploratory analyses and their limitations.
+\item Source-hash manifest, historical proposal, and references.
+\end{itemize}
+
+No experiment or original code cell was rerun to create this appendix.
+Proposed controls in the historical proposal are not claims about the
+settings used in every completed experiment.
+
+\clearpage
+\includepdf[pages=-,pagecommand={\thispagestyle{empty}}]{analysis_training_runs_final.pdf}
 \end{document}
