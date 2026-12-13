@@ -50,6 +50,10 @@ and confirmation results.  We compare paired validation-loss differences at
 these controlled small-model comparisons from unpaired 124M-parameter
 speedruns.  Our recommendation is to treat fixed transforms as candidates for
 further study, not established replacements for Muon or AdamW.
+The companion \emph{Complete Analysis Appendices} contains the full process
+notebook rendering, including all saved plots, tables, outputs, exploratory
+comparisons, and negative results; the main report is kept separate to
+respect the eight-page limit.
 
 \section{Project Description}
 \subsection{Motivation and aims}
@@ -88,6 +92,9 @@ confirmation analysis.  In a separate ordered 10,000-document sample,
 prove truncation or imply biased gradients.  Document-embedding spectra and
 singleton-cluster cohesion likewise do not establish training-gradient
 geometry or semantic quality.
+The separate sample's embedding matrix had effective rank 182.35 and
+numerical rank 382 of 384 under the recorded tolerance.  These are
+document-embedding statistics, not momentum-matrix condition numbers.
 
 \section{Methods}
 \subsection{Models and optimizer revisions}
@@ -143,6 +150,35 @@ step than Muon.  AdamW's budget differs, and the recorded scripts specify a
 10-step adaptive warmdown versus 1,800 for Muon, as well as momentum
 differences; command-line schedule overrides were not recorded.  Consequently
 the gap cannot be attributed to the adaptive spectral rule alone.
+Figure~\ref{fig:pilot} shows the recorded validation curves, including the
+unfavorable adaptive result.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.88\linewidth]{pilot_validation_loss.png}
+\caption{Original pilot validation loss against logged training time.
+The loss axis is clipped, and timing excludes the first ten steps,
+validation, and checkpointing.  The unpaired runs differ in schedules and
+budgets, so this is not a controlled optimizer ranking.}
+\label{fig:pilot}
+\end{figure}
+
+\subsection{Exploratory spectral screening}
+The first small-model screening used seed 0 for 100 steps and selected
+candidates for later confirmation.  Linear interpolation with
+$\alpha=0.25$ reached 5.904472 versus 5.906872 for its exact-SVD reference;
+upper clipping at twice the median reached 5.895494 versus 5.906845;
+selective top 25\% reached 5.894188 versus 5.906873; and low-rank top 25\%
+reached 5.894352 versus 5.906902.  These are within-family, single-seed
+observations, not statistically established or cross-family rankings.
+
+The same screening also recorded unfavorable candidates: linear
+extrapolation above $\alpha=1$ worsened final loss, lower clipping did not
+beat its Muon reference, and bottom-selective flattening was worse than
+both its reference and the momentum baseline.  Retaining 10\% of
+directions was worse than retaining 25\%, so more aggressive truncation was
+not uniformly better.  The complete sweeps and plots are retained in the
+companion appendices.
 
 \subsection{Paired fixed-transform confirmation}
 Table~\ref{tab:paired} reports the existing selected-candidate comparisons.
@@ -203,6 +239,18 @@ Seeds were not explicitly set and the runs were separate launches.
 These figures are distinct from the original pilot and do not supply a
 matched 124M comparison of the fixed candidates with AdamW or practical
 Newton--Schulz Muon.
+Figure~\ref{fig:speedruns} retains the recorded trajectories and diagnostic
+plots, including the less favorable adaptive and fixed-power runs.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.9\linewidth]{a100_speedruns.png}
+\caption{Saved A100 speedrun trajectories and optimizer diagnostics.
+These are unpaired single runs, with different budgets and separate
+launches; the bottom panels are smoothed over 125 steps and do not establish
+why loss differs.}
+\label{fig:speedruns}
+\end{figure}
 
 \section{Limitations and reproducibility}
 Candidates were selected using earlier exploratory sweeps, then assessed on
