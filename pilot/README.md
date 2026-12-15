@@ -1,0 +1,57 @@
+# LR-tuned pilot: Muon vs linear spectral interpolation
+
+## Why
+
+In the paired spectral confirmation, linear interpolation at alpha=0.25 beat
+full-spectrum Muon by 0.19 validation loss at 500 steps (5 of 5 held-out seeds).
+But `ConditionalNumberAdaptiveMuon` (used by the sweeps, the confirmation and the
+adaptive/fixed-alpha speedruns) scales each update block to Frobenius norm
+sqrt(min(rows, cols)) and never applies vanilla Muon's sqrt(max(rows, cols))
+factor (`train_gpt2.py`, lines 115-119). At the same `lr=0.00036`, its matrix
+updates are therefore 20-40x smaller than Muon's in the sweep model and
+28-55x smaller in the 124M speedrun model. No learning rate was tuned. So the
+earlier wins may only show that partial whitening helps when the step size is
+far too small.
+
+This pilot asks: **does alpha=0.25 still beat Muon when both use Muon's update
+scale and each is run at its own best learning rate?** Scale to a 124M NanoGPT
+run only if the answer is yes.
+
+## What changed
+
+- `spectral_muon.py`: `SpectralMuon` is the vanilla Muon from `train_gpt2.py`
+  (Nesterov momentum, QKV split, sqrt(max) scale) plus a linear interpolation
+  `(1 - alpha) * M / ||M||_F + alpha * NewtonSchulz(M)`, renormalized to
+  Frobenius norm sqrt(min(rows, cols)). alpha=1 is vanilla Muon. A test checks
+  that alpha=1 with the SVD backend reproduces `train_gpt2.py`'s Muon update
+  exactly. Newton-Schulz replaces the exact SVD, so the cost is the same as Muon's.
+- `train_pilot.py`: the same 6-layer model, data, batch size, validation set and
+  schedule as the confirmation runs, with `SpectralMuon` as the matrix optimizer.
+- `run_pilot.py`: the experiment driver.
+
+Existing trainers and results are unchanged.
+
+## Design
+
+1. **Grid**: alpha in {1, 0.25} x matrix lr in {0.00018, 0.00036, 0.00072} x seeds
+   {0, 1, 2}, with 500 steps each. If a method's best lr is at a grid edge, the grid
+   is doubled or halved in that direction, up to 2 times.
+2. **Confirm**: each alpha at its own best lr on held-out seeds {3, 4, 5}.
+3. **Decision**: the paired difference (candidate minus baseline) on the
+   held-out seeds, with a two-sided 95% t interval. Scale only if the interval
+   is entirely below 0.
+
+That is 24 trials if no extensions are needed, and at most 36. At about 15 minutes
+per 500-step trial on an RTX 4090, the pilot takes about 6-9 hours.
+
+## Run (on a GPU pod with the FineWeb shards in `data/fineweb10B/`)
+
+```sh
+python data/cached_fineweb10B.py 33
+mkdir -p pilot/results && tmux new -d -s pilot 'python pilot/run_pilot.py --output-dir pilot/results/run1 2>&1 | tee pilot/results/run1.log'
+```
+
+The driver resumes if it is rerun with the same `--output-dir`. Results are
+written to `summary.json` and `report.md` in that directory.
+
+Local tests (CPU): `python -m unittest tests.test_pilot -v`.
