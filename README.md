@@ -29,9 +29,7 @@ For a running RunPod pod, `launch_tmux.sh` uploads a trainer and optionally the 
 
 ## LR-tuned linear-interpolation pilot
 
-[pilot/](pilot/README.md) compares vanilla Muon with Muon plus linear spectral
-interpolation (alpha=0.25). Both use Muon's sqrt(max(rows, cols)) update scale,
-and each runs at its own tuned learning rate. Run it before scaling to a 124M run.
+[pilot/](pilot/README.md) compares vanilla Muon with Muon plus linear spectral interpolation (alpha=0.25). Both use Muon's sqrt(max(rows, cols)) update scale, and each runs at its own tuned learning rate. Run it before scaling to a 124M run.
 
 ## Analysis and tests
 

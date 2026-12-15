@@ -182,7 +182,7 @@ def run_pilot(options, run=None):
     return summary
 
 
-def fmt(value):
+def fmt_loss(value):
     return "diverged" if value is None or not math.isfinite(value) else f"{value:.4f}"
 
 
@@ -191,7 +191,7 @@ def render_report(summary):
     base, cand = (f"{a:g}" for a in config["alphas"])
     lines = [
         "# Muon vs linear spectral interpolation: LR-tuned pilot", "",
-        f"Baseline alpha={base} (vanilla Muon), candidate alpha={cand}; {config['steps']} steps, "
+        f"Baseline alpha={base} (Muon, step renormalized to RMS 1), candidate alpha={cand}; {config['steps']} steps, "
         f"{config['backend']} backend, Muon sqrt(max(rows, cols)) update scale.", "",
         "## Grid (mean final validation loss over grid seeds)", "",
         "| alpha | matrix lr | mean | per seed |", "| --- | --- | ---: | --- |",
@@ -199,13 +199,13 @@ def render_report(summary):
     for alpha, rows in summary["grid"].items():
         for lr, row in rows.items():
             mark = " **(best)**" if float(lr) == summary["best_lr"][alpha] else ""
-            lines.append(f"| {alpha} | {lr}{mark} | {fmt(row['mean'])} | "
-                         + ", ".join(fmt(x) for x in row["losses"]) + " |")
+            lines.append(f"| {alpha} | {lr}{mark} | {fmt_loss(row['mean'])} | "
+                         + ", ".join(fmt_loss(x) for x in row["losses"]) + " |")
     p = summary["paired_confirm"]
     lines += ["", "## Held-out confirmation at each method's best lr", ""]
     for alpha, losses in summary["confirm"].items():
-        lines.append(f"- alpha={alpha}: " + ", ".join(fmt(x) for x in losses)
-                     + f" (step_avg {summary['step_avg_ms'][alpha]} ms)")
+        lines.append(f"- alpha={alpha}: " + ", ".join(fmt_loss(x) for x in losses)
+                     + f" (step_avg {fmt_loss(summary['step_avg_ms'][alpha])} ms)")
     if p["mean"] is not None and p["lower"] is not None:
         lines.append(f"- paired difference (candidate - baseline): mean {p['mean']:.4f}, "
                      f"95% CI [{p['lower']:.4f}, {p['upper']:.4f}], n={p['n']}")

@@ -18,14 +18,21 @@ import spectral_muon  # noqa: E402
 from spectral_muon import SpectralMuon, spectral_update  # noqa: E402
 
 
-def reference_muon():
-    """Vanilla Muon from train_gpt2.py, with its SVD backend."""
+def load_from_train_gpt2(names):
+    """Exec selected top-level definitions of train_gpt2.py, without decorators."""
     source = (ROOT / "train_gpt2.py").read_text()
-    wanted = {"zeropower_via_svd", "Muon"}
     body = [n for n in ast.parse(source).body
-            if isinstance(n, (ast.FunctionDef, ast.ClassDef)) and n.name in wanted]
+            if isinstance(n, (ast.FunctionDef, ast.ClassDef)) and n.name in names]
+    for node in body:
+        node.decorator_list = []  # drop @torch.compile for CPU tests
     namespace = dict(torch=torch)
     exec(compile(ast.Module(body=body, type_ignores=[]), "train_gpt2.py", "exec"), namespace)
+    return namespace
+
+
+def reference_muon():
+    """Vanilla Muon from train_gpt2.py, with its SVD backend."""
+    namespace = load_from_train_gpt2({"zeropower_via_svd", "Muon"})
     namespace["zeropower_backends"] = dict(svd=namespace["zeropower_via_svd"])
     return namespace["Muon"]
 
@@ -83,14 +90,7 @@ class OptimizerScaleTests(unittest.TestCase):
                 torch.testing.assert_close(ours, theirs)
 
     def test_alpha_one_newton_schulz_matches_muon_direction_with_unit_rms(self):
-        source = (ROOT / "train_gpt2.py").read_text()
-        body = [n for n in ast.parse(source).body
-                if isinstance(n, ast.FunctionDef) and n.name == "zeropower_via_newtonschulz5"]
-        for node in body:
-            node.decorator_list = []  # drop @torch.compile for the CPU test
-        namespace = dict(torch=torch)
-        exec(compile(ast.Module(body=body, type_ignores=[]), "train_gpt2.py", "exec"), namespace)
-        reference_ns = namespace["zeropower_via_newtonschulz5"]
+        reference_ns = load_from_train_gpt2({"zeropower_via_newtonschulz5"})["zeropower_via_newtonschulz5"]
         torch.manual_seed(2)
         for shape in ((16, 16), (32, 8), (8, 32)):
             with self.subTest(shape=shape):

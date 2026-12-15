@@ -140,7 +140,7 @@ def build_parser():
     defaults = Hyperparameters()
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--alpha", type=float, default=1.0,
-                        help="linear interpolation weight on NewtonSchulz(M); 1 is vanilla Muon")
+                        help="linear interpolation weight on NewtonSchulz(M); 1 is Muon (renormalized to RMS 1; exact under --backend svd)")
     parser.add_argument("--matrix-lr", type=float, default=defaults.matrix_lr)
     parser.add_argument("--backend", choices=sorted(spectral_muon.zeropower_backends), default="newtonschulz5")
     parser.add_argument("--seed", type=int, required=True)
