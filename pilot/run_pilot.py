@@ -35,10 +35,21 @@ def t_quantile(df):
     return T975[min(larger)] if larger else 1.96
 
 
+def finite_or_none(value):
+    """Recursively replace inf/nan (diverged trials) with None for strict JSON."""
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+    if isinstance(value, dict):
+        return {k: finite_or_none(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [finite_or_none(v) for v in value]
+    return value
+
+
 def write_json(path, payload):
     path = Path(path)
     temporary = path.with_suffix(path.suffix + ".tmp")
-    temporary.write_text(json.dumps(payload, indent=2) + "\n")
+    temporary.write_text(json.dumps(finite_or_none(payload), indent=2, allow_nan=False) + "\n")
     temporary.replace(path)
 
 
@@ -171,6 +182,10 @@ def run_pilot(options, run=None):
     return summary
 
 
+def fmt(value):
+    return "diverged" if value is None or not math.isfinite(value) else f"{value:.4f}"
+
+
 def render_report(summary):
     config = summary["config"]
     base, cand = (f"{a:g}" for a in config["alphas"])
@@ -184,12 +199,12 @@ def render_report(summary):
     for alpha, rows in summary["grid"].items():
         for lr, row in rows.items():
             mark = " **(best)**" if float(lr) == summary["best_lr"][alpha] else ""
-            lines.append(f"| {alpha} | {lr}{mark} | {row['mean']:.4f} | "
-                         + ", ".join(f"{x:.4f}" for x in row["losses"]) + " |")
+            lines.append(f"| {alpha} | {lr}{mark} | {fmt(row['mean'])} | "
+                         + ", ".join(fmt(x) for x in row["losses"]) + " |")
     p = summary["paired_confirm"]
     lines += ["", "## Held-out confirmation at each method's best lr", ""]
     for alpha, losses in summary["confirm"].items():
-        lines.append(f"- alpha={alpha}: " + ", ".join(f"{x:.4f}" for x in losses)
+        lines.append(f"- alpha={alpha}: " + ", ".join(fmt(x) for x in losses)
                      + f" (step_avg {summary['step_avg_ms'][alpha]} ms)")
     if p["mean"] is not None and p["lower"] is not None:
         lines.append(f"- paired difference (candidate - baseline): mean {p['mean']:.4f}, "

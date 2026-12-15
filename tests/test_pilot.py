@@ -82,6 +82,27 @@ class OptimizerScaleTests(unittest.TestCase):
                 theirs = self.run_one_step(Muon, shape)
                 torch.testing.assert_close(ours, theirs)
 
+    def test_alpha_one_newton_schulz_matches_muon_direction_with_unit_rms(self):
+        source = (ROOT / "train_gpt2.py").read_text()
+        body = [n for n in ast.parse(source).body
+                if isinstance(n, ast.FunctionDef) and n.name == "zeropower_via_newtonschulz5"]
+        for node in body:
+            node.decorator_list = []  # drop @torch.compile for the CPU test
+        namespace = dict(torch=torch)
+        exec(compile(ast.Module(body=body, type_ignores=[]), "train_gpt2.py", "exec"), namespace)
+        reference_ns = namespace["zeropower_via_newtonschulz5"]
+        torch.manual_seed(2)
+        for shape in ((16, 16), (32, 8), (8, 32)):
+            with self.subTest(shape=shape):
+                G = torch.randn(*shape)
+                raw = reference_ns(G, steps=5).float()
+                ours = spectral_update(G, 1.0, spectral_muon.zeropower_via_newtonschulz5, 5)
+                # same direction: ours is raw times a single positive scalar
+                scale = ours.norm() / raw.norm()
+                torch.testing.assert_close(ours, raw * scale, rtol=1e-5, atol=1e-6)
+                # pinned to Frobenius sqrt(min), unlike raw NS5
+                self.assertAlmostEqual(ours.norm().item(), math.sqrt(min(shape)), places=4)
+
     def test_update_entries_have_unit_rms_before_lr(self):
         for shape in ((16, 16), (32, 8), (24, 8)):
             for alpha in (1.0, 0.25):
@@ -162,6 +183,21 @@ class PilotDriverTests(unittest.TestCase):
         confirm = [s for s in seen if s[0] == "confirm"]
         self.assertEqual({s[3] for s in confirm}, {3, 4, 5})
         self.assertEqual(len(confirm), 6)
+
+    def test_diverged_trials_write_strict_json_and_report(self):
+        def run(stage, alpha, lr, seed):
+            return fake_result(None if (alpha == 0.25 and stage == "confirm") else 5.0 + lr)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            options = run_pilot.build_parser().parse_args(
+                ["--output-dir", tmp, "--max-extensions", "0"])
+            with contextlib.redirect_stdout(io.StringIO()):
+                summary = run_pilot.run_pilot(options, run=run)
+            text = (Path(tmp) / "summary.json").read_text()
+            report = (Path(tmp) / "report.md").read_text()
+        json.loads(text, parse_constant=lambda c: self.fail(f"non-strict JSON constant {c}"))
+        self.assertEqual(summary["decision"], "inconclusive")
+        self.assertIn("diverged", report)
 
     def test_cli_rejects_overlapping_seeds(self):
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):

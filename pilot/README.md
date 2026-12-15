@@ -7,7 +7,7 @@ full-spectrum Muon by 0.19 validation loss at 500 steps (5 of 5 held-out seeds).
 But `ConditionalNumberAdaptiveMuon` (used by the sweeps, the confirmation and the
 adaptive/fixed-alpha speedruns) scales each update block to Frobenius norm
 sqrt(min(rows, cols)) and never applies vanilla Muon's sqrt(max(rows, cols))
-factor (`train_gpt2.py`, lines 115-119). At the same `lr=0.00036`, its matrix
+factor (the `scale` in `Muon.step` in `train_gpt2.py`). At the same `lr=0.00036`, its matrix
 updates are therefore 20-40x smaller than Muon's in the sweep model and
 28-55x smaller in the 124M speedrun model. No learning rate was tuned. So the
 earlier wins may only show that partial whitening helps when the step size is
@@ -22,9 +22,11 @@ run only if the answer is yes.
 - `spectral_muon.py`: `SpectralMuon` is the vanilla Muon from `train_gpt2.py`
   (Nesterov momentum, QKV split, sqrt(max) scale) plus a linear interpolation
   `(1 - alpha) * M / ||M||_F + alpha * NewtonSchulz(M)`, renormalized to
-  Frobenius norm sqrt(min(rows, cols)). alpha=1 is vanilla Muon. A test checks
-  that alpha=1 with the SVD backend reproduces `train_gpt2.py`'s Muon update
-  exactly. Newton-Schulz replaces the exact SVD, so the cost is the same as Muon's.
+  Frobenius norm sqrt(min(rows, cols)) in both arms. With the SVD backend,
+  alpha=1 reproduces `train_gpt2.py`'s Muon update exactly (tested). With
+  Newton-Schulz it matches Muon's direction, but each block's step is pinned
+  to RMS 1 instead of NS5's roughly 0.5-1.5 singular values (also tested).
+  Both arms are treated the same, and the lr is tuned per arm. Newton-Schulz replaces the exact SVD, so the cost is the same as Muon's.
 - `train_pilot.py`: the same 6-layer model, data, batch size, validation set and
   schedule as the confirmation runs, with `SpectralMuon` as the matrix optimizer.
 - `run_pilot.py`: the experiment driver.

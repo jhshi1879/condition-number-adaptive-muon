@@ -6,12 +6,17 @@ For a momentum matrix M = U diag(s) V^T, the linear-interpolation update is
 
 i.e. singular values map to (1 - alpha) * s / ||s|| + alpha, the transform
 that won the paired spectral confirmation at alpha = 0.25. alpha = 1 is
-vanilla Muon. Newton-Schulz replaces the exact SVD used in the confirmation,
+vanilla Muon (see the scale note below). Newton-Schulz replaces the exact SVD used in the confirmation,
 so the cost is the same as Muon's.
 
-Every update block is renormalized to Frobenius norm sqrt(min(rows, cols)) and
-then multiplied by sqrt(max(rows, cols)), so its entries have RMS 1 before the
-learning rate, exactly as in train_gpt2.py. The earlier spectral and adaptive
+Every update block, in both arms, is renormalized to Frobenius norm
+sqrt(min(rows, cols)) and then multiplied by sqrt(max(rows, cols)), so its
+entries have RMS exactly 1 before the learning rate. With the SVD backend,
+alpha=1 is exactly train_gpt2.py's Muon. With Newton-Schulz (the default),
+whose singular values land roughly in [0.5, 1.5] rather than at 1, alpha=1 is
+train_gpt2.py's Muon up to a per-block, per-step scalar near 1: same direction,
+step size pinned to RMS 1. Both arms get identical treatment and the pilot
+tunes the lr per arm, so this does not bias the comparison. The earlier spectral and adaptive
 experiments omitted the sqrt(max(rows, cols)) factor, which made their matrix
 updates 20-55x smaller than vanilla Muon's at the same learning rate.
 """

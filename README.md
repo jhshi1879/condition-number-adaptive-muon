@@ -27,6 +27,12 @@ The downloader saves shards in `data/fineweb10B/`. The full dataset has 103 trai
 
 For a running RunPod pod, `launch_tmux.sh` uploads a trainer and optionally the downloader. It requires SSH access, tmux, CUDA-enabled PyTorch, and a persistent `/workspace` volume. See its header for usage. The optional shutdown feature requires a RunPod API key and the dependencies in `requirements-runpod.txt`. `runpod_launch.py` is deprecated.
 
+## LR-tuned linear-interpolation pilot
+
+[pilot/](pilot/README.md) compares vanilla Muon with Muon plus linear spectral
+interpolation (alpha=0.25). Both use Muon's sqrt(max(rows, cols)) update scale,
+and each runs at its own tuned learning rate. Run it before scaling to a 124M run.
+
 ## Analysis and tests
 
 The plots and notebooks reference historical training logs. The AdamW and conditional-Muon logs under `runpod-results/` are not included; restore them at the paths specified in `plots/loss_vs_time.py` (or update the paths) before rerunning the analysis. Matplotlib and a Jupyter environment are needed for plots and notebooks.
