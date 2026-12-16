@@ -128,8 +128,9 @@ class DiagnosticAdaptiveMuon(torch.optim.Optimizer):
     alpha, degree-32 Chebyshev transform, each block rescaled to Frobenius norm sqrt(min(m, n)).
 
     fixed_alpha: use this alpha for every block instead of the estimated one.
-    muon_compat: use vanilla Muon's (train_gpt2.py) Nesterov momentum and multiply each block
-        by sqrt(max(m, n)) after the Frobenius rescale, so the step has RMS 1 like Muon's.
+    muon_compat: use vanilla Muon's (train_gpt2.py) Nesterov momentum and Muon's step scale:
+        skip the Frobenius rescale and multiply the transform output by sqrt(max(m, n)), exactly
+        as Muon does with its (unrenormalized) Newton-Schulz output.
     transform: 'poly' (recorded Chebyshev) or 'ns5' (train_gpt2.py's Newton-Schulz with Muon's
         own scaling and no Frobenius rescale; requires fixed_alpha=1 and muon_compat, and is then
         vanilla Muon, used to check this harness).
@@ -186,10 +187,11 @@ class DiagnosticAdaptiveMuon(torch.optim.Optimizer):
                     )
                     if self.diag_hook is not None:
                         self.diag_hook(p, i, x, result, alphas[i], log_kappas[i])
-                    rank_bound = min(matrix.shape)
-                    result = result * (rank_bound**0.5 / result.norm().clamp_min(group['eps']))
                     if self.muon_compat:
                         result = result * max(matrix.shape)**0.5
+                    else:
+                        rank_bound = min(matrix.shape)
+                        result = result * (rank_bound**0.5 / result.norm().clamp_min(group['eps']))
                     transformed.append(result.to(matrix.dtype))
                 update = torch.cat(transformed, dim=0) if len(transformed) > 1 else transformed[0]
                 p.data.add_(update, alpha=-group['lr'])
@@ -209,7 +211,7 @@ def exact_svd_diagnostics(x, result, alpha, log_kappa, kappa0, eps=1e-7):
     U, S, Vh = torch.linalg.svd(xd, full_matrices=False)
     r = S.numel()
     active = S > eps
-    Sa = S[active]
+    Sa = S[active] if active.sum() > 1 else S[:1].clamp_min(eps).repeat(2)  # guard all-zero blocks
     a = float(alpha)
     def unit(m):
         return m * (r**0.5 / m.norm().clamp_min(eps))
@@ -228,10 +230,10 @@ def exact_svd_diagnostics(x, result, alpha, log_kappa, kappa0, eps=1e-7):
     q95, q05 = torch.quantile(Sa, 0.95), torch.quantile(Sa, 0.05)
     log_k_p95p5 = float(torch.log(q95 / q05))
     lk = lambda v: float(alpha_from_log_kappa(torch.tensor(v, dtype=torch.float64), kappa0))
-    # the target gain shape S**(1-a) with a floor, relative error on the smallest 10% of directions
+    # mean applied gain over the target S**(1-a) (no floor) on the smallest 10% of directions
     k = max(1, r // 10)
     tail = slice(r - k, r)
-    target_unit = ideal_s / ideal_s.norm()
+    target_unit = ideal_s / ideal_s.norm().clamp_min(eps)
     gain_unit = poly_gain / poly_gain.norm()
     metrics = dict(
         rows=int(x.shape[0]), cols=int(x.shape[1]), rank_active=int(active.sum()),
@@ -248,7 +250,9 @@ def exact_svd_diagnostics(x, result, alpha, log_kappa, kappa0, eps=1e-7):
         cos_ideal_vs_polar=cos(ideal, unit(U @ Vh)),
         tail10_gain_ratio=float(gain_unit[tail].mean() / target_unit[tail].mean()),
         min_poly_gain=float(poly_gain.min()),
+        poly_fro_over_sqrt_r=float(result.double().norm() / r**0.5),
     )
+    metrics = {k: (v if not isinstance(v, float) or math.isfinite(v) else None) for k, v in metrics.items()}
     arrays = dict(sigma=S.float().cpu(), poly_gain=poly_gain.float().cpu())
     return metrics, arrays
 
@@ -623,12 +627,17 @@ diag_seconds = 0.0  # time spent in diagnostics, removed from training_time_ms
 def make_svd_hook(step, save_spectra):
     spectra = {}
     def hook(p, i, x, result, alpha, log_kappa):
+        global diag_seconds
+        torch.cuda.synchronize()
+        t_hook = time.time()
         metrics, arrays = exact_svd_diagnostics(x, result, alpha, log_kappa, optimizer2.defaults['kappa0'])
         name = f"{param_names[p]}[{i}]"
         with open(svd_path, "a") as f:
             f.write(json.dumps(dict(step=step, block=name, **metrics), allow_nan=False) + "\n")
         if save_spectra:
             spectra[name] = arrays
+        torch.cuda.synchronize()
+        diag_seconds += time.time() - t_hook
     return hook, spectra
 
 def log_alpha_kappa(step):
@@ -726,8 +735,6 @@ for step in range(args.num_iterations + 1):
     svd_step = (options.svd_diag_every > 0 and options.transform == 'poly'
                 and ((step + 1) % options.svd_diag_every == 0 or step == 0 or (step + 1) in spectra_steps))
     if svd_step:
-        torch.cuda.synchronize()
-        t_diag = time.time()
         optimizer2.diag_hook, spectra = make_svd_hook(step + 1, (step + 1) in spectra_steps)
     for opt, sched in zip(optimizers, schedulers):
         opt.step()
@@ -735,10 +742,11 @@ for step in range(args.num_iterations + 1):
     if svd_step:
         optimizer2.diag_hook = None
         if spectra:
+            t_diag = time.time()
             torch.save(spectra, 'logs/%s/spectra_step%06d.pt' % (run_id, step + 1))
-        torch.cuda.synchronize()
-        diag_seconds += time.time() - t_diag
+            diag_seconds += time.time() - t_diag
     if options.diag_every > 0 and options.transform == 'poly' and ((step + 1) % options.diag_every == 0 or step == 0):
+        torch.cuda.synchronize()
         t_diag = time.time()
         log_alpha_kappa(step + 1)
         diag_seconds += time.time() - t_diag
