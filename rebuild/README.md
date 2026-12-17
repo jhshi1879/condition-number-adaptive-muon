@@ -51,7 +51,7 @@ In adaptive mode, rank 0 writes the per-block α and κ to `logs/<run>/alpha_kap
   `results/summary.json` (runs, sweep, best rates, paired seeds and CI, α by block type, α=1 equivalence)
   and `results/figures/rebuild_lr_sweep.png` and `rebuild_alpha_by_type.png`.
 - `build_notebook_section.py` and `notebook_text.json`: insert the section "Rebuilt adaptive Muon" into
-  `submission/final/analysis_training_runs_final.ipynb`, after the follow-up section. Only the new cells,
+  `submission/final/analysis_training_runs_final.ipynb`, after the follow-up and starved-step sections. Only the new cells,
   which read saved results, are executed.
 - `results/gpu/`: raw stdout, trainer logs (with code) and per-block α/κ for every GPU run.
 - `../tests/test_rebuild.py`: CPU tests. They check that α=1 is bitwise Muon, that the RMS

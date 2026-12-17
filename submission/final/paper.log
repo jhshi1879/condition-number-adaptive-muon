@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.25 (TeX Live 2023/Debian) (preloaded format=pdflatex 2026.12.17)  17 DEC 2026 19:23
+This is pdfTeX, Version 3.141592653-2.6-1.40.25 (TeX Live 2023/Debian) (preloaded format=pdflatex 2026.12.17)  17 DEC 2026 19:28
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -568,26 +568,27 @@ LaTeX Font Info:    External font `lmex10' loaded for size
 LaTeX Font Info:    External font `lmex10' loaded for size
 (Font)              <5> on input line 32.
 LaTeX Font Info:    External font `lmex10' loaded for size
-(Font)              <10.95> on input line 56.
+(Font)              <10.95> on input line 61.
  [1
 
 {/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map}{/usr/share/texmf/fonts/enc/
 dvips/lm/lm-ec.enc}{/usr/share/texmf/fonts/enc/dvips/lm/lm-mathit.enc}{/usr/sha
 re/texmf/fonts/enc/dvips/lm/lm-rm.enc}{/usr/share/texmf/fonts/enc/dvips/lm/lm-m
-athsy.enc}{/usr/share/texmf/fonts/enc/dvips/lm/lm-mathex.enc}] [2] [3] [4]
-<pilot_validation_loss.png, id=247, 570.933pt x 361.35pt>
+athsy.enc}]
+[2{/usr/share/texmf/fonts/enc/dvips/lm/lm-mathex.enc}] [3] [4] [5]
+<pilot_validation_loss.png, id=261, 570.933pt x 361.35pt>
 File: pilot_validation_loss.png Graphic file (type png)
 <use pilot_validation_loss.png>
-Package pdftex.def Info: pilot_validation_loss.png  used on input line 348.
+Package pdftex.def Info: pilot_validation_loss.png  used on input line 357.
 (pdftex.def)             Requested size: 338.22418pt x 214.07133pt.
- [5] [6 <./pilot_validation_loss.png>]
-<paired_intervals.png, id=267, 1076.02pt x 357.335pt>
+ [6 <./pilot_validation_loss.png>]
+<paired_intervals.png, id=271, 1076.02pt x 357.335pt>
 File: paired_intervals.png Graphic file (type png)
 <use paired_intervals.png>
-Package pdftex.def Info: paired_intervals.png  used on input line 411.
+Package pdftex.def Info: paired_intervals.png  used on input line 420.
 (pdftex.def)             Requested size: 413.3867pt x 137.28268pt.
- (./paper_followup.tex
-LaTeX Font Info:    Trying to load font information for T1+lmtt on input line 7
+ [7 <./paired_intervals.png>] (./paper_followup.tex
+LaTeX Font Info:    Trying to load font information for T1+lmtt on input line 8
 .
 
 (/usr/share/texmf/tex/latex/lm/t1lmtt.fd
@@ -597,87 +598,87 @@ Package microtype Info: Loading generic protrusion settings for font family
 (microtype)             `lmtt' (encoding: T1).
 (microtype)             For optimal results, create family-specific settings.
 (microtype)             See the microtype manual for details.
- [7 <./paired_intervals.png>]
-Underfull \hbox (badness 6348) in paragraph at lines 23--23
+
+Underfull \hbox (badness 6348) in paragraph at lines 24--24
 []\T1/lmr/m/n/10 (+20) LR-tuned pi-lot (6-
  []
 
 
-Underfull \hbox (badness 1845) in paragraph at lines 29--29
+Underfull \hbox (badness 1845) in paragraph at lines 30--30
 []\T1/lmr/m/n/10 (+20) 2. Es-ti-ma-tor and
  []
 
 
-Underfull \hbox (badness 1087) in paragraph at lines 34--35
+Underfull \hbox (badness 1087) in paragraph at lines 35--36
 []\T1/lmr/m/n/10 (+20) Incomplete (stopped at step
  []
 
-
-Package hyperref Warning: Token not allowed in a PDF string (Unicode):
-(hyperref)                removing `math shift' on input line 60.
-
-
-Package hyperref Warning: Token not allowed in a PDF string (Unicode):
-(hyperref)                removing `\alpha' on input line 60.
-
-
-Package hyperref Warning: Token not allowed in a PDF string (Unicode):
-(hyperref)                removing `math shift' on input line 60.
-
 [8]
-<followup_figures/polynomial_gain_curves.png, id=287, 1011.78pt x 245.718pt>
+
+Package hyperref Warning: Token not allowed in a PDF string (Unicode):
+(hyperref)                removing `math shift' on input line 61.
+
+
+Package hyperref Warning: Token not allowed in a PDF string (Unicode):
+(hyperref)                removing `\alpha' on input line 61.
+
+
+Package hyperref Warning: Token not allowed in a PDF string (Unicode):
+(hyperref)                removing `math shift' on input line 61.
+
+<followup_figures/polynomial_gain_curves.png, id=293, 1011.78pt x 245.718pt>
 File: followup_figures/polynomial_gain_curves.png Graphic file (type png)
 <use followup_figures/polynomial_gain_curves.png>
 Package pdftex.def Info: followup_figures/polynomial_gain_curves.png  used on i
-nput line 94.
+nput line 95.
 (pdftex.def)             Requested size: 469.75502pt x 114.0852pt.
-<followup_figures/exp1_alpha1_vs_muon.png, id=288, 433.62pt x 260.172pt>
+<followup_figures/exp1_alpha1_vs_muon.png, id=294, 433.62pt x 260.172pt>
 File: followup_figures/exp1_alpha1_vs_muon.png Graphic file (type png)
 <use followup_figures/exp1_alpha1_vs_muon.png>
 Package pdftex.def Info: followup_figures/exp1_alpha1_vs_muon.png  used on inpu
-t line 104.
+t line 105.
 (pdftex.def)             Requested size: 291.2458pt x 174.75497pt.
- [9 <./followup_figures/polynomial_gain_curves.png>] [10 <./followup_figures/ex
-p1_alpha1_vs_muon.png>]
-<followup_figures/exp2_estimator_and_polynomial_vs_svd.png, id=312, 1011.78pt x
+[9 <./followup_figures/polynomial_gain_curves.png>] [10 <./followup_figures/exp
+1_alpha1_vs_muon.png>]
+<followup_figures/exp2_estimator_and_polynomial_vs_svd.png, id=318, 1011.78pt x
  274.626pt>
 File: followup_figures/exp2_estimator_and_polynomial_vs_svd.png Graphic file (t
 ype png)
 <use followup_figures/exp2_estimator_and_polynomial_vs_svd.png>
 Package pdftex.def Info: followup_figures/exp2_estimator_and_polynomial_vs_svd.
-png  used on input line 162.
+png  used on input line 163.
 (pdftex.def)             Requested size: 469.75502pt x 127.507pt.
-<followup_figures/exp3_alpha_kappa_per_layer.png, id=313, 794.97pt x 260.172pt>
+<followup_figures/exp3_alpha_kappa_per_layer.png, id=319, 794.97pt x 260.172pt>
 
 File: followup_figures/exp3_alpha_kappa_per_layer.png Graphic file (type png)
 <use followup_figures/exp3_alpha_kappa_per_layer.png>
 Package pdftex.def Info: followup_figures/exp3_alpha_kappa_per_layer.png  used 
-on input line 174.
+on input line 175.
 (pdftex.def)             Requested size: 469.75502pt x 153.7423pt.
  [11 <./followup_figures/exp2_estimator_and_polynomial_vs_svd.png> <./followup_
 figures/exp3_alpha_kappa_per_layer.png>]
-<followup_figures/speedruns_all_models.png, id=320, 867.24pt x 303.534pt>
+<followup_figures/speedruns_all_models.png, id=326, 867.24pt x 303.534pt>
 File: followup_figures/speedruns_all_models.png Graphic file (type png)
 <use followup_figures/speedruns_all_models.png>
 Package pdftex.def Info: followup_figures/speedruns_all_models.png  used on inp
-ut line 203.
+ut line 204.
 (pdftex.def)             Requested size: 469.75502pt x 164.41537pt.
 )
 (./paper_starved.tex [12 <./followup_figures/speedruns_all_models.png>]
 [13]
-<followup_figures/starved_lowlr_loss_vs_lr.png, id=343, 462.528pt x 289.08pt>
+<followup_figures/starved_lowlr_loss_vs_lr.png, id=349, 462.528pt x 289.08pt>
 File: followup_figures/starved_lowlr_loss_vs_lr.png Graphic file (type png)
 <use followup_figures/starved_lowlr_loss_vs_lr.png>
 Package pdftex.def Info: followup_figures/starved_lowlr_loss_vs_lr.png  used on
  input line 107.
 (pdftex.def)             Requested size: 230.18253pt x 143.86475pt.
-<followup_figures/starved_late_curves.png, id=344, 462.528pt x 289.08pt>
+<followup_figures/starved_late_curves.png, id=350, 462.528pt x 289.08pt>
 File: followup_figures/starved_late_curves.png Graphic file (type png)
 <use followup_figures/starved_late_curves.png>
 Package pdftex.def Info: followup_figures/starved_late_curves.png  used on inpu
 t line 108.
 (pdftex.def)             Requested size: 230.18253pt x 143.86475pt.
-<followup_figures/starved_paired_differences.png, id=345, 534.798pt x 433.62pt>
+<followup_figures/starved_paired_differences.png, id=351, 534.798pt x 433.62pt>
 
 File: followup_figures/starved_paired_differences.png Graphic file (type png)
 <use followup_figures/starved_paired_differences.png>
@@ -687,27 +688,27 @@ on input line 109.
 ) (./paper_rebuild.tex [14 <./followup_figures/starved_lowlr_loss_vs_lr.png> <.
 /followup_figures/starved_late_curves.png> <./followup_figures/starved_paired_d
 ifferences.png>]
-<followup_figures/rebuild_lr_sweep.png, id=357, 794.97pt x 289.08pt>
+<followup_figures/rebuild_lr_sweep.png, id=363, 794.97pt x 289.08pt>
 File: followup_figures/rebuild_lr_sweep.png Graphic file (type png)
 <use followup_figures/rebuild_lr_sweep.png>
 Package pdftex.def Info: followup_figures/rebuild_lr_sweep.png  used on input l
 ine 61.
 (pdftex.def)             Requested size: 469.75502pt x 170.82478pt.
  [15]) [16 <./followup_figures/rebuild_lr_sweep.png>]
-Underfull \hbox (badness 6575) in paragraph at lines 530--532
+Underfull \hbox (badness 6575) in paragraph at lines 540--542
 []\T1/lmr/m/n/10 (+20) HuggingFaceFW. \T1/lmr/m/it/10 (+20) FineWeb dataset car
 d\T1/lmr/m/n/10 (+20) . []$\T1/lmtt/m/n/10 https : / / huggingface . co / datas
 ets / HuggingFaceFW /
  []
 
 [17] [18] (./paper_appendices.tex
-<notebook_figures/cell_09_0.png, id=414, 638.8668pt x 361.35pt>
+<notebook_figures/cell_09_0.png, id=420, 638.8668pt x 361.35pt>
 File: notebook_figures/cell_09_0.png Graphic file (type png)
 <use notebook_figures/cell_09_0.png>
 Package pdftex.def Info: notebook_figures/cell_09_0.png  used on input line 20.
 
 (pdftex.def)             Requested size: 469.76129pt x 265.70209pt.
-<notebook_figures/cell_10_0.png, id=415, 570.933pt x 361.35pt>
+<notebook_figures/cell_10_0.png, id=421, 570.933pt x 361.35pt>
 File: notebook_figures/cell_10_0.png Graphic file (type png)
 <use notebook_figures/cell_10_0.png>
 Package pdftex.def Info: notebook_figures/cell_10_0.png  used on input line 21.
@@ -716,7 +717,7 @@ Package pdftex.def Info: notebook_figures/cell_10_0.png  used on input line 21.
  [19
 
  <./notebook_figures/cell_09_0.png>]
-<notebook_figures/cell_12_0.png, id=423, 579.6054pt x 327.3831pt>
+<notebook_figures/cell_12_0.png, id=429, 579.6054pt x 327.3831pt>
 File: notebook_figures/cell_12_0.png Graphic file (type png)
 <use notebook_figures/cell_12_0.png>
 Package pdftex.def Info: notebook_figures/cell_12_0.png  used on input line 22.
@@ -724,13 +725,13 @@ Package pdftex.def Info: notebook_figures/cell_12_0.png  used on input line 22.
 (pdftex.def)             Requested size: 469.7608pt x 265.3387pt.
 
 [20 <./notebook_figures/cell_10_0.png> <./notebook_figures/cell_12_0.png>]
-<notebook_figures/cell_18_0.png, id=432, 722.7pt x 361.35pt>
+<notebook_figures/cell_18_0.png, id=439, 722.7pt x 361.35pt>
 File: notebook_figures/cell_18_0.png Graphic file (type png)
 <use notebook_figures/cell_18_0.png>
 Package pdftex.def Info: notebook_figures/cell_18_0.png  used on input line 56.
 
 (pdftex.def)             Requested size: 469.76045pt x 234.88023pt.
-<notebook_figures/cell_19_0.png, id=433, 722.7pt x 361.35pt>
+<notebook_figures/cell_19_0.png, id=440, 722.7pt x 361.35pt>
 File: notebook_figures/cell_19_0.png Graphic file (type png)
 <use notebook_figures/cell_19_0.png>
 Package pdftex.def Info: notebook_figures/cell_19_0.png  used on input line 57.
@@ -740,46 +741,46 @@ Package pdftex.def Info: notebook_figures/cell_19_0.png  used on input line 57.
 [21
 
  <./notebook_figures/cell_18_0.png>]
-<notebook_figures/cell_20_0.png, id=441, 722.7pt x 361.35pt>
+<notebook_figures/cell_20_0.png, id=447, 722.7pt x 361.35pt>
 File: notebook_figures/cell_20_0.png Graphic file (type png)
 <use notebook_figures/cell_20_0.png>
 Package pdftex.def Info: notebook_figures/cell_20_0.png  used on input line 58.
 
 (pdftex.def)             Requested size: 469.76045pt x 234.88023pt.
-<notebook_figures/cell_21_0.png, id=442, 722.7pt x 361.35pt>
+<notebook_figures/cell_21_0.png, id=448, 722.7pt x 361.35pt>
 File: notebook_figures/cell_21_0.png Graphic file (type png)
 <use notebook_figures/cell_21_0.png>
 Package pdftex.def Info: notebook_figures/cell_21_0.png  used on input line 59.
 
 (pdftex.def)             Requested size: 469.76045pt x 234.88023pt.
  [22 <./notebook_figures/cell_19_0.png> <./notebook_figures/cell_20_0.png>]
-<notebook_figures/cell_22_0.png, id=451, 722.7pt x 361.35pt>
+<notebook_figures/cell_22_0.png, id=457, 722.7pt x 361.35pt>
 File: notebook_figures/cell_22_0.png Graphic file (type png)
 <use notebook_figures/cell_22_0.png>
 Package pdftex.def Info: notebook_figures/cell_22_0.png  used on input line 60.
 
 (pdftex.def)             Requested size: 469.76045pt x 234.88023pt.
  [23 <./notebook_figures/cell_21_0.png> <./notebook_figures/cell_22_0.png>]
-<notebook_figures/cell_29_0.png, id=460, 722.7pt x 361.35pt>
+<notebook_figures/cell_29_0.png, id=466, 722.7pt x 361.35pt>
 File: notebook_figures/cell_29_0.png Graphic file (type png)
 <use notebook_figures/cell_29_0.png>
 Package pdftex.def Info: notebook_figures/cell_29_0.png  used on input line 84.
 
 (pdftex.def)             Requested size: 469.76045pt x 234.88023pt.
-<notebook_figures/cell_30_0.png, id=461, 722.7pt x 361.35pt>
+<notebook_figures/cell_30_0.png, id=467, 722.7pt x 361.35pt>
 File: notebook_figures/cell_30_0.png Graphic file (type png)
 <use notebook_figures/cell_30_0.png>
 Package pdftex.def Info: notebook_figures/cell_30_0.png  used on input line 85.
 
 (pdftex.def)             Requested size: 469.76045pt x 234.88023pt.
  [24 <./notebook_figures/cell_29_0.png>]
-<notebook_figures/cell_31_0.png, id=468, 722.7pt x 361.35pt>
+<notebook_figures/cell_31_0.png, id=474, 722.7pt x 361.35pt>
 File: notebook_figures/cell_31_0.png Graphic file (type png)
 <use notebook_figures/cell_31_0.png>
 Package pdftex.def Info: notebook_figures/cell_31_0.png  used on input line 86.
 
 (pdftex.def)             Requested size: 469.76045pt x 234.88023pt.
-<notebook_figures/cell_32_0.png, id=469, 722.7pt x 361.35pt>
+<notebook_figures/cell_32_0.png, id=475, 722.7pt x 361.35pt>
 File: notebook_figures/cell_32_0.png Graphic file (type png)
 <use notebook_figures/cell_32_0.png>
 Package pdftex.def Info: notebook_figures/cell_32_0.png  used on input line 87.
@@ -787,7 +788,7 @@ Package pdftex.def Info: notebook_figures/cell_32_0.png  used on input line 87.
 (pdftex.def)             Requested size: 469.76045pt x 234.88023pt.
 
 [25 <./notebook_figures/cell_30_0.png> <./notebook_figures/cell_31_0.png>]
-<notebook_figures/cell_33_0.png, id=479, 722.7pt x 361.35pt>
+<notebook_figures/cell_33_0.png, id=485, 722.7pt x 361.35pt>
 File: notebook_figures/cell_33_0.png Graphic file (type png)
 <use notebook_figures/cell_33_0.png>
 Package pdftex.def Info: notebook_figures/cell_33_0.png  used on input line 88.
@@ -795,13 +796,13 @@ Package pdftex.def Info: notebook_figures/cell_33_0.png  used on input line 88.
 (pdftex.def)             Requested size: 469.76045pt x 234.88023pt.
 
 [26 <./notebook_figures/cell_32_0.png> <./notebook_figures/cell_33_0.png>]
-<notebook_figures/cell_40_0.png, id=488, 722.7pt x 361.35pt>
+<notebook_figures/cell_40_0.png, id=494, 722.7pt x 361.35pt>
 File: notebook_figures/cell_40_0.png Graphic file (type png)
 <use notebook_figures/cell_40_0.png>
 Package pdftex.def Info: notebook_figures/cell_40_0.png  used on input line 111
 .
 (pdftex.def)             Requested size: 469.76045pt x 234.88023pt.
-<notebook_figures/cell_41_0.png, id=489, 722.7pt x 361.35pt>
+<notebook_figures/cell_41_0.png, id=495, 722.7pt x 361.35pt>
 File: notebook_figures/cell_41_0.png Graphic file (type png)
 <use notebook_figures/cell_41_0.png>
 Package pdftex.def Info: notebook_figures/cell_41_0.png  used on input line 112
@@ -809,46 +810,46 @@ Package pdftex.def Info: notebook_figures/cell_41_0.png  used on input line 112
 (pdftex.def)             Requested size: 469.76045pt x 234.88023pt.
 
 [27 <./notebook_figures/cell_40_0.png>]
-<notebook_figures/cell_42_0.png, id=496, 722.7pt x 361.35pt>
+<notebook_figures/cell_42_0.png, id=502, 722.7pt x 361.35pt>
 File: notebook_figures/cell_42_0.png Graphic file (type png)
 <use notebook_figures/cell_42_0.png>
 Package pdftex.def Info: notebook_figures/cell_42_0.png  used on input line 113
 .
 (pdftex.def)             Requested size: 469.76045pt x 234.88023pt.
-<notebook_figures/cell_43_0.png, id=497, 722.7pt x 361.35pt>
+<notebook_figures/cell_43_0.png, id=503, 722.7pt x 361.35pt>
 File: notebook_figures/cell_43_0.png Graphic file (type png)
 <use notebook_figures/cell_43_0.png>
 Package pdftex.def Info: notebook_figures/cell_43_0.png  used on input line 114
 .
 (pdftex.def)             Requested size: 469.76045pt x 234.88023pt.
  [28 <./notebook_figures/cell_41_0.png> <./notebook_figures/cell_42_0.png>]
-<notebook_figures/cell_44_0.png, id=506, 722.7pt x 361.35pt>
+<notebook_figures/cell_44_0.png, id=512, 722.7pt x 361.35pt>
 File: notebook_figures/cell_44_0.png Graphic file (type png)
 <use notebook_figures/cell_44_0.png>
 Package pdftex.def Info: notebook_figures/cell_44_0.png  used on input line 115
 .
 (pdftex.def)             Requested size: 469.76045pt x 234.88023pt.
  [29 <./notebook_figures/cell_43_0.png> <./notebook_figures/cell_44_0.png>]
-<notebook_figures/cell_51_0.png, id=515, 722.7pt x 361.35pt>
+<notebook_figures/cell_51_0.png, id=521, 722.7pt x 361.35pt>
 File: notebook_figures/cell_51_0.png Graphic file (type png)
 <use notebook_figures/cell_51_0.png>
 Package pdftex.def Info: notebook_figures/cell_51_0.png  used on input line 137
 .
 (pdftex.def)             Requested size: 469.76045pt x 234.88023pt.
-<notebook_figures/cell_52_0.png, id=516, 722.7pt x 361.35pt>
+<notebook_figures/cell_52_0.png, id=522, 722.7pt x 361.35pt>
 File: notebook_figures/cell_52_0.png Graphic file (type png)
 <use notebook_figures/cell_52_0.png>
 Package pdftex.def Info: notebook_figures/cell_52_0.png  used on input line 138
 .
 (pdftex.def)             Requested size: 469.76045pt x 234.88023pt.
  [30 <./notebook_figures/cell_51_0.png>]
-<notebook_figures/cell_53_0.png, id=523, 722.7pt x 361.35pt>
+<notebook_figures/cell_53_0.png, id=529, 722.7pt x 361.35pt>
 File: notebook_figures/cell_53_0.png Graphic file (type png)
 <use notebook_figures/cell_53_0.png>
 Package pdftex.def Info: notebook_figures/cell_53_0.png  used on input line 139
 .
 (pdftex.def)             Requested size: 469.76045pt x 234.88023pt.
-<notebook_figures/cell_54_0.png, id=524, 722.7pt x 361.35pt>
+<notebook_figures/cell_54_0.png, id=530, 722.7pt x 361.35pt>
 File: notebook_figures/cell_54_0.png Graphic file (type png)
 <use notebook_figures/cell_54_0.png>
 Package pdftex.def Info: notebook_figures/cell_54_0.png  used on input line 140
@@ -856,7 +857,7 @@ Package pdftex.def Info: notebook_figures/cell_54_0.png  used on input line 140
 (pdftex.def)             Requested size: 469.76045pt x 234.88023pt.
 
 [31 <./notebook_figures/cell_52_0.png> <./notebook_figures/cell_53_0.png>]
-<notebook_figures/cell_55_0.png, id=534, 722.7pt x 361.35pt>
+<notebook_figures/cell_55_0.png, id=540, 722.7pt x 361.35pt>
 File: notebook_figures/cell_55_0.png Graphic file (type png)
 <use notebook_figures/cell_55_0.png>
 Package pdftex.def Info: notebook_figures/cell_55_0.png  used on input line 141
@@ -864,19 +865,19 @@ Package pdftex.def Info: notebook_figures/cell_55_0.png  used on input line 141
 (pdftex.def)             Requested size: 469.76045pt x 234.88023pt.
 
 [32 <./notebook_figures/cell_54_0.png> <./notebook_figures/cell_55_0.png>]
-<notebook_figures/cell_60_0.png, id=544, 1076.02pt x 357.335pt>
+<notebook_figures/cell_60_0.png, id=550, 1076.02pt x 357.335pt>
 File: notebook_figures/cell_60_0.png Graphic file (type png)
 <use notebook_figures/cell_60_0.png>
 Package pdftex.def Info: notebook_figures/cell_60_0.png  used on input line 162
 .
 (pdftex.def)             Requested size: 469.75606pt x 156.00107pt.
-<notebook_figures/cell_61_0.png, id=545, 1076.02pt x 357.335pt>
+<notebook_figures/cell_61_0.png, id=551, 1076.02pt x 357.335pt>
 File: notebook_figures/cell_61_0.png Graphic file (type png)
 <use notebook_figures/cell_61_0.png>
 Package pdftex.def Info: notebook_figures/cell_61_0.png  used on input line 163
 .
 (pdftex.def)             Requested size: 469.75606pt x 156.00107pt.
-<notebook_figures/cell_62_0.png, id=546, 931.48pt x 711.65875pt>
+<notebook_figures/cell_62_0.png, id=552, 931.48pt x 711.65875pt>
 File: notebook_figures/cell_62_0.png Graphic file (type png)
 <use notebook_figures/cell_62_0.png>
 Package pdftex.def Info: notebook_figures/cell_62_0.png  used on input line 164
@@ -886,7 +887,7 @@ Package pdftex.def Info: notebook_figures/cell_62_0.png  used on input line 164
 [33
 
  <./notebook_figures/cell_60_0.png> <./notebook_figures/cell_61_0.png>]
-<notebook_figures/cell_63_0.png, id=555, 931.48pt x 923.45pt>
+<notebook_figures/cell_63_0.png, id=561, 931.48pt x 923.45pt>
 File: notebook_figures/cell_63_0.png Graphic file (type png)
 <use notebook_figures/cell_63_0.png>
 Package pdftex.def Info: notebook_figures/cell_63_0.png  used on input line 165
@@ -894,27 +895,27 @@ Package pdftex.def Info: notebook_figures/cell_63_0.png  used on input line 165
 (pdftex.def)             Requested size: 446.1246pt x 442.2787pt.
 
 [34 <./notebook_figures/cell_62_0.png>]
-<notebook_figures/cell_64_0.png, id=562, 570.13pt x 425.59pt>
+<notebook_figures/cell_64_0.png, id=568, 570.13pt x 425.59pt>
 File: notebook_figures/cell_64_0.png Graphic file (type png)
 <use notebook_figures/cell_64_0.png>
 Package pdftex.def Info: notebook_figures/cell_64_0.png  used on input line 166
 .
 (pdftex.def)             Requested size: 400.83688pt x 299.21625pt.
  [35 <./notebook_figures/cell_63_0.png>]
-<notebook_figures/cell_64_1.png, id=569, 931.48pt x 640.3925pt>
+<notebook_figures/cell_64_1.png, id=575, 931.48pt x 640.3925pt>
 File: notebook_figures/cell_64_1.png Graphic file (type png)
 <use notebook_figures/cell_64_1.png>
 Package pdftex.def Info: notebook_figures/cell_64_1.png  used on input line 167
 .
 (pdftex.def)             Requested size: 469.74698pt x 322.95105pt.
 [36 <./notebook_figures/cell_64_0.png>]
-<notebook_figures/cell_66_0.png, id=576, 1112.155pt x 286.06876pt>
+<notebook_figures/cell_66_0.png, id=582, 1112.155pt x 286.06876pt>
 File: notebook_figures/cell_66_0.png Graphic file (type png)
 <use notebook_figures/cell_66_0.png>
 Package pdftex.def Info: notebook_figures/cell_66_0.png  used on input line 176
 .
 (pdftex.def)             Requested size: 469.76622pt x 120.83336pt.
-<notebook_figures/cell_66_1.png, id=577, 664.4825pt x 286.06876pt>
+<notebook_figures/cell_66_1.png, id=583, 664.4825pt x 286.06876pt>
 File: notebook_figures/cell_66_1.png Graphic file (type png)
 <use notebook_figures/cell_66_1.png>
 Package pdftex.def Info: notebook_figures/cell_66_1.png  used on input line 177
@@ -922,7 +923,7 @@ Package pdftex.def Info: notebook_figures/cell_66_1.png  used on input line 177
 (pdftex.def)             Requested size: 469.75803pt x 202.23723pt.
  [37 <./notebook_figures/cell_64_1.png> <./notebook_figures/cell_66_0.png>] [38
  <./notebook_figures/cell_66_1.png>]
-<notebook_figures/cell_67_0.png, id=593, 931.48pt x 640.3925pt>
+<notebook_figures/cell_67_0.png, id=599, 931.48pt x 640.3925pt>
 File: notebook_figures/cell_67_0.png Graphic file (type png)
 <use notebook_figures/cell_67_0.png>
 Package pdftex.def Info: notebook_figures/cell_67_0.png  used on input line 205
@@ -932,13 +933,13 @@ Package pdftex.def Info: notebook_figures/cell_67_0.png  used on input line 205
 [39
 
  <./notebook_figures/cell_67_0.png>]
-<notebook_figures/cell_72_2.png, id=600, 570.933pt x 281.853pt>
+<notebook_figures/cell_72_2.png, id=606, 570.933pt x 281.853pt>
 File: notebook_figures/cell_72_2.png Graphic file (type png)
 <use notebook_figures/cell_72_2.png>
 Package pdftex.def Info: notebook_figures/cell_72_2.png  used on input line 228
 .
 (pdftex.def)             Requested size: 469.77104pt x 231.91228pt.
-<notebook_figures/cell_73_2.png, id=601, 859.2903pt x 281.853pt>
+<notebook_figures/cell_73_2.png, id=607, 859.2903pt x 281.853pt>
 File: notebook_figures/cell_73_2.png Graphic file (type png)
 <use notebook_figures/cell_73_2.png>
 Package pdftex.def Info: notebook_figures/cell_73_2.png  used on input line 256
@@ -947,7 +948,7 @@ Package pdftex.def Info: notebook_figures/cell_73_2.png  used on input line 256
  [40
 
  <./notebook_figures/cell_72_2.png>]
-<notebook_figures/cell_74_2.png, id=608, 859.2903pt x 281.853pt>
+<notebook_figures/cell_74_2.png, id=615, 859.2903pt x 281.853pt>
 File: notebook_figures/cell_74_2.png Graphic file (type png)
 <use notebook_figures/cell_74_2.png>
 Package pdftex.def Info: notebook_figures/cell_74_2.png  used on input line 264
@@ -1011,10 +1012,10 @@ c/lm/lmsy10.pfb></usr/share/texmf/fonts/type1/public/lm/lmsy7.pfb></usr/share/t
 exmf/fonts/type1/public/lm/lmsy8.pfb></usr/share/texmf/fonts/type1/public/lm/lm
 tt10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/symbols/msa
 m10.pfb>
-Output written on paper.pdf (45 pages, 2870040 bytes).
+Output written on paper.pdf (45 pages, 2871305 bytes).
 PDF statistics:
- 769 PDF objects out of 1000 (max. 8388607)
- 581 compressed objects within 6 object streams
+ 775 PDF objects out of 1000 (max. 8388607)
+ 587 compressed objects within 6 object streams
  172 named destinations out of 1000 (max. 500000)
  56871 words of extra memory for PDF output out of 61914 (max. 10000000)
 
