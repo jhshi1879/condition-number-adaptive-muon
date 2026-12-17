@@ -44,7 +44,7 @@ For a running RunPod pod, `launch_tmux.sh` uploads a trainer and optionally the 
 
 ## Partial whitening at starved step sizes
 
-[starved/](starved/README.md) tests whether alpha<1 beats train_gpt2.py's exact Muon when the matrix lr is held low: low constant lr, late-training warmdown (switching to alpha=0.25 mid-run), and continued training from Muon checkpoints. Paired seeds 0-4 with 95% intervals.
+[starved/](starved/README.md) tests whether alpha<1 beats train_gpt2.py's exact Muon when the matrix lr is held low: low constant lr, late-training warmdown (switching to alpha=0.25 mid-run), and continued training from Muon checkpoints. Paired seeds 0-4 with 95% intervals. Result: no starved-step niche where it beats tuned Muon; its low-lr gain is mostly step size (see [starved/README.md](starved/README.md#results-run1)).
 
 ## Analysis and tests
 

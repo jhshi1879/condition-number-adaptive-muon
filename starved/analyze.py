@@ -41,6 +41,9 @@ def lowlr_figure(summary, out):
         ax.plot(xs, [r[arm]["mean"] for r in low["rows"]], "-o", color=ARM_COLOR[arm], lw=2,
                 ms=6, label=label)
     ax.set_xscale("log", base=2)
+    ax.set_xticks(lrs)
+    ax.set_xticklabels([f"{lr:.2g}" for lr in lrs])
+    ax.minorticks_off()
     ax.set_xlabel("matrix learning rate", color=TEXT)
     ax.set_ylabel("final validation loss (mean of seeds)", color=TEXT)
     ax.set_title("Low learning rate, 500 steps", color=TEXT, loc="left")

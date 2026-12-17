@@ -48,6 +48,15 @@ to run. Its source is ../../diagnostics/build_notebook_section.py.
   diagnostics/RESULTS.md). Commits on branch adaptive-diagnostics: code 3373d51,
   b85a241; offline checks c8faad3; Experiment 1 results 8ffbbf2; Experiment 2-4
   results 501fb4c; pilot cd73bd2.
+- Starved step sizes, six-layer model: does partial whitening (alpha=0.25) beat
+  train_gpt2.py's exact Muon when the matrix learning rate is held low (low fixed rate,
+  late-training warmdown, fine-tuning from Muon checkpoints)? Paired seeds with 95%
+  intervals. Answer: no. Its gain at low rates is mostly step size and is gone at
+  Muon's tuned rate. Reported in paper.pdf, Section 6.6 (source paper_starved.tex,
+  figures followup_figures/starved_*.png), and in the notebook section "Partial
+  whitening at starved step sizes", built by ../../starved/build_notebook_section.py.
+  Code and results in ../../starved/ (branch starved-step; code 15cdbf6, 9889aae,
+  028cd41; results 68b1179).
 
 paper.pdf now runs longer than before because of the new section. Rebuild with
 pdflatex paper.tex (twice). analysis_training_runs_final.pdf was regenerated with

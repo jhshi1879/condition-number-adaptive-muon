@@ -94,3 +94,37 @@ Rerunning the same command resumes; finished trials are skipped. Results go to
 `summary.json`, `report.md` and `val_curves.json` in the output directory.
 
 Local tests (CPU): `python -m unittest tests.test_starved tests.test_pilot -v`.
+
+## Results (run1)
+
+All runs finished: 55 low-lr, 9 + 17 late-training and 24 fine-tuning runs. The
+first 30 low-lr runs (lr 4.5e-5 and 9e-5, all arms) ran on 4×H100 SXM. The rest ran
+on one A100 SXM, after the run was moved to cut cost. Every paired comparison uses
+a single GPU type. Full tables are in [results/run1/report.md](results/run1/report.md),
+with figures in `results/run1/figures/`. Commits: code 15cdbf6, 9889aae, 028cd41;
+results 68b1179.
+
+- **Low lr.** a0.25 beats exact Muon by 0.230, 0.196 and 0.128 at lr 4.5e-5, 9e-5 and
+  1.8e-4, and every interval excludes 0. Most of this is step size: rms1 alone wins
+  by 0.11-0.13, which matches Muon run at 1.4-1.5× the lr. The direction effect
+  (a0.25 - rms1) is -0.105 [-0.114, -0.096], -0.067 [-0.089, -0.046] and
+  -0.017 [-0.032, -0.003], and it shrinks as the lr rises. At Muon's tuned lr (7.2e-4,
+  4.224), Muon is 0.118 [0.109, 0.127] ahead of the best low-lr a0.25 run.
+- **Late training** (Muon's tuned lr is 1.44e-3, the top of its grid). Switching to
+  a0.25 at the start of the warmdown costs +0.031 [0.029, 0.032]; switching at step 375
+  costs +0.007 [0.006, 0.008]. Switching to rms1 at step 250 gains -0.005
+  [-0.007, -0.003], so the small late gain comes from step size, not whitening.
+- **Fine-tuning** (seeds 0-2). a0.25 is ahead only at the two smallest lrs: -0.0030
+  at 9e-5 and -0.0005 at 1.8e-4. It is behind at 3.6e-4 (+0.009) and 7.2e-4 (+0.030).
+  At each arm's best lr, Muon wins by 0.011 [0.008, 0.014]; Muon's best was the top of
+  the grid.
+
+**Conclusion.** Partial whitening acts like a modestly larger learning rate. It
+helps only when the lr is well below the optimum, and the effect is gone once the lr
+is tuned. None of the starved settings tested gives it an advantage over tuned Muon.
+A side finding: raw NS5 output has RMS below 1, so at the same nominal lr Muon
+steps about 1.5× smaller than RMS-normalized variants.
+
+**Caveats.** The model is small, and runs are 500 steps (200 for fine-tuning). Seeds
+vary only the initialization, so the intervals are narrow. Best-vs-best comparisons
+choose the lr on the same seeds they are tested on.
