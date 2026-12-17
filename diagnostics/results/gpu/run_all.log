@@ -3,3 +3,7 @@
 === exp1_alpha1_muoncompat: diagnostics/train_adaptive_diag.py --num-iterations 500 --warmdown-iters 150 --val-loss-every 125 --save-every 0 --fixed-alpha 1 --muon-compat --diag-every 50 --svd-diag-every 250 --run-name exp1_alpha1_muoncompat (2026-12-17T00:34:28Z)
 skip exp4_adaptive_wd1800
 all done 2026-12-17T00:52:51Z
+skip exp1_muon
+skip exp1_alpha1_recorded
+skip exp1_alpha1_muoncompat
+=== exp4_adaptive_wd1800: diagnostics/train_adaptive_diag.py --warmdown-iters 1800 --save-every 0 --diag-every 25 --svd-diag-every 250 --spectra-steps 1,500,1000,2000,3000,4400,6200 --run-name exp4_adaptive_wd1800 (2026-12-17T00:52:59Z)

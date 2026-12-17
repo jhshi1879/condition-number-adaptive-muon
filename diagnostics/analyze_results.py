@@ -1,6 +1,6 @@
 """Summarize the GPU diagnostics (Experiments 1-4) into tables and figures.
 
-Reads diagnostics/results/gpu/logs/ (H100 pod) and gpu_a100/logs/ (A100 pod) and the recorded A100 logs.
+Reads diagnostics/results/gpu/logs/ (published by the H100 pod) and the recorded A100 logs.
 Usage: python diagnostics/analyze_results.py
 """
 import glob
@@ -15,8 +15,10 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
-GPU = ROOT / "diagnostics/results/gpu"          # H100 SXM: Experiment 1
-A100 = ROOT / "diagnostics/results/gpu_a100"    # A100 SXM: Experiments 2-4
+GPU = ROOT / "diagnostics/results/gpu"  # H100 SXM pod: all GPU experiments
+# Experiments 2-4 also ran on the H100 SXM (the A100 attempt was stopped for cost). If the
+# complete run is absent, fall back to the incomplete first attempt (stopped at step ~4,850).
+A100 = GPU if (GPU / "logs/exp4_adaptive_wd1800.txt").exists() else ROOT / "diagnostics/results/gpu_exp4_attempt1_partial"
 OUT = ROOT / "diagnostics/results/figures"
 VAL = re.compile(r"^step:(\d+)/(\d+) val_loss:([\d.]+) train_time:(\d+)ms step_avg:([\d.na]+)ms")
 RECORDED = {
@@ -26,6 +28,14 @@ RECORDED = {
 MATRIX_KIND = [("attn.c_attn.weight[0]", "Q"), ("attn.c_attn.weight[1]", "K"), ("attn.c_attn.weight[2]", "V"),
                ("attn.c_proj.weight", "attn out"), ("mlp.c_fc.weight", "MLP in"), ("mlp.c_proj.weight", "MLP out")]
 COLORS = ["#3b6fb6", "#d1495b", "#edae49", "#00798c", "#66a182", "#8d6a9f"]
+
+
+def exp4_dir(run):
+    return A100 / "logs" / run if A100 == GPU else A100 / run
+
+
+def exp4_log():
+    return A100 / "logs/exp4_adaptive_wd1800.txt" if A100 == GPU else A100 / "exp4_adaptive_wd1800.txt"
 
 
 def val_curve(path):
@@ -82,7 +92,7 @@ def exp1(summary):
 
 
 def exp4(summary):
-    rows = val_curve(A100 / "logs/exp4_adaptive_wd1800.txt")
+    rows = val_curve(exp4_log())
     summary["exp4"] = {"Adaptive, warmdown 1800 (H100, this run)": final(rows)}
     fig, ax = plt.subplots(figsize=(6, 3.6))
     ax.plot([r[0] for r in rows[1:]], [r[1] for r in rows[1:]], label="Adaptive, warmdown 1800 (H100, new)", color=COLORS[1])
@@ -99,7 +109,7 @@ def exp4(summary):
 
 
 def exp3(summary, run="exp4_adaptive_wd1800"):
-    rows = load_jsonl(A100 / f"logs/{run}/diagnostics.jsonl")
+    rows = load_jsonl(exp4_dir(run) / "diagnostics.jsonl")
     by = defaultdict(lambda: defaultdict(list))
     for r in rows:
         by[kind(r["block"])][r["step"]].append((r["alpha"], r["log_kappa_hat"]))
@@ -141,7 +151,7 @@ def exp3(summary, run="exp4_adaptive_wd1800"):
 
 
 def exp2(summary, run="exp4_adaptive_wd1800"):
-    rows = load_jsonl(A100 / f"logs/{run}/svd_diagnostics.jsonl")
+    rows = load_jsonl(exp4_dir(run) / "svd_diagnostics.jsonl")
     def arr(key):
         return np.array([r[key] if r[key] is not None else np.nan for r in rows], dtype=float)
     lkh, lkp, lke = arr("log_kappa_hat"), arr("log_kappa_p95_p5"), arr("log_kappa_exact")
@@ -190,10 +200,10 @@ def exp2(summary, run="exp4_adaptive_wd1800"):
 
 def spectra_plot(run):
     import torch
-    files = sorted(glob.glob(str(A100 / f"logs/{run}/spectra_step*.pt")))
+    files = sorted(glob.glob(str(exp4_dir(run) / "spectra_step*.pt")))
     if not files:
         return
-    rows = load_jsonl(A100 / f"logs/{run}/svd_diagnostics.jsonl")
+    rows = load_jsonl(exp4_dir(run) / "svd_diagnostics.jsonl")
     alpha_of = {(r["step"], r["block"]): r["alpha_hat"] for r in rows}
     picks = [files[0], files[len(files) // 2], files[-1]]
     blocks = ["5.mlp.c_fc.weight[0]", "5.attn.c_attn.weight[0]"]
@@ -215,10 +225,40 @@ def spectra_plot(run):
     fig.tight_layout(); fig.savefig(OUT / "exp2_spectra_examples.png", dpi=150)
 
 
+SPEEDRUNS = {
+    "AdamW (9,536 steps)": ROOT / "speedruns/results/adamw-muon-a100-1vic4wzozm10lh/adamw/training.log",
+    "Muon (paired with AdamW)": ROOT / "speedruns/results/adamw-muon-a100-1vic4wzozm10lh/muon/training.log",
+    "Muon (submission/muon-full)": ROOT / "submission/muon-full/training.log",
+    "Adaptive, warmdown 10 (recorded)": ROOT / "speedruns/results/official-a100-local-only-2egh1dtmbp1mql/adaptive-muon/training.log",
+    "Fixed alpha=0.9375 (speedrun)": ROOT / "speedruns/results/official-a100-local-only-2egh1dtmbp1mql/fixed-alpha/training.log",
+    "Fixed alpha=0.9375 (submission/fixed-alpha)": ROOT / "submission/fixed-alpha/training.log",
+    "Adaptive, warmdown 1,800 (new, H100)": None,  # resolved by exp4_log()
+}
+
+
+def speedruns(summary):
+    """All 124M speedrun-setting runs: validation loss by step and by logged training time."""
+    fig, axes = plt.subplots(1, 2, figsize=(12, 4.2), sharey=True)
+    colors = ["#222222", "#3b6fb6", "#7fa7dc", "#d1495b", "#00798c", "#66a182", "#edae49"]
+    summary["speedruns"] = {}
+    for (name, path), c in zip(SPEEDRUNS.items(), colors):
+        rows = val_curve(path or exp4_log())
+        summary["speedruns"][name] = final(rows)
+        ls = "--" if "new" in name else "-"
+        steps = [r[0] for r in rows[1:]]; loss = [r[1] for r in rows[1:]]; hours = [r[2] / 3.6e6 for r in rows[1:]]
+        axes[0].plot(steps, loss, color=c, ls=ls, lw=1.6 if "new" in name else 1.2, label=f"{name}: {loss[-1]:.4f}")
+        axes[1].plot(hours, loss, color=c, ls=ls, lw=1.6 if "new" in name else 1.2)
+    axes[0].set_ylim(3.15, 4.6); axes[0].set_xlabel("step"); axes[0].set_ylabel("validation loss")
+    axes[1].set_xlabel("logged training time (h; hosts differ)")
+    axes[0].legend(fontsize=7, title="final val loss", title_fontsize=7)
+    fig.suptitle("124M speedrun setting: every recorded run (single unseeded runs; A100 unless noted)", fontsize=10)
+    fig.tight_layout(); fig.savefig(OUT / "speedruns_all_models.png", dpi=150)
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     summary = {}
-    for fn in (exp1, exp3, exp2, exp4):
+    for fn in (exp1, exp3, exp2, exp4, speedruns):
         try:
             fn(summary)
         except (FileNotFoundError, AssertionError, IndexError, KeyError) as e:

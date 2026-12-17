@@ -105,9 +105,139 @@
    ]
   }
  },
- "missing": [
-  "exp3: FileNotFoundError(2, 'No such file or directory')",
-  "exp2: FileNotFoundError(2, 'No such file or directory')",
-  "exp4: FileNotFoundError(2, 'No such file or directory')"
- ]
+ "exp3": {
+  "K": {
+   "alpha_mean": 0.3416777516317646,
+   "alpha_first": 0.3615296930074692,
+   "alpha_last": 0.32830822467803955,
+   "alpha_min": 0.2364659309387207,
+   "alpha_max": 0.44608891010284424,
+   "kappa_hat_mean": 33.68652529146824
+  },
+  "MLP in": {
+   "alpha_mean": 0.27704329512737413,
+   "alpha_first": 0.4459371666113536,
+   "alpha_last": 0.26333944499492645,
+   "alpha_min": 0.17536699771881104,
+   "alpha_max": 0.45123302936553955,
+   "kappa_hat_mean": 24.837397727248227
+  },
+  "MLP out": {
+   "alpha_mean": 0.24513293201463265,
+   "alpha_first": 0.45152610540390015,
+   "alpha_last": 0.16494851311047873,
+   "alpha_min": 0.05649685859680176,
+   "alpha_max": 0.45333051681518555,
+   "kappa_hat_mean": 22.95286020620878
+  },
+  "Q": {
+   "alpha_mean": 0.3155631683548989,
+   "alpha_first": 0.4458896964788437,
+   "alpha_last": 0.29374727606773376,
+   "alpha_min": 0.19848620891571045,
+   "alpha_max": 0.4548637866973877,
+   "kappa_hat_mean": 30.190587978050534
+  },
+  "V": {
+   "alpha_mean": 0.3804919758909627,
+   "alpha_first": 0.45674211780230206,
+   "alpha_last": 0.3805449108282725,
+   "alpha_min": 0.28163087368011475,
+   "alpha_max": 0.45682018995285034,
+   "kappa_hat_mean": 41.5428462408095
+  },
+  "attn out": {
+   "alpha_mean": 0.283769464661271,
+   "alpha_first": 0.45674725870291394,
+   "alpha_last": 0.23141808807849884,
+   "alpha_min": 0.15894943475723267,
+   "alpha_max": 0.45683854818344116,
+   "kappa_hat_mean": 26.108435839086646
+  }
+ },
+ "exp2": {
+  "n_blocks_x_steps": 1296,
+  "log_kappa_hat_over_p95p5_median": 0.6808049405661528,
+  "kappa_hat_median": 28.797041205680042,
+  "kappa_p95p5_median": 186.99038999520158,
+  "kappa_exact_median": 168138.65680476234,
+  "alpha_hat_median": 0.3147624433040619,
+  "alpha_from_p95p5_median": 0.5598241430756381,
+  "alpha_from_exact_median": 0.808636885260076,
+  "alpha_gap_p95p5_median": 0.2037341270554397,
+  "frac_sigma_below_floor_median": 0.6484375,
+  "rel_err_poly_vs_regularized_median": 0.04325750453811285,
+  "rel_err_poly_vs_ideal_median": 0.09342837463177578,
+  "rel_err_regularized_vs_ideal_median": 0.05525782697132458,
+  "cos_poly_vs_ideal_median": 0.9956355689248093,
+  "tail10_gain_ratio_median": 0.27901713071745216
+ },
+ "exp4": {
+  "Adaptive, warmdown 1800 (H100, this run)": {
+   "step": 4125,
+   "val_loss": 3.8178,
+   "train_time_ms": 5853876,
+   "step_avg_ms": 1422.57
+  },
+  "Muon (A100, recorded)": {
+   "step": 6200,
+   "val_loss": 3.2776,
+   "train_time_ms": 7374463,
+   "step_avg_ms": 1191.35
+  },
+  "Adaptive, warmdown 10 (A100, recorded)": {
+   "step": 6200,
+   "val_loss": 3.6825,
+   "train_time_ms": 18593138,
+   "step_avg_ms": 3003.74
+  },
+  "gap_vs_muon_pct": {
+   "new": 16.481571881864788,
+   "recorded_warmdown10": 12.353551379057848
+  }
+ },
+ "speedruns": {
+  "AdamW (9,536 steps)": {
+   "step": 9536,
+   "val_loss": 3.279,
+   "train_time_ms": 24452838,
+   "step_avg_ms": 2566.96
+  },
+  "Muon (paired with AdamW)": {
+   "step": 6200,
+   "val_loss": 3.2789,
+   "train_time_ms": 16142477,
+   "step_avg_ms": 2607.83
+  },
+  "Muon (submission/muon-full)": {
+   "step": 6200,
+   "val_loss": 3.2776,
+   "train_time_ms": 7374463,
+   "step_avg_ms": 1191.35
+  },
+  "Adaptive, warmdown 10 (recorded)": {
+   "step": 6200,
+   "val_loss": 3.6825,
+   "train_time_ms": 18593138,
+   "step_avg_ms": 3003.74
+  },
+  "Fixed alpha=0.9375 (speedrun)": {
+   "step": 6200,
+   "val_loss": 3.6409,
+   "train_time_ms": 20496738,
+   "step_avg_ms": 3311.27
+  },
+  "Fixed alpha=0.9375 (submission/fixed-alpha)": {
+   "step": 6200,
+   "val_loss": 3.6446,
+   "train_time_ms": 11389026,
+   "step_avg_ms": 1839.91
+  },
+  "Adaptive, warmdown 1,800 (new, H100)": {
+   "step": 4125,
+   "val_loss": 3.8178,
+   "train_time_ms": 5853876,
+   "step_avg_ms": 1422.57
+  }
+ }
 }
