@@ -12,6 +12,15 @@ credentials, monitoring, recovery, and safe publication/shutdown.
 finalizer in pod-side tmux, skipping standalone preflight and smoke runs while
 retaining runtime validation and publication verification.
 
+## Follow-up diagnostics (December 2026)
+
+[diagnostics/](diagnostics/README.md) tests why the adaptive optimizer lost to Muon.
+It holds a fixed-α=1 equivalence check, an exact-SVD validation of the κ̂ estimator and
+the polynomial, per-layer κ̂/α logs, and a matched-warmdown rerun, which is incomplete.
+[pilot/](pilot/README.md) holds the LR-tuned comparison of Muon with linear
+interpolation. Results are in [diagnostics/RESULTS.md](diagnostics/RESULTS.md), the
+final report (`submission/final/paper.pdf`, Section 6) and the final notebook.
+
 ## Training
 
 Use Python 3.10 or later, NumPy, and a CUDA-enabled PyTorch 2.x installation with `torch.compile` support. Install PyTorch using the instructions for your CUDA environment. The trainers require NVIDIA GPUs, NCCL, and `torchrun`; they do not run on CPU or macOS GPU.

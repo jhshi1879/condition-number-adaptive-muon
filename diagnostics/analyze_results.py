@@ -95,7 +95,10 @@ def exp4(summary):
     rows = val_curve(exp4_log())
     summary["exp4"] = {"Adaptive, warmdown 1800 (H100, this run)": final(rows)}
     fig, ax = plt.subplots(figsize=(6, 3.6))
-    ax.plot([r[0] for r in rows[1:]], [r[1] for r in rows[1:]], label="Adaptive, warmdown 1800 (H100, new)", color=COLORS[1])
+    partial = "" if rows[-1][0] == 6200 else f", stopped at step {rows[-1][0]}"
+    ax.plot([r[0] for r in rows[1:]], [r[1] for r in rows[1:]], label=f"Adaptive, warmdown 1800 (H100, new{partial})", color=COLORS[1])
+    ax.axvline(4400, color="#bbbbbb", lw=0.8, ls=":")
+    ax.text(4420, 4.5, "warmdown starts (Muon, new run)", fontsize=6, color="#777777")
     for (name, path), c in zip(RECORDED.items(), [COLORS[0], "#999999"]):
         rec = val_curve(path)
         summary["exp4"][name] = final(rec)
@@ -246,7 +249,8 @@ def speedruns(summary):
         summary["speedruns"][name] = final(rows)
         ls = "--" if "new" in name else "-"
         steps = [r[0] for r in rows[1:]]; loss = [r[1] for r in rows[1:]]; hours = [r[2] / 3.6e6 for r in rows[1:]]
-        axes[0].plot(steps, loss, color=c, ls=ls, lw=1.6 if "new" in name else 1.2, label=f"{name}: {loss[-1]:.4f}")
+        note = f" (stopped at step {steps[-1]})" if "new" in name and steps[-1] < 6200 else ""
+        axes[0].plot(steps, loss, color=c, ls=ls, lw=1.6 if "new" in name else 1.2, label=f"{name}: {loss[-1]:.4f}{note}")
         axes[1].plot(hours, loss, color=c, ls=ls, lw=1.6 if "new" in name else 1.2)
     axes[0].set_ylim(3.15, 4.6); axes[0].set_xlabel("step"); axes[0].set_ylabel("validation loss")
     axes[1].set_xlabel("logged training time (h; hosts differ)")

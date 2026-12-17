@@ -398,3 +398,27 @@ Other & Terminal punctuation is a heuristic; the optional gradient probe was not
 \bottomrule
 \end{tabular}
 \end{center}
+
+\clearpage
+\section{Follow-up Experiment Configurations (December 2026)}
+\label{app:followup}
+All runs use FineWeb10B GPT-2 tokens (33 training shards, validation shard 0),
+sequence length 1,024 and global batch 512. Raw logs, per-block diagnostics and
+analysis scripts are in \texttt{diagnostics/results/} and \texttt{pilot/results/}.
+The diagnostic trainer \texttt{diagnostics/train\_adaptive\_diag.py} reproduces
+\texttt{train\_gpt2\_cond\_muon.py}'s optimizer exactly with default flags, which a CPU test
+checks. Its diagnostics only read copies of the momentum, and their time is
+excluded from the logged training time.
+\begin{center}\small
+\begin{tabular}{@{}p{0.22\linewidth}p{0.72\linewidth}@{}}
+\toprule
+Run & Configuration \\
+\midrule
+LR-tuned pilot & Six-layer GPT (width 384), 500 steps, 10-step warmdown, device batch 8, Newton--Schulz with Muon's $\sqrt{\max(m,n)}$ scale; $\alpha\in\{1,0.25\}$; matrix lr grid $\{1.8,3.6,7.2,14.4\}\times10^{-4}$ (14.4 for Muon only, added automatically because its best lr was at the grid edge); seeds 0--2 (grid), 3--5 (held-out); paired two-sided 95\% $t$-interval; RTX 4090 (Runpod Secure); commit \texttt{cd73bd2}. \\
+Exp.~1 runs & 124M GPT (12 layers, width 768); 500 steps, warmdown 150, validation every 125 steps over 10,485,760 tokens; head AdamW lr 0.0036, matrix lr 0.00036, momentum 0.95; (i) \texttt{train\_gpt2.py}; (ii) diagnostic trainer \texttt{--fixed-alpha 1}; (iii) \texttt{--fixed-alpha 1 --muon-compat}. One H100 SXM 80GB (Runpod Secure), PyTorch 2.8.0+cu128, no explicit seed (PyTorch default generator, identical across runs). \\
+Exp.~2--4 run & Recorded adaptive optimizer (EMA momentum 0.95, $\kappa_0=10$, degree 32, floor 0.01, Frobenius $\sqrt r$ rescale), 6,200 steps, \textbf{warmdown 1,800}, other settings as the recorded run; \texttt{--diag-every 25} ($\widehat\kappa$, $\alpha$ for all 72 blocks), \texttt{--svd-diag-every 250} (exact SVD in float64 of every Frobenius-normalized block), spectra scheduled at steps 1, 500, 1,000, 2,000, 3,000, 4,400 and 6,200. Same H100 SXM. The run stopped at about step 4,850 at an automatic pod stop (a cost guard set at creation), and its disk was lost. Periodic pushes kept validation through step 4,125, diagnostics through step 4,250 and spectra through step 3,000. It was not repeated. \\
+CPU checks & \texttt{diagnostics/offline\_checks.py}: scalar gain curves on diagonal matrices; one $\alpha=1$ step on random $768\times768$, $3072\times768$, $768\times3072$ matrices with log-normal spectra (log-sd 0.5--2.0), seed 0. \\
+Cost and hardware notes & A Community H100 NVL pod was power-capped (310 W, 2.2 s/step for Muon) and an A100 SXM pod ran the adaptive optimizer at 2.96 s/step; both were stopped early and produced no reported results. \\
+\bottomrule
+\end{tabular}
+\end{center}

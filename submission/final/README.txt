@@ -29,3 +29,24 @@ hashes do not prove that unrecorded runtime conditions can be reconstructed.
 The confirmation results are pinned to commit
 b490423a817b7d19807a4f20c865b886d808447d; the separate A100 speedrun results
 are pinned to commit 313e8994e0f13c79a6bb36bc4ead74ced1872ea3.
+
+Follow-up experiments (December 2026)
+-------------------------------------
+After the review, five new experiments were run. They are reported in paper.pdf,
+Section 6 "Follow-up Diagnostics" and Appendix "Follow-up Experiment Configurations"
+(source: paper_followup.tex, figures in followup_figures/), and in the notebook's
+section "Follow-up experiments (December 2026)", inserted after "Final
+Considerations". The notebook section's cells only read saved results and are safe
+to run. Its source is ../../diagnostics/build_notebook_section.py.
+
+- LR-tuned pilot, six-layer model: Muon vs. linear alpha=0.25 with Muon's update scale.
+  Code and results in ../../pilot/.
+- Experiments 1-4, 124M model: fixed alpha=1 vs. Muon, exact-SVD validation of the
+  estimator and polynomial, per-layer kappa-hat/alpha logs, and a matched-warmdown
+  rerun. The rerun stopped early at about step 4,850; logs survive through step 4,125.
+  Code, raw logs and analysis in ../../diagnostics/ (see diagnostics/README.md and
+  diagnostics/RESULTS.md).
+
+paper.pdf now runs longer than before because of the new section. Rebuild with
+pdflatex paper.tex (twice). analysis_training_runs_final.pdf was regenerated with
+jupyter nbconvert --to pdf without executing any archived cell.
