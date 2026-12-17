@@ -87,7 +87,9 @@ class DistributedDataLoader:
         self.reset()
 
     def reset(self, start_shard=0):
-        self.current_shard = start_shard % len(self.files)
+        if not 0 <= start_shard < len(self.files):
+            raise ValueError(f"start shard {start_shard} outside the {len(self.files)} shards found")
+        self.current_shard = start_shard
         self.current_position = self.process_rank * self.B * self.T
         self.tokens = _load_data_shard(self.files[self.current_shard])
 
@@ -188,6 +190,8 @@ def validate(parser, options):
         parser.error(str(error))
     if (options.switch_step is None) != (options.late_alpha is None):
         parser.error("--switch-step and --late-alpha go together")
+    if options.late_alpha is None and options.late_scale != "rms":
+        parser.error("--late-scale needs --switch-step and --late-alpha")
     if options.switch_step is not None and not 0 < options.switch_step < options.num_iterations:
         parser.error("switch step must be in (0, num_iterations)")
     if not 0 <= options.seed < 2**32:
@@ -317,7 +321,7 @@ def main():
             dist.all_reduce(val_loss, op=dist.ReduceOp.AVG)
             val_loss /= val_steps
             if not math.isfinite(val_loss.item()):
-                record("diverged", step)
+                record("diverged", step, val_curve=val_curve)
                 raise FloatingPointError(f"nonfinite validation loss at step {step}")
             val_curve[step] = val_loss.item()
             log(f"step:{step}/{args.num_iterations} val_loss:{val_loss.item():.6f} "
@@ -341,7 +345,7 @@ def main():
             else:
                 loss.backward()
         if not math.isfinite(train_loss.item()):
-            record("diverged", step)
+            record("diverged", step, val_curve=val_curve)
             raise FloatingPointError(f"nonfinite training loss at step {step}")
         for p in model.parameters():
             p.grad /= train_accumulation_steps

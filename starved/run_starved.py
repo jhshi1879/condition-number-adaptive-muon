@@ -34,7 +34,8 @@ import subprocess
 import sys
 import threading
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from typing import Optional
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -67,10 +68,10 @@ class Trial:
     warmdown: int = 10
     alpha: float = 1.0
     scale: str = "muon"
-    switch_step: int = None
-    late_alpha: float = None
-    init_checkpoint: str = None
-    save_checkpoint: str = None
+    switch_step: Optional[int] = None
+    late_alpha: Optional[float] = None
+    init_checkpoint: Optional[str] = None
+    save_checkpoint: Optional[str] = None
     train_start_shard: int = 0
 
     @property
@@ -115,11 +116,12 @@ def late_trials(lr, options):
             for arm, extra in LATE_ARMS.items() for seed in options.seeds]
 
 
-def finetune_trials(root, options):
+def finetune_trials(root, options, seeds=None):
+    seeds = options.seeds if seeds is None else seeds
     return [Trial("finetune", arm, lr, seed, steps=options.finetune_steps,
                   warmdown=options.finetune_warmdown, init_checkpoint=checkpoint_path(root, seed),
                   train_start_shard=8 + 2 * seed, **ARMS[arm])
-            for lr in options.finetune_lrs for arm in ARMS for seed in options.seeds]
+            for lr in options.finetune_lrs for arm in ARMS for seed in seeds]
 
 
 class Runner:
@@ -136,6 +138,9 @@ class Runner:
         return self.root / trial.name / "result.json"
 
     def cached(self, trial):
+        spec = self.root / trial.name / "trial.json"
+        if spec.is_file() and json.loads(spec.read_text()) != trial.args():
+            raise RuntimeError(f"{spec} was run with other settings; use a new --output-dir")
         path = self.result_path(trial)
         if path.is_file():
             result = json.loads(path.read_text())
@@ -159,6 +164,7 @@ class Runner:
         directory = self.root / trial.name
         directory.mkdir(parents=True, exist_ok=True)
         gpu, _ = self.slots[slot]
+        write_json(directory / "trial.json", trial.args())
         command = [self.options.python, "-m", "torch.distributed.run", "--nnodes=1",
                    "--nproc_per_node=1", "--rdzv-backend=c10d",
                    f"--rdzv-endpoint=localhost:{29500 + slot}", str(TRAINER), *trial.args(),
@@ -251,10 +257,17 @@ def compare(table, stage, seeds, arm, lr, baseline="muon", baseline_lr=None):
     return paired([base[s] for s in seeds], [cand[s] for s in seeds])
 
 
-def summarize(results, late_lr, options):
+def summarize(results, late_lr, options, finetune_seeds=None):
     table = group(results)
     seeds = options.seeds
-    summary = dict(config=config_of(options), late_lr=late_lr)
+    summary = dict(config=config_of(options), late_lr=late_lr, warnings=[])
+    tune_lrs = sorted(options.late_tune_lrs)
+    if late_lr in (tune_lrs[0], tune_lrs[-1]):
+        summary["warnings"].append(f"late: Muon's tuned lr {late_lr:g} is at the edge of the tuning grid")
+    ft_seeds = seeds if finetune_seeds is None else finetune_seeds
+    if list(ft_seeds) != list(seeds):
+        summary["warnings"].append(f"finetune: only seeds {ft_seeds} have a Muon checkpoint "
+                                   "(the others diverged)")
 
     muon_curve = arm_means(table, "lowlr", "muon")
     rows = []
@@ -287,13 +300,14 @@ def summarize(results, late_lr, options):
             entry["vs_muon"] = compare(table, "late", seeds, arm, late_lr)
         summary["late"][arm] = entry
 
+    summary["finetune_seeds"] = list(ft_seeds)
     rows = []
     for lr in options.finetune_lrs:
         row = dict(lr=lr)
         for arm in ARMS:
-            row[arm] = cell(table, "finetune", arm, lr, seeds)
-        row["a0.25_vs_muon"] = compare(table, "finetune", seeds, "a0.25", lr)
-        row["rms1_vs_muon"] = compare(table, "finetune", seeds, "rms1", lr)
+            row[arm] = cell(table, "finetune", arm, lr, ft_seeds)
+        row["a0.25_vs_muon"] = compare(table, "finetune", ft_seeds, "a0.25", lr)
+        row["rms1_vs_muon"] = compare(table, "finetune", ft_seeds, "rms1", lr)
         rows.append(row)
     best = {}
     for arm in ARMS:
@@ -301,7 +315,7 @@ def summarize(results, late_lr, options):
         best[arm] = min(curve, key=curve.get)
     summary["finetune"] = {
         "rows": rows, "best_lr": best,
-        "a0.25_best_vs_muon_best": compare(table, "finetune", seeds, "a0.25", best["a0.25"],
+        "a0.25_best_vs_muon_best": compare(table, "finetune", ft_seeds, "a0.25", best["a0.25"],
                                            baseline_lr=best["muon"]),
     }
     summary["step_avg_ms"] = {}
@@ -328,8 +342,10 @@ def fmt_ci(p):
     return f"{p['mean']:+.4f} [{p['lower']:+.4f}, {p['upper']:+.4f}] ({verdict(p)})"
 
 
-def fmt_lr(x):
-    return "out of range" if x is None else f"{x:.2e}"
+def fmt_equivalent(equivalent, lr):
+    if equivalent is None:
+        return "outside Muon's measured curve"
+    return f"{equivalent:.2e} ({equivalent / lr:.2f}x its lr)"
 
 
 def render_report(summary):
@@ -354,11 +370,14 @@ def render_report(summary):
         f"{k}: {fmt(v)}" for k, v in low["muon_curve"].items()), "",
         "Muon lr that reaches the same loss (log-linear interpolation of the curve above):", ""]
     for r in low["rows"]:
-        lines.append(f"- lr {r['lr']:g}: rms1 is worth Muon at {fmt_lr(r['rms1']['muon_equivalent_lr'])}, "
-                     f"a0.25 at {fmt_lr(r['a0.25']['muon_equivalent_lr'])}")
+        lines.append(f"- lr {r['lr']:g}: rms1 is worth Muon at "
+                     f"{fmt_equivalent(r['rms1']['muon_equivalent_lr'], r['lr'])}, a0.25 at "
+                     f"{fmt_equivalent(r['a0.25']['muon_equivalent_lr'], r['lr'])} "
+                     "(from seed means, no interval)")
     b = low["a0.25_best_vs_tuned_muon"]
     lines += ["", f"Best low-lr a0.25 (lr {b['candidate_lr']:g}) vs Muon at its best lr "
-              f"({b['muon_lr']:g}): {fmt_ci(b['paired'])}", "",
+              f"({b['muon_lr']:g}): {fmt_ci(b['paired'])}. Both lrs are picked on the same seeds "
+              "they are tested on.", "",
               f"## 2. Late training (500 steps, {c['late_warmdown']}-step linear warmdown)", "",
               "Muon lr tuned on this schedule (tune seeds " f"{c['tune_seeds']}): " + ", ".join(
                   f"{k}: {fmt(v)}" for k, v in summary["late_tune"].items())
@@ -374,11 +393,13 @@ def render_report(summary):
         lines.append(f"| {r['lr']:g} | {fmt(r['muon']['mean'])} | {fmt(r['rms1']['mean'])} | "
                      f"{fmt(r['a0.25']['mean'])} | {fmt_ci(r['a0.25_vs_muon'])} | "
                      f"{fmt_ci(r['rms1_vs_muon'])} |")
-    lines += ["", f"Best lr per arm: {ft['best_lr']}. a0.25 at its best vs Muon at its best: "
+    best = ", ".join(f"{arm} {lr:g}" for arm, lr in ft["best_lr"].items())
+    lines += ["", f"Seeds: {summary['finetune_seeds']}. Best lr per arm: {best}. a0.25 at its best vs Muon at its best: "
               f"{fmt_ci(ft['a0.25_best_vs_muon_best'])} (best lr chosen on the same seeds, "
               "so this slightly favours whichever arm had the noisier grid).", "",
               "Mean step time (ms, low-lr runs, several trials share a GPU so only ratios matter): "
               + ", ".join(f"{k}: {fmt(v, 0)}" for k, v in summary["step_avg_ms"].items()), ""]
+    lines += [f"- warning: {w}" for w in summary["warnings"]]
     return "\n".join(lines)
 
 
@@ -393,8 +414,16 @@ def run_experiment(options, runner=None):
     tune = arm_means(group(results), "late-tune", "muon")
     late_lr = min(tune, key=tune.get)
     # Stage 2: late arms at the tuned lr; fine-tuning from stage-1 checkpoints.
-    results.update(runner.run_all(late_trials(late_lr, options) + finetune_trials(root, options)))
-    summary = summarize(results, late_lr, options)
+    # late/muon on a tune seed is the same run as late-tune/muon at late_lr: reuse it.
+    late = late_trials(late_lr, options)
+    reused = {t: results[replace(t, stage="late-tune")] for t in late
+              if t.arm == "muon" and t.seed in options.tune_seeds}
+    ft_seeds = [s for s in options.seeds if results[next(
+        t for t in stage1 if t.save_checkpoint and t.seed == s)]["status"] == "completed"]
+    todo = [t for t in late if t not in reused] + finetune_trials(root, options, ft_seeds)
+    results.update(runner.run_all(todo))
+    results.update(reused)
+    summary = summarize(results, late_lr, options, ft_seeds)
     summary["status"] = "completed"
     write_json(root / "summary.json", summary)
     (root / "report.md").write_text(render_report(summary))

@@ -60,10 +60,7 @@ def spectral_update(G, alpha, zeropower, steps, eps=1e-7, scale="rms"):
     sqrt(min(G.shape)). scale="muon" returns the raw zeropower output, exactly as
     train_gpt2.py's Muon does; it is defined only for alpha == 1.
     """
-    if scale not in SCALES:
-        raise ValueError(f"unknown scale {scale!r}")
-    if scale == "muon" and alpha != 1:
-        raise ValueError('scale="muon" is defined only for alpha == 1')
+    check_alpha_and_scale(alpha, scale)
     work = torch.promote_types(G.dtype, torch.float32)
     G = G.to(work)
     if scale == "muon":
@@ -99,13 +96,6 @@ class SpectralMuon(torch.optim.Optimizer):
     is train_gpt2.py's Muon exactly, Newton-Schulz backend included.
     """
 
-    def set_transform(self, alpha, scale):
-        """Change alpha and scale mid-run; the momentum buffers are kept."""
-        check_alpha_and_scale(alpha, scale)
-        for group in self.param_groups:
-            group["alpha"] = alpha
-            group["scale"] = scale
-
     def __init__(self, params, lr, momentum=0.95, nesterov=True, alpha=1.0,
                  backend="newtonschulz5", backend_steps=5, scale="rms"):
         check_alpha_and_scale(alpha, scale)
@@ -114,6 +104,13 @@ class SpectralMuon(torch.optim.Optimizer):
         defaults = dict(lr=lr, momentum=momentum, nesterov=nesterov, alpha=alpha,
                         backend=backend, backend_steps=backend_steps, scale=scale)
         super().__init__(params, defaults)
+
+    def set_transform(self, alpha, scale):
+        """Change alpha and scale mid-run; the momentum buffers are kept."""
+        check_alpha_and_scale(alpha, scale)
+        for group in self.param_groups:
+            group["alpha"] = alpha
+            group["scale"] = scale
 
     @torch.no_grad()
     def step(self):

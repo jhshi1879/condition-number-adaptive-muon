@@ -42,6 +42,10 @@ For a running RunPod pod, `launch_tmux.sh` uploads a trainer and optionally the 
 
 [pilot/](pilot/README.md) compares vanilla Muon with Muon plus linear spectral interpolation (alpha=0.25). Both use Muon's sqrt(max(rows, cols)) update scale, and each runs at its own tuned learning rate. Run it before scaling to a 124M run.
 
+## Partial whitening at starved step sizes
+
+[starved/](starved/README.md) tests whether alpha<1 beats train_gpt2.py's exact Muon when the matrix lr is held low: low constant lr, late-training warmdown (switching to alpha=0.25 mid-run), and continued training from Muon checkpoints. Paired seeds 0-4 with 95% intervals.
+
 ## Analysis and tests
 
 The plots and notebooks reference historical training logs. The AdamW and conditional-Muon logs under `runpod-results/` are not included; restore them at the paths specified in `plots/loss_vs_time.py` (or update the paths) before rerunning the analysis. Matplotlib and a Jupyter environment are needed for plots and notebooks.

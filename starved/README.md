@@ -51,9 +51,9 @@ isolates the direction change from that step-size change.
    optimum), which gives a loss-vs-lr curve. Each arm's loss is converted into "the
    Muon lr that reaches the same loss", so a gain can be read as an lr multiplier.
 2. **Late training** (500 steps, 250-step linear warmdown to 0). Muon's lr is tuned
-   on this schedule first (3.6e-4, 7.2e-4, 1.44e-3 on seeds 0-2). At that lr:
+   on this schedule first (3.6e-4, 7.2e-4, 1.44e-3 on seeds 0-2; the report warns if the best is at an edge). At that lr:
    Muon throughout; switch to a0.25 when the warmdown starts (step 250); switch to
-   a0.25 when the lr multiplier falls below 0.5 (step 375); switch to rms1 at step
+   a0.25 when the lr multiplier reaches 0.5 (step 375); switch to rms1 at step
    250 (control).
 3. **Fine-tuning proxy.** Start from each seed's Muon checkpoint (the 7.2e-4 run of
    setting 1). Train 200 more steps on training shards the checkpoint never saw
@@ -61,11 +61,18 @@ isolates the direction change from that step-size change.
    {9e-5, 1.8e-4, 3.6e-4, 7.2e-4} for all three arms. This is continued training on
    the same distribution, not a domain shift.
 
+Only the matrix (Muon) lr is starved. The AdamW lr for the embedding/lm_head stays
+at 0.0036 in every run, and fine-tuning restarts AdamW with fresh state; this is the
+same for every arm.
+
 The decision is per comparison: the arm "beats Muon" only if the whole interval
 is below 0.
 
-That is 55 + 9 + 20 runs of 500 steps and 60 runs of 200 steps, about 108
-500-step equivalents.
+That is 55 + 9 + 17 runs of 500 steps (Muon's late-training runs on seeds 0-2 reuse
+the tuning runs at the chosen lr) and 60 runs of 200 steps, about 105 500-step
+equivalents. If a seed's Muon checkpoint run diverges, that seed is dropped from
+fine-tuning and the report says so. Each trial directory keeps its flags in
+`trial.json`, and resuming with different settings is refused.
 
 ## Run
 

@@ -5,6 +5,7 @@ import math
 import sys
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
 
 import torch
@@ -175,7 +176,35 @@ class DriverTests(unittest.TestCase):
         self.assertEqual(summary["finetune"]["best_lr"]["muon"], 0.00072)
         self.assertAlmostEqual(summary["finetune"]["a0.25_best_vs_muon_best"]["mean"], 0.03)
         self.assertIn("Late training", report)
-        self.assertEqual(len(runner.seen), 55 + 9 + 20 + 60)
+        self.assertEqual(len(runner.seen), 55 + 9 + 17 + 60)  # 3 late/muon runs reused
+
+    def test_diverged_checkpoint_seed_is_dropped_from_finetune(self):
+        class Diverging(FakeRunner):
+            def run_all(self, trials):
+                out = super().run_all(trials)
+                for t in out:
+                    if t.save_checkpoint and t.seed == 2:
+                        out[t] = dict(status="diverged", final_val_loss=None)
+                return out
+
+        with tempfile.TemporaryDirectory() as tmp:
+            runner = Diverging()
+            with contextlib.redirect_stdout(io.StringIO()):
+                summary = run_starved.run_experiment(self.options(tmp), runner=runner)
+        self.assertEqual(summary["finetune_seeds"], [0, 1, 3, 4])
+        self.assertFalse(any(t.stage == "finetune" and t.seed == 2 for t in runner.seen))
+        self.assertTrue(any("finetune" in w for w in summary["warnings"]))
+
+    def test_cached_result_with_other_settings_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            o = self.options(tmp)
+            runner = run_starved.Runner(tmp, o)
+            trial = run_starved.late_tune_trials(o)[0]
+            (Path(tmp) / trial.name).mkdir(parents=True)
+            run_starved.write_json(Path(tmp) / trial.name / "trial.json",
+                                   replace(trial, warmdown=10).args())
+            with self.assertRaises(RuntimeError):
+                runner.cached(trial)
 
     def test_paired_handles_divergence(self):
         base = [fake_result(4.0)] * 3
