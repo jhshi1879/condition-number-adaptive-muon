@@ -171,7 +171,7 @@ class DriverTests(unittest.TestCase):
         self.assertEqual(summary["late_lr"], 0.00072)
         low = {r["lr"]: r for r in summary["lowlr"]["rows"]}
         self.assertAlmostEqual(low[0.00018]["a0.25_vs_muon"]["mean"], -0.02)
-        self.assertEqual(run_starved.verdict(low[0.00018]["a0.25_vs_muon"]), "candidate better")
+        self.assertEqual(run_starved.verdict(low[0.00018]["a0.25_vs_muon"]), "arm better")
         self.assertAlmostEqual(summary["late"]["switch250-a0.25"]["vs_muon"]["mean"], 0.01)
         self.assertEqual(summary["finetune"]["best_lr"]["muon"], 0.00072)
         self.assertAlmostEqual(summary["finetune"]["a0.25_best_vs_muon_best"]["mean"], 0.03)
