@@ -1,0 +1,84 @@
+# Partial whitening when the step size is starved
+
+## Why
+
+In the LR-tuned pilot (`pilot/`), linear spectral interpolation at alpha=0.25
+lost to Muon at each method's best learning rate (+0.052 validation loss, 95% CI
+[+0.017, +0.087]). But at the lowest lr in the grid (1.8e-4, a quarter of Muon's
+best), alpha=0.25 was ahead, 4.343 vs 4.359 (3 seeds, no interval). That fits the
+idea that partial whitening helps only when the step size is too small. If so, it
+could still be useful where the lr is held low on purpose: late in training (the
+warmdown) and in fine-tuning. This experiment tests those cases with paired seeds
+and confidence intervals, against **train_gpt2.py's Muon exactly**.
+
+## What changed
+
+- `pilot/spectral_muon.py`: a `scale` option. `scale="rms"` (the default, which is
+  what the pilot used) renormalizes every block to RMS 1. `scale="muon"` (alpha=1
+  only) uses the raw Newton-Schulz output, so the optimizer is train_gpt2.py's Muon
+  exactly, NS5 backend included (tested in `tests/test_starved.py`). New
+  `set_transform(alpha, scale)` switches the transform mid-run and keeps the
+  momentum.
+- `pilot/train_pilot.py`: new flags `--scale`, `--warmup-iters`, `--switch-step`
+  with `--late-alpha`/`--late-scale`, `--init-checkpoint`, `--save-checkpoint` and
+  `--train-start-shard`. The result file now also holds the validation curve and the
+  transform settings. With default flags it behaves exactly as before, including
+  the data order.
+- `starved/run_starved.py`: the experiment driver. It runs several trials at once
+  on each GPU (the 6-layer model leaves most of an H100 idle).
+
+## Design
+
+All runs use the pilot's 6-layer model, data, batch size and validation set.
+Seeds 0-4 vary the initialization; every arm sees the same data for a given seed,
+so each comparison is a paired difference (arm minus Muon) with a two-sided 95%
+Student-t interval (n=5).
+
+Three arms in every setting where they apply:
+
+| arm | update |
+| --- | --- |
+| `muon` | train_gpt2.py's Muon: raw NS5 output times sqrt(max(m, n)) |
+| `rms1` | alpha=1 renormalized to RMS 1 (the pilot's baseline) |
+| `a0.25` | (0.75) M/‖M‖_F + 0.25 NS5(M), renormalized to RMS 1 |
+
+`rms1` is a control. Raw NS5 output does not have RMS exactly 1, so at a fixed lr
+the RMS-1 arms take a slightly different step size than Muon. `a0.25 - rms1`
+isolates the direction change from that step-size change.
+
+1. **Low lr** (500 steps, 10-step warmdown as in the pilot). lr in {4.5e-5, 9e-5,
+   1.8e-4} for all three arms. Muon also runs at 3.6e-4 and 7.2e-4 (its pilot
+   optimum), which gives a loss-vs-lr curve. Each arm's loss is converted into "the
+   Muon lr that reaches the same loss", so a gain can be read as an lr multiplier.
+2. **Late training** (500 steps, 250-step linear warmdown to 0). Muon's lr is tuned
+   on this schedule first (3.6e-4, 7.2e-4, 1.44e-3 on seeds 0-2). At that lr:
+   Muon throughout; switch to a0.25 when the warmdown starts (step 250); switch to
+   a0.25 when the lr multiplier falls below 0.5 (step 375); switch to rms1 at step
+   250 (control).
+3. **Fine-tuning proxy.** Start from each seed's Muon checkpoint (the 7.2e-4 run of
+   setting 1). Train 200 more steps on training shards the checkpoint never saw
+   (shard 8 + 2 × seed), with a 100-step warmdown and fresh optimizer state, at lr in
+   {9e-5, 1.8e-4, 3.6e-4, 7.2e-4} for all three arms. This is continued training on
+   the same distribution, not a domain shift.
+
+The decision is per comparison: the arm "beats Muon" only if the whole interval
+is below 0.
+
+That is 55 + 9 + 20 runs of 500 steps and 60 runs of 200 steps, about 108
+500-step equivalents.
+
+## Run
+
+On a GPU pod, from the repo root:
+
+```sh
+pip install huggingface_hub
+python data/cached_fineweb10B.py 20
+nohup python starved/run_starved.py --output-dir starved/results/run1 --gpus 1 --per-gpu 4 \
+  > starved/results/run1.log 2>&1 &
+```
+
+Rerunning the same command resumes; finished trials are skipped. Results go to
+`summary.json`, `report.md` and `val_curves.json` in the output directory.
+
+Local tests (CPU): `python -m unittest tests.test_starved tests.test_pilot -v`.

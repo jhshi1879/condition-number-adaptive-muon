@@ -50,10 +50,24 @@ def zeropower_via_newtonschulz5(G, steps=5, eps=1e-7):
 zeropower_backends = dict(svd=zeropower_via_svd, newtonschulz5=zeropower_via_newtonschulz5)
 
 
-def spectral_update(G, alpha, zeropower, steps, eps=1e-7):
-    """Return the interpolated block with Frobenius norm sqrt(min(G.shape))."""
+SCALES = ("rms", "muon")
+
+
+def spectral_update(G, alpha, zeropower, steps, eps=1e-7, scale="rms"):
+    """Return the interpolated block.
+
+    scale="rms" (the pilot's default) renormalizes the block to Frobenius norm
+    sqrt(min(G.shape)). scale="muon" returns the raw zeropower output, exactly as
+    train_gpt2.py's Muon does; it is defined only for alpha == 1.
+    """
+    if scale not in SCALES:
+        raise ValueError(f"unknown scale {scale!r}")
+    if scale == "muon" and alpha != 1:
+        raise ValueError('scale="muon" is defined only for alpha == 1')
     work = torch.promote_types(G.dtype, torch.float32)
     G = G.to(work)
+    if scale == "muon":
+        return zeropower(G, steps=steps).to(work)
     if G.norm() <= eps:
         return torch.zeros_like(G)
     O = zeropower(G, steps=steps).to(work)
@@ -67,22 +81,38 @@ def spectral_update(G, alpha, zeropower, steps, eps=1e-7):
     return update * (math.sqrt(min(G.shape)) / norm)
 
 
+def check_alpha_and_scale(alpha, scale):
+    if not math.isfinite(alpha) or alpha < 0:
+        raise ValueError("alpha must be finite and nonnegative")
+    if scale not in SCALES:
+        raise ValueError(f"unknown scale {scale!r}")
+    if scale == "muon" and alpha != 1:
+        raise ValueError('scale="muon" is defined only for alpha == 1')
+
+
 class SpectralMuon(torch.optim.Optimizer):
     """Nesterov-momentum Muon with linear spectral interpolation.
 
     QKV matrices of shape (3n, n) are split into three n x n blocks, as in
     train_gpt2.py. All ranks compute the same update from DDP-synchronized
-    gradients, so no extra communication is needed.
+    gradients, so no extra communication is needed. scale="muon" (alpha=1 only)
+    is train_gpt2.py's Muon exactly, Newton-Schulz backend included.
     """
 
+    def set_transform(self, alpha, scale):
+        """Change alpha and scale mid-run; the momentum buffers are kept."""
+        check_alpha_and_scale(alpha, scale)
+        for group in self.param_groups:
+            group["alpha"] = alpha
+            group["scale"] = scale
+
     def __init__(self, params, lr, momentum=0.95, nesterov=True, alpha=1.0,
-                 backend="newtonschulz5", backend_steps=5):
-        if not math.isfinite(alpha) or alpha < 0:
-            raise ValueError("alpha must be finite and nonnegative")
+                 backend="newtonschulz5", backend_steps=5, scale="rms"):
+        check_alpha_and_scale(alpha, scale)
         if backend not in zeropower_backends:
             raise ValueError(f"unknown backend {backend!r}")
         defaults = dict(lr=lr, momentum=momentum, nesterov=nesterov, alpha=alpha,
-                        backend=backend, backend_steps=backend_steps)
+                        backend=backend, backend_steps=backend_steps, scale=scale)
         super().__init__(params, defaults)
 
     @torch.no_grad()
@@ -104,7 +134,8 @@ class SpectralMuon(torch.optim.Optimizer):
                     g = buf
                 blocks = g.split(g.size(1)) if g.size(0) == 3 * g.size(1) else (g,)
                 update = torch.cat([
-                    spectral_update(block, group["alpha"], zeropower, group["backend_steps"])
+                    spectral_update(block, group["alpha"], zeropower, group["backend_steps"],
+                                    scale=group["scale"])
                     * math.sqrt(max(block.shape))
                     for block in blocks
                 ])

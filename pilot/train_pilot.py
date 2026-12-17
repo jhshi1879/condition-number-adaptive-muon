@@ -86,8 +86,8 @@ class DistributedDataLoader:
         # kick things off
         self.reset()
 
-    def reset(self):
-        self.current_shard = 0
+    def reset(self, start_shard=0):
+        self.current_shard = start_shard % len(self.files)
         self.current_position = self.process_rank * self.B * self.T
         self.tokens = _load_data_shard(self.files[self.current_shard])
 
@@ -149,6 +149,19 @@ def build_parser():
     parser.add_argument("--device-batch-size", type=int, default=defaults.device_batch_size)
     parser.add_argument("--val-loss-every", type=int, default=defaults.val_loss_every)
     parser.add_argument("--val-tokens", type=int, default=defaults.val_tokens)
+    parser.add_argument("--scale", choices=spectral_muon.SCALES, default="rms",
+                        help="rms: renormalize every block to RMS 1 (pilot); muon: raw NS output, "
+                             "exactly train_gpt2.py's Muon (alpha=1 only)")
+    parser.add_argument("--warmup-iters", type=int, default=defaults.warmup_iters)
+    parser.add_argument("--switch-step", type=int,
+                        help="from this step on, use --late-alpha/--late-scale (momentum kept)")
+    parser.add_argument("--late-alpha", type=float)
+    parser.add_argument("--late-scale", choices=spectral_muon.SCALES, default="rms")
+    parser.add_argument("--init-checkpoint", type=Path,
+                        help="start from these model weights (fresh optimizer state)")
+    parser.add_argument("--save-checkpoint", type=Path, help="save the final model weights here")
+    parser.add_argument("--train-start-shard", type=int, default=0,
+                        help="first training shard to read (fine-tuning on unseen data)")
     parser.add_argument("--output-dir", type=Path, default=Path("."))
     parser.add_argument("--result-file", type=Path)
     return parser
@@ -163,6 +176,20 @@ def validate(parser, options):
         parser.error("iterations and device batch size must be positive")
     if not 0 < options.warmdown_iters <= options.num_iterations:
         parser.error("warmdown iterations must be in (0, num_iterations]")
+    if not 0 <= options.warmup_iters <= options.num_iterations - options.warmdown_iters:
+        parser.error("warmup iterations must fit before the warmdown")
+    if options.train_start_shard < 0:
+        parser.error("train start shard must be nonnegative")
+    try:
+        spectral_muon.check_alpha_and_scale(options.alpha, options.scale)
+        if options.late_alpha is not None:
+            spectral_muon.check_alpha_and_scale(options.late_alpha, options.late_scale)
+    except ValueError as error:
+        parser.error(str(error))
+    if (options.switch_step is None) != (options.late_alpha is None):
+        parser.error("--switch-step and --late-alpha go together")
+    if options.switch_step is not None and not 0 < options.switch_step < options.num_iterations:
+        parser.error("switch step must be in (0, num_iterations)")
     if not 0 <= options.seed < 2**32:
         parser.error("seed must be in [0, 2**32)")
 
@@ -174,6 +201,7 @@ def main():
     args = Hyperparameters(
         device_batch_size=options.device_batch_size, num_iterations=options.num_iterations,
         matrix_lr=options.matrix_lr, warmdown_iters=options.warmdown_iters,
+        warmup_iters=options.warmup_iters,
         val_loss_every=options.val_loss_every, val_tokens=options.val_tokens,
     )
     started = time.monotonic()
@@ -198,9 +226,15 @@ def main():
 
     train_loader = DistributedDataLoader(args.input_bin, B, T, ddp_rank, ddp_world_size)
     val_loader = DistributedDataLoader(args.input_val_bin, B, T, ddp_rank, ddp_world_size)
+    # As in the pilot, the first batch is fetched here and fetched again after the
+    # reset below, so step 0 and step 1 both train on it (kept for reproducibility).
+    train_loader.reset(options.train_start_shard)
     x, y = train_loader.next_batch()
 
     model = GPT(GPTConfig(vocab_size=50257)).cuda()
+    if options.init_checkpoint is not None:
+        model.load_state_dict(torch.load(options.init_checkpoint, map_location=device))
+    base_model = model  # uncompiled, so saved state_dict keys have no _orig_mod. prefix
     model = torch.compile(model)
     model = DDP(model, device_ids=[ddp_local_rank])
     raw_model = model.module
@@ -212,8 +246,13 @@ def main():
     optimizer1 = torch.optim.AdamW(raw_model.lm_head.parameters(), lr=args.learning_rate,
                                    betas=(0.9, 0.95), weight_decay=args.weight_decay, fused=True)
     optimizer2 = SpectralMuon(raw_model.transformer.h.parameters(), lr=args.matrix_lr,
-                              momentum=0.95, alpha=options.alpha, backend=options.backend)
+                              momentum=0.95, alpha=options.alpha, backend=options.backend,
+                              scale=options.scale)
     optimizers = [optimizer1, optimizer2]
+    transform = dict(alpha=options.alpha, scale=options.scale, switch_step=options.switch_step,
+                     late_alpha=options.late_alpha, late_scale=options.late_scale,
+                     init_checkpoint=str(options.init_checkpoint) if options.init_checkpoint else None,
+                     train_start_shard=options.train_start_shard)
 
     def get_lr(it):
         if it < args.warmup_iters:
@@ -232,7 +271,8 @@ def main():
             f.write("=" * 100 + "\n" + code + "=" * 100 + "\n")
             f.write(f"Running pytorch {torch.version.__version__} CUDA {torch.version.cuda}\n")
             f.write(json.dumps(dict(alpha=options.alpha, seed=options.seed,
-                                    backend=options.backend, hyperparameters=vars(args))) + "\n")
+                                    backend=options.backend, transform=transform,
+                                    hyperparameters=vars(args))) + "\n")
 
     def log(line):
         if master_process:
@@ -240,12 +280,13 @@ def main():
             with logfile.open("a") as f:
                 f.write(line + "\n")
 
-    def record(status, step, final_val_loss=None, step_avg_ms=None):
+    def record(status, step, final_val_loss=None, step_avg_ms=None, val_curve=None):
         if master_process and options.result_file is not None:
             write_json(options.result_file, dict(
                 status=status, alpha=options.alpha, matrix_lr=args.matrix_lr, seed=options.seed,
                 backend=options.backend, step=step, final_val_loss=final_val_loss,
-                step_avg_ms=step_avg_ms, val_tokens=args.val_tokens,
+                step_avg_ms=step_avg_ms, val_tokens=args.val_tokens, val_curve=val_curve,
+                transform=transform,
                 train_tokens=step * args.batch_size * args.sequence_length,
                 wall_seconds=time.monotonic() - started, logdir=str(logdir),
             ))
@@ -253,8 +294,9 @@ def main():
     training_time_ms = 0.0
     torch.cuda.synchronize()
     t0 = time.time()
-    train_loader.reset()
+    train_loader.reset(options.train_start_shard)
     val_loss = None
+    val_curve = {}
     for step in range(args.num_iterations + 1):
         last_step = step == args.num_iterations
         if step == 10:
@@ -277,12 +319,16 @@ def main():
             if not math.isfinite(val_loss.item()):
                 record("diverged", step)
                 raise FloatingPointError(f"nonfinite validation loss at step {step}")
+            val_curve[step] = val_loss.item()
             log(f"step:{step}/{args.num_iterations} val_loss:{val_loss.item():.6f} "
                 f"train_time:{training_time_ms:.0f}ms step_avg:{training_time_ms/(timed_steps-1):.2f}ms")
             torch.cuda.synchronize()
             t0 = time.time()
         if last_step:
             break
+        if step == options.switch_step:
+            optimizer2.set_transform(options.late_alpha, options.late_scale)
+            log(f"step:{step} switching to alpha={options.late_alpha:g} scale={options.late_scale}")
         model.train()
         for i in range(1, train_accumulation_steps + 1):
             with ctx:
@@ -309,7 +355,10 @@ def main():
 
     step_avg = training_time_ms / max(args.num_iterations - 10, 1)
     log(f"peak memory: {torch.cuda.max_memory_allocated() // 1024 // 1024} MiB")
-    record("completed", args.num_iterations, val_loss.item(), step_avg)
+    if master_process and options.save_checkpoint is not None:
+        options.save_checkpoint.parent.mkdir(parents=True, exist_ok=True)
+        torch.save(base_model.state_dict(), options.save_checkpoint)
+    record("completed", args.num_iterations, val_loss.item(), step_avg, val_curve)
     dist.destroy_process_group()
 
 
