@@ -70,9 +70,20 @@
 \@writefile{lof}{\contentsline {figure}{\numberline {7}{\ignorespaces Every 124M speedrun-setting run in the repository, by step (left) and by logged training time (right). The runs are single and unseeded, and hosts differ (step times range from 1.19 to 3.31\,s for comparable work), so wall-clock comparisons hold only within the paired AdamW/Muon launch. The dashed curve is the incomplete matched-warmdown run.}}{12}{figure.caption.16}\protected@file@percent }
 \newlabel{fig:speedruns}{{7}{12}{Every 124M speedrun-setting run in the repository, by step (left) and by logged training time (right). The runs are single and unseeded, and hosts differ (step times range from 1.19 to 3.31\,s for comparable work), so wall-clock comparisons hold only within the paired AdamW/Muon launch. The dashed curve is the incomplete matched-warmdown run}{figure.caption.16}{}}
 \@writefile{toc}{\contentsline {subsection}{\numberline {6.5}What the new evidence supports}{12}{subsection.6.5}\protected@file@percent }
-\@writefile{toc}{\contentsline {section}{\numberline {7}Limitations and reproducibility}{12}{section.7}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {7}Rebuilt Adaptive Muon on Muon's Update Path}{12}{section.7}\protected@file@percent }
+\newlabel{sec:rebuild}{{7}{12}{Rebuilt Adaptive Muon on Muon's Update Path}{section.7}{}}
+\@writefile{toc}{\contentsline {paragraph}{Method.}{12}{section*.17}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Experiment.}{13}{section*.18}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {3}{\ignorespaces Rebuilt adaptive Muon vs.\ LR-tuned Muon (validation loss at step 500).}}{13}{table.caption.19}\protected@file@percent }
+\newlabel{tab:rebuild}{{3}{13}{Rebuilt adaptive Muon vs.\ LR-tuned Muon (validation loss at step 500)}{table.caption.19}{}}
+\@writefile{toc}{\contentsline {paragraph}{Results.}{13}{section*.20}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {8}{\ignorespaces Rebuilt adaptive Muon vs.\ Muon: seed-0 validation curves (left) and final loss against the matrix learning-rate multiplier, with held-out seeds (right).}}{13}{figure.caption.21}\protected@file@percent }
+\newlabel{fig:rebuild}{{8}{13}{Rebuilt adaptive Muon vs.\ Muon: seed-0 validation curves (left) and final loss against the matrix learning-rate multiplier, with held-out seeds (right)}{figure.caption.21}{}}
 \bibcite{muon}{1}
 \bibcite{higham-polar}{2}
+\@writefile{toc}{\contentsline {paragraph}{Interpretation.}{14}{section*.22}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {8}Limitations and reproducibility}{14}{section.8}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {9}Conclusion}{14}{section.9}\protected@file@percent }
 \bibcite{adamw}{3}
 \bibcite{spectral}{4}
 \bibcite{bernstein}{5}
@@ -85,66 +96,65 @@
 \bibcite{fineweb}{12}
 \bibcite{finewebcard}{13}
 \bibcite{modded}{14}
-\@writefile{toc}{\contentsline {section}{\numberline {8}Conclusion}{13}{section.8}\protected@file@percent }
 \bibcite{nanogpt}{15}
 \bibcite{svt}{16}
 \bibcite{eckart-young}{17}
 \bibcite{bonferroni}{18}
 \bibcite{small-samples}{19}
 \bibcite{selection-bias}{20}
-\@writefile{toc}{\contentsline {section}{\numberline {A}Original Pilot: Training Curves and Timing}{15}{appendix.A}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {8}{\ignorespaces Original pilot training-loss trajectories.}}{15}{figure.8}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {9}{\ignorespaces Original pilot validation-loss trajectories.}}{16}{figure.9}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {10}{\ignorespaces Original pilot per-step duration comparison.}}{16}{figure.10}\protected@file@percent }
-\@writefile{toc}{\contentsline {section}{\numberline {B}Exploratory Spectral Screens}{17}{appendix.B}\protected@file@percent }
-\@writefile{toc}{\contentsline {subsection}{\numberline {B.1}Linear interpolation}{17}{subsection.B.1}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {11}{\ignorespaces Linear interpolation: validation loss by step.}}{17}{figure.11}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {12}{\ignorespaces Linear interpolation: final validation losses.}}{18}{figure.12}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {13}{\ignorespaces Linear interpolation: trial wall times.}}{18}{figure.13}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {14}{\ignorespaces Linear interpolation: last-microbatch training loss by step.}}{19}{figure.14}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {15}{\ignorespaces Linear interpolation: final validation loss versus trial wall time.}}{19}{figure.15}\protected@file@percent }
-\@writefile{toc}{\contentsline {subsection}{\numberline {B.2}Singular-value clipping}{20}{subsection.B.2}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {16}{\ignorespaces Singular-value clipping: validation loss by step.}}{20}{figure.16}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {17}{\ignorespaces Singular-value clipping: final validation losses.}}{21}{figure.17}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {18}{\ignorespaces Singular-value clipping: trial wall times.}}{21}{figure.18}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {19}{\ignorespaces Singular-value clipping: last-microbatch training loss by step.}}{22}{figure.19}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {20}{\ignorespaces Singular-value clipping: final validation loss versus trial wall time.}}{22}{figure.20}\protected@file@percent }
-\@writefile{toc}{\contentsline {subsection}{\numberline {B.3}Selective transformation}{23}{subsection.B.3}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {21}{\ignorespaces Selective transformation: validation loss by step.}}{23}{figure.21}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {22}{\ignorespaces Selective transformation: final validation losses.}}{24}{figure.22}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {23}{\ignorespaces Selective transformation: trial wall times.}}{24}{figure.23}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {24}{\ignorespaces Selective transformation: last-microbatch training loss by step.}}{25}{figure.24}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {25}{\ignorespaces Selective transformation: final validation loss versus trial wall time.}}{25}{figure.25}\protected@file@percent }
-\@writefile{toc}{\contentsline {subsection}{\numberline {B.4}Low-rank orthogonalization}{26}{subsection.B.4}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {26}{\ignorespaces Low-rank orthogonalization: validation loss by step.}}{26}{figure.26}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {27}{\ignorespaces Low-rank orthogonalization: final validation losses.}}{27}{figure.27}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {28}{\ignorespaces Low-rank orthogonalization: trial wall times.}}{27}{figure.28}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {29}{\ignorespaces Low-rank orthogonalization: last-microbatch training loss by step.}}{28}{figure.29}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {30}{\ignorespaces Low-rank orthogonalization: final validation loss versus trial wall time.}}{28}{figure.30}\protected@file@percent }
-\@writefile{toc}{\contentsline {section}{\numberline {C}Paired Confirmation and Exploratory Power Sweeps}{29}{appendix.C}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {31}{\ignorespaces Paired final-loss differences with Bonferroni-adjusted 95\% family intervals. Each comparison uses its own baseline; the two panels have different horizontal scales.}}{29}{figure.31}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {32}{\ignorespaces Individual matched-seed differences from rounded logs. Lower values favor the candidate; colors encode seeds 2--6.}}{29}{figure.32}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {33}{\ignorespaces 500-step paired validation trajectories: mean candidate-minus-baseline loss across seeds, with bands of one seed standard deviation, not confidence intervals.}}{30}{figure.33}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {34}{\ignorespaces 500-step optimizer diagnostics, averaged across seeds and smoothed over 25 steps. Gradient-coordinate variance is within the accumulated gradient, not variance across seeds; update cosine compares consecutive applied updates.}}{31}{figure.34}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {35}{\ignorespaces Candidate-minus-baseline differences at 100 and 500 steps for matched seeds. This plot does not constitute a formal budget-interaction test.}}{32}{figure.35}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {36}{\ignorespaces Trailing 25-step last-microbatch training loss minus checkpoint validation loss. This is not a matched evaluation-set generalization gap.}}{33}{figure.36}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {37}{\ignorespaces Five-round exploratory power sweep. Axes are independent across rounds; bars, where shown, are population standard deviations rather than confidence intervals.}}{33}{figure.37}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {38}{\ignorespaces Three-round exploratory power sweep, with independent axes and descriptive population-standard-deviation bars.}}{34}{figure.38}\protected@file@percent }
-\@writefile{toc}{\contentsline {section}{\numberline {D}Separate A100 Speedruns}{35}{appendix.D}\protected@file@percent }
-\newlabel{app:speedruns}{{D}{35}{Separate A100 Speedruns}{appendix.D}{}}
-\@writefile{lof}{\contentsline {figure}{\numberline {39}{\ignorespaces Separate A100 speedruns: validation loss against tokens and steps, plus 125-step-smoothed gradient-coordinate variance and consecutive-update cosine. The runs are unpaired and differently configured.}}{35}{figure.39}\protected@file@percent }
-\@writefile{toc}{\contentsline {section}{\numberline {E}FineWeb Exploratory Analysis}{36}{appendix.E}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {40}{\ignorespaces Document-length distributions grouped by the terminal-punctuation heuristic.}}{36}{figure.40}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {41}{\ignorespaces Saved cluster-size and nearest-centroid diagnostics. Singleton within-cluster similarity is not a coherence test.}}{37}{figure.41}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {42}{\ignorespaces Saved singular-value spectrum of the document embeddings; it is not an optimizer-gradient spectrum.}}{37}{figure.42}\protected@file@percent }
-\@writefile{toc}{\contentsline {subsection}{\numberline {E.1}Provenance}{37}{subsection.E.1}\protected@file@percent }
-\@writefile{toc}{\contentsline {section}{\numberline {F}Experiment Configurations and Reproducibility}{38}{appendix.F}\protected@file@percent }
-\newlabel{app:configuration}{{F}{38}{Experiment Configurations and Reproducibility}{appendix.F}{}}
-\@writefile{toc}{\contentsline {subsection}{\numberline {F.1}Original adaptive pilot}{38}{subsection.F.1}\protected@file@percent }
-\@writefile{toc}{\contentsline {subsection}{\numberline {F.2}Six-layer screens and paired confirmation}{38}{subsection.F.2}\protected@file@percent }
-\@writefile{toc}{\contentsline {subsection}{\numberline {F.3}Exploratory fixed-power sweeps}{39}{subsection.F.3}\protected@file@percent }
-\@writefile{toc}{\contentsline {subsection}{\numberline {F.4}Separate A100 speedruns}{40}{subsection.F.4}\protected@file@percent }
-\@writefile{toc}{\contentsline {subsection}{\numberline {F.5}FineWeb document analysis}{40}{subsection.F.5}\protected@file@percent }
-\@writefile{toc}{\contentsline {section}{\numberline {G}Follow-up Experiment Configurations (December 2026)}{41}{appendix.G}\protected@file@percent }
-\newlabel{app:followup}{{G}{41}{Follow-up Experiment Configurations (December 2026)}{appendix.G}{}}
-\gdef \@abspage@last{41}
+\@writefile{toc}{\contentsline {section}{\numberline {A}Original Pilot: Training Curves and Timing}{16}{appendix.A}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {9}{\ignorespaces Original pilot training-loss trajectories.}}{16}{figure.9}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {10}{\ignorespaces Original pilot validation-loss trajectories.}}{17}{figure.10}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {11}{\ignorespaces Original pilot per-step duration comparison.}}{17}{figure.11}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {B}Exploratory Spectral Screens}{18}{appendix.B}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {B.1}Linear interpolation}{18}{subsection.B.1}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {12}{\ignorespaces Linear interpolation: validation loss by step.}}{18}{figure.12}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {13}{\ignorespaces Linear interpolation: final validation losses.}}{19}{figure.13}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {14}{\ignorespaces Linear interpolation: trial wall times.}}{19}{figure.14}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {15}{\ignorespaces Linear interpolation: last-microbatch training loss by step.}}{20}{figure.15}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {16}{\ignorespaces Linear interpolation: final validation loss versus trial wall time.}}{20}{figure.16}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {B.2}Singular-value clipping}{21}{subsection.B.2}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {17}{\ignorespaces Singular-value clipping: validation loss by step.}}{21}{figure.17}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {18}{\ignorespaces Singular-value clipping: final validation losses.}}{22}{figure.18}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {19}{\ignorespaces Singular-value clipping: trial wall times.}}{22}{figure.19}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {20}{\ignorespaces Singular-value clipping: last-microbatch training loss by step.}}{23}{figure.20}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {21}{\ignorespaces Singular-value clipping: final validation loss versus trial wall time.}}{23}{figure.21}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {B.3}Selective transformation}{24}{subsection.B.3}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {22}{\ignorespaces Selective transformation: validation loss by step.}}{24}{figure.22}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {23}{\ignorespaces Selective transformation: final validation losses.}}{25}{figure.23}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {24}{\ignorespaces Selective transformation: trial wall times.}}{25}{figure.24}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {25}{\ignorespaces Selective transformation: last-microbatch training loss by step.}}{26}{figure.25}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {26}{\ignorespaces Selective transformation: final validation loss versus trial wall time.}}{26}{figure.26}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {B.4}Low-rank orthogonalization}{27}{subsection.B.4}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {27}{\ignorespaces Low-rank orthogonalization: validation loss by step.}}{27}{figure.27}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {28}{\ignorespaces Low-rank orthogonalization: final validation losses.}}{28}{figure.28}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {29}{\ignorespaces Low-rank orthogonalization: trial wall times.}}{28}{figure.29}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {30}{\ignorespaces Low-rank orthogonalization: last-microbatch training loss by step.}}{29}{figure.30}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {31}{\ignorespaces Low-rank orthogonalization: final validation loss versus trial wall time.}}{29}{figure.31}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {C}Paired Confirmation and Exploratory Power Sweeps}{30}{appendix.C}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {32}{\ignorespaces Paired final-loss differences with Bonferroni-adjusted 95\% family intervals. Each comparison uses its own baseline; the two panels have different horizontal scales.}}{30}{figure.32}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {33}{\ignorespaces Individual matched-seed differences from rounded logs. Lower values favor the candidate; colors encode seeds 2--6.}}{30}{figure.33}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {34}{\ignorespaces 500-step paired validation trajectories: mean candidate-minus-baseline loss across seeds, with bands of one seed standard deviation, not confidence intervals.}}{31}{figure.34}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {35}{\ignorespaces 500-step optimizer diagnostics, averaged across seeds and smoothed over 25 steps. Gradient-coordinate variance is within the accumulated gradient, not variance across seeds; update cosine compares consecutive applied updates.}}{32}{figure.35}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {36}{\ignorespaces Candidate-minus-baseline differences at 100 and 500 steps for matched seeds. This plot does not constitute a formal budget-interaction test.}}{33}{figure.36}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {37}{\ignorespaces Trailing 25-step last-microbatch training loss minus checkpoint validation loss. This is not a matched evaluation-set generalization gap.}}{34}{figure.37}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {38}{\ignorespaces Five-round exploratory power sweep. Axes are independent across rounds; bars, where shown, are population standard deviations rather than confidence intervals.}}{34}{figure.38}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {39}{\ignorespaces Three-round exploratory power sweep, with independent axes and descriptive population-standard-deviation bars.}}{35}{figure.39}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {D}Separate A100 Speedruns}{36}{appendix.D}\protected@file@percent }
+\newlabel{app:speedruns}{{D}{36}{Separate A100 Speedruns}{appendix.D}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {40}{\ignorespaces Separate A100 speedruns: validation loss against tokens and steps, plus 125-step-smoothed gradient-coordinate variance and consecutive-update cosine. The runs are unpaired and differently configured.}}{36}{figure.40}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {E}FineWeb Exploratory Analysis}{37}{appendix.E}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {41}{\ignorespaces Document-length distributions grouped by the terminal-punctuation heuristic.}}{37}{figure.41}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {42}{\ignorespaces Saved cluster-size and nearest-centroid diagnostics. Singleton within-cluster similarity is not a coherence test.}}{38}{figure.42}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {43}{\ignorespaces Saved singular-value spectrum of the document embeddings; it is not an optimizer-gradient spectrum.}}{38}{figure.43}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {E.1}Provenance}{38}{subsection.E.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {F}Experiment Configurations and Reproducibility}{39}{appendix.F}\protected@file@percent }
+\newlabel{app:configuration}{{F}{39}{Experiment Configurations and Reproducibility}{appendix.F}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {F.1}Original adaptive pilot}{39}{subsection.F.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {F.2}Six-layer screens and paired confirmation}{39}{subsection.F.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {F.3}Exploratory fixed-power sweeps}{40}{subsection.F.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {F.4}Separate A100 speedruns}{41}{subsection.F.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {F.5}FineWeb document analysis}{41}{subsection.F.5}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {G}Follow-up Experiment Configurations (December 2026)}{42}{appendix.G}\protected@file@percent }
+\newlabel{app:followup}{{G}{42}{Follow-up Experiment Configurations (December 2026)}{appendix.G}{}}
+\gdef \@abspage@last{42}

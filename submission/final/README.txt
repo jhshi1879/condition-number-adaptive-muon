@@ -39,6 +39,16 @@ section "Follow-up experiments (December 2026)", inserted after "Final
 Considerations". The notebook section's cells only read saved results and are safe
 to run. Its source is ../../diagnostics/build_notebook_section.py.
 
+Rebuilt adaptive Muon (December 2026)
+-------------------------------------
+The adaptive optimizer was rebuilt on Muon's own update path (alpha=1 is Muon; exact
+condition number and exact spectral reweighting) and compared with LR-tuned Muon at
+500 steps: +0.435 worse (95% CI [+0.390, +0.479], 3 paired seeds). Reported in paper.pdf,
+Section 7 "Rebuilt Adaptive Muon on Muon's Update Path" (source: paper_rebuild.tex), and in
+the notebook section "Rebuilt adaptive Muon (December 2026)", inserted after the follow-up
+section (source: ../../rebuild/build_notebook_section.py; its cells only read saved
+results). Code, raw logs and analysis: ../../rebuild/ (README.md, RESULTS.md).
+
 - LR-tuned pilot, six-layer model: Muon vs. linear alpha=0.25 with Muon's update scale.
   Code and results in ../../pilot/.
 - Experiments 1-4, 124M model: fixed alpha=1 vs. Muon, exact-SVD validation of the

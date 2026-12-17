@@ -1,0 +1,71 @@
+% Rebuilt adaptive Muon (December 2026). Numbers come from rebuild/results/summary.json
+% and rebuild/results/offline_check.json (branch adaptive-rebuild).
+\section{Rebuilt Adaptive Muon on Muon's Update Path}
+\label{sec:rebuild}
+The diagnostics in Section~\ref{sec:followup} showed that the recorded adaptive
+optimizer was not a fair test of the idea: at fixed $\alpha=1$ it was not Muon, its
+polynomial zeroed small singular values, and its $\widehat\kappa$ capped $\alpha$ at
+0.457. We therefore rebuilt it so that $\alpha=1$ \emph{is} Muon
+(\texttt{rebuild/train\_rebuilt.py}; branch \texttt{adaptive-rebuild}, code at
+\texttt{c736193} and \texttt{ce76d84}, H100 results at \texttt{9d83600}).
+
+\paragraph{Method.} Muon's Nesterov momentum, compiled Newton--Schulz output $O$,
+QKV split and $\sqrt{\max(m,n)}$ step scale are unchanged. Each block's $O$ is replaced by
+$p(G)\,O\,\|O\|_F/\|p(G)\,O\|_F$, where $G$ is the block's Gram matrix scaled to spectrum
+$[0,1]$ and $p(\lambda)=\lambda^{(1-\alpha)/2}$ is computed exactly by an eigensolve. Each
+direction's gain is thus $s_{NS}(\sigma)\,(\sigma/\sigma_{\max})^{1-\alpha}$: Muon's own,
+damped on weak directions, with Muon's RMS step for every $\alpha$. $\alpha=1$ skips the
+step. The rule $\alpha=1-\ln\kappa_0/\ln\kappa$ ($\kappa_0=10$) is kept, but
+$\kappa=\sigma_{95\%}/\sigma_{5\%}$ now comes from an exact float64 eigensolve every 25 steps.
+On 72 saved live spectra the recorded proxy gave a median $\kappa$ of 32 against an exact 233
+(about $10\times$ too low on attention blocks, too high on MLP blocks). The exact transform
+matches its target (cosine 0.9998). A degree-32 Chebyshev polynomial would over-boost the
+weakest 10\% of directions about $4\times$, and the recorded one under-boosted them (0.63).
+
+\paragraph{Experiment.} 124M GPT-2, 500 steps, 150-step warmdown. Only the matrix learning
+rate was swept on seed 0: Muon $\times\{0.5,1,2,4\}$, adaptive $\times\{0.25,0.5,1\}$. Each arm
+then ran held-out seeds 1--2 at its best rate, with each pair on the same GPU. Seed 0 ran on
+H100 SXM. The Muon $\times4$ run, seeds 1--2 and one fixed $\alpha=0.75$ run ran on one A100 SXM.
+
+\begin{table}[H]
+\centering\small
+\caption{Rebuilt adaptive Muon vs.\ LR-tuned Muon (validation loss at step 500).}
+\label{tab:rebuild}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+ & Muon $\times2$ & adaptive $\times0.5$ & difference \\
+\midrule
+seed 0 (H100) & 3.9310 & 4.3843 & $+0.453$ \\
+seed 1 (A100) & 3.9300 & 4.3627 & $+0.433$ \\
+seed 2 (A100) & 3.9319 & 4.3495 & $+0.418$ \\
+\midrule
+mean [95\% CI] & & & $+0.435$ [$+0.390$, $+0.479$] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Results.} Fixed $\alpha=1$ reproduces Muon: the update is bitwise identical on CPU,
+and on the H100 the final losses were 3.9744 vs.\ 3.9740. Their per-step losses differed by
+no more than a repeat of Muon differs from itself. Seed-0 sweep: Muon 4.169, 3.974,
+\textbf{3.931}, 4.021 at $\times0.5,1,2,4$. Adaptive 4.429, \textbf{4.384}, 4.609 at
+$\times0.25,0.5,1$. Both optima are bracketed. Table~\ref{tab:rebuild} gives the held-out comparison: the
+rebuilt adaptive optimizer loses by $+0.435$ [$+0.390$, $+0.479$] on every seed, and its step
+costs $1.5\times$ Muon's time on H100. With exact $\kappa$ the rule picks $\alpha\approx0.65$ on
+attention blocks and drives MLP blocks down over training. MLP output blocks reach
+$\alpha\approx0$ by step 475, which damps every direction by $\sigma/\sigma_{\max}$. A single fixed
+$\alpha=0.75$ run at Muon's best rate also lost (4.044 vs.\ 3.931). So damping weak directions
+hurts even without the rule's low MLP $\alpha$. Figure~\ref{fig:rebuild} shows the sweep.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{followup_figures/rebuild_lr_sweep.png}
+\caption{Rebuilt adaptive Muon vs.\ Muon: seed-0 validation curves (left) and final loss
+against the matrix learning-rate multiplier, with held-out seeds (right).}
+\label{fig:rebuild}
+\end{figure}
+
+\paragraph{Interpretation.} With implementation confounds removed, the remaining gap is the idea
+itself: per-block partial whitening chosen by condition number loses to LR-tuned Muon at this
+scale and budget. Limitations: 500 steps only; seeds vary initialization, not data order; the
+fixed-$\alpha$ result is a single run; $\kappa_0$ and the $\kappa$ definition were not tuned.
+Full details are in \texttt{rebuild/RESULTS.md}.

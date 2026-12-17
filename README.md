@@ -23,6 +23,15 @@ final report (`submission/final/paper.pdf`, Section 6) and the final notebook.
 Commits: code 3373d51, b85a241; offline checks c8faad3; Experiment 1 results 8ffbbf2;
 Experiment 2–4 results 501fb4c; pilot cd73bd2.
 
+## Rebuilt adaptive Muon (December 2026)
+
+[rebuild/](rebuild/README.md) rebuilds the adaptive optimizer on Muon's own update path. It keeps
+Muon's momentum, Newton–Schulz output and step scale. It reweights each block's spectrum exactly by
+(σ/σ_max)^(1−α), and it estimates κ exactly. Fixed α=1 reproduces Muon (bitwise on CPU; 3.9744 vs
+3.9740 on GPU). Against LR-tuned Muon at 500 steps (124M), the rebuilt adaptive optimizer is worse
+by +0.435 (95% CI [+0.390, +0.479], 3 paired seeds). Results are in [rebuild/RESULTS.md](rebuild/RESULTS.md),
+the final report (Section 7) and the final notebook. Branch `adaptive-rebuild`.
+
 ## Training
 
 Use Python 3.10 or later, NumPy, and a CUDA-enabled PyTorch 2.x installation with `torch.compile` support. Install PyTorch using the instructions for your CUDA environment. The trainers require NVIDIA GPUs, NCCL, and `torchrun`; they do not run on CPU or macOS GPU.
