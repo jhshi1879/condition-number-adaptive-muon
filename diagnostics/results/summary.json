@@ -1,0 +1,113 @@
+{
+ "exp1": {
+  "Vanilla Muon (train_gpt2.py)": {
+   "step": 500,
+   "val_loss": 3.9748,
+   "train_time_ms": 594671,
+   "step_avg_ms": 1213.61,
+   "curve": [
+    [
+     0,
+     11.0282
+    ],
+    [
+     125,
+     5.2175
+    ],
+    [
+     250,
+     4.5863
+    ],
+    [
+     375,
+     4.1922
+    ],
+    [
+     500,
+     3.9748
+    ]
+   ]
+  },
+  "Adaptive code, alpha=1, as recorded": {
+   "step": 500,
+   "val_loss": 4.8683,
+   "train_time_ms": 695711,
+   "step_avg_ms": 1419.82,
+   "curve": [
+    [
+     0,
+     10.9935
+    ],
+    [
+     125,
+     5.6963
+    ],
+    [
+     250,
+     5.4124
+    ],
+    [
+     375,
+     5.0666
+    ],
+    [
+     500,
+     4.8683
+    ]
+   ]
+  },
+  "Adaptive code, alpha=1, Muon momentum + scale": {
+   "step": 500,
+   "val_loss": 4.1378,
+   "train_time_ms": 699037,
+   "step_avg_ms": 1426.61,
+   "curve": [
+    [
+     0,
+     10.9502
+    ],
+    [
+     125,
+     5.403
+    ],
+    [
+     250,
+     4.7762
+    ],
+    [
+     375,
+     4.4285
+    ],
+    [
+     500,
+     4.1378
+    ]
+   ]
+  },
+  "svd_alpha1_recorded": {
+   "cos_poly_vs_polar_median": 0.5132093756433965,
+   "frac_sigma_below_floor_median": 0.9147135416666666,
+   "poly_fro_over_sqrt_r_median": 0.2734787027979272,
+   "steps": [
+    1,
+    250,
+    500
+   ]
+  },
+  "svd_alpha1_muoncompat": {
+   "cos_poly_vs_polar_median": 0.5388228222394054,
+   "frac_sigma_below_floor_median": 0.8385416666666666,
+   "poly_fro_over_sqrt_r_median": 0.3762730386501652,
+   "steps": [
+    1,
+    250,
+    500
+   ]
+  }
+ },
+ "missing": [
+  "exp3: FileNotFoundError(2, 'No such file or directory')",
+  "exp2: FileNotFoundError(2, 'No such file or directory')",
+  "exp4: FileNotFoundError(2, 'No such file or directory')"
+ ]
+}

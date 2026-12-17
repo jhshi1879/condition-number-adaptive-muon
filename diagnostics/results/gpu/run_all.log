@@ -1,0 +1,5 @@
+=== exp1_muon: train_gpt2.py --num-iterations 500 --warmdown-iters 150 --val-loss-every 125 (2026-12-16T23:58:28Z)
+=== exp1_alpha1_recorded: diagnostics/train_adaptive_diag.py --num-iterations 500 --warmdown-iters 150 --val-loss-every 125 --save-every 0 --fixed-alpha 1 --diag-every 50 --svd-diag-every 250 --run-name exp1_alpha1_recorded (2026-12-17T00:16:07Z)
+=== exp1_alpha1_muoncompat: diagnostics/train_adaptive_diag.py --num-iterations 500 --warmdown-iters 150 --val-loss-every 125 --save-every 0 --fixed-alpha 1 --muon-compat --diag-every 50 --svd-diag-every 250 --run-name exp1_alpha1_muoncompat (2026-12-17T00:34:28Z)
+skip exp4_adaptive_wd1800
+all done 2026-12-17T00:52:51Z
