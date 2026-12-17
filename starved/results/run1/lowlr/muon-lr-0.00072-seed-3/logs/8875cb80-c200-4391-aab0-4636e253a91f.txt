@@ -1,0 +1,1188 @@
+====================================================================================================
+"""Train the 6-layer sweep GPT with vanilla Muon or Muon + linear spectral interpolation.
+
+One trial per invocation (run under torchrun). The model, data, batch size,
+validation set and schedule match the paired spectral confirmation; only the
+matrix optimizer differs: it now uses Muon's sqrt(max(rows, cols)) update
+scale and Newton-Schulz instead of exact SVD. See pilot/README.md.
+"""
+import argparse
+import json
+import math
+import os
+import sys
+import time
+import uuid
+from dataclasses import dataclass
+from pathlib import Path
+
+with open(sys.argv[0]) as f:
+    code = f.read()
+import glob
+
+import numpy as np
+import torch
+import torch.distributed as dist
+from torch.nn.parallel import DistributedDataParallel as DDP
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / "alpha_sweep"))
+sys.path.insert(0, str(HERE))
+from models import GPT, GPTConfig  # noqa: E402
+import spectral_muon  # noqa: E402
+from spectral_muon import SpectralMuon  # noqa: E402
+
+for extra in (HERE.parent / "alpha_sweep" / "models.py", HERE / "spectral_muon.py"):
+    code += f"\n# {extra.name}\n" + extra.read_text()
+
+# -----------------------------------------------------------------------------
+# Our own simple Distributed Data Loader
+
+def _peek_data_shard(filename):
+    # only reads the header, returns header data
+    with open(filename, "rb") as f:
+        # first read the header, which is 256 int32 integers (4 bytes each)
+        header = np.frombuffer(f.read(256*4), dtype=np.int32)
+    if header[0] != 20240520:
+        print("ERROR: magic number mismatch in the data .bin file!")
+        print("---> HINT: Are you passing in a correct file with --input_bin?")
+        print("---> HINT: Dataset encoding changed recently, re-run data prepro or refer again to README")
+        print("---> HINT: For example re-run: `python dev/data/tinyshakespeare.py`, then re-try")
+        exit(1)
+    assert header[1] == 1, "unsupported version"
+    ntok = header[2] # number of tokens (claimed)
+    return ntok # for now just return the number of tokens
+
+def _load_data_shard(filename):
+    with open(filename, "rb") as f:
+        # first read the header, which is 256 int32 integers (4 bytes each)
+        header = np.frombuffer(f.read(256*4), dtype=np.int32)
+        assert header[0] == 20240520, "magic number mismatch in the data .bin file"
+        assert header[1] == 1, "unsupported version"
+        ntok = header[2] # number of tokens (claimed)
+        # the rest of it are tokens, stored as uint16
+        tokens = np.frombuffer(f.read(), dtype=np.uint16)
+    assert len(tokens) == ntok, "number of tokens read does not match header?"
+    return tokens
+
+class DistributedDataLoader:
+    def __init__(self, filename_pattern, B, T, process_rank, num_processes):
+        self.process_rank = process_rank
+        self.num_processes = num_processes
+        self.B = B
+        self.T = T
+
+        # glob files that match the pattern
+        self.files = sorted(glob.glob(filename_pattern))
+        assert len(self.files) > 0, f"did not find any files that match the pattern {filename_pattern}"
+
+        # load and validate all data shards, count number of tokens in total
+        ntok_total = 0
+        for fname in self.files:
+            shard_ntok = _peek_data_shard(fname)
+            assert shard_ntok >= num_processes * B * T + 1
+            ntok_total += int(shard_ntok)
+        self.ntok_total = ntok_total
+
+        # kick things off
+        self.reset()
+
+    def reset(self, start_shard=0):
+        if not 0 <= start_shard < len(self.files):
+            raise ValueError(f"start shard {start_shard} outside the {len(self.files)} shards found")
+        self.current_shard = start_shard
+        self.current_position = self.process_rank * self.B * self.T
+        self.tokens = _load_data_shard(self.files[self.current_shard])
+
+    def advance(self): # advance to next data shard
+        self.current_shard = (self.current_shard + 1) % len(self.files)
+        self.current_position = self.process_rank * self.B * self.T
+        self.tokens = _load_data_shard(self.files[self.current_shard])
+
+    def next_batch(self):
+        B = self.B
+        T = self.T
+        buf = self.tokens[self.current_position : self.current_position+B*T+1]
+        buf = torch.tensor(buf.astype(np.int32), dtype=torch.long)
+        x = (buf[:-1]).view(B, T) # inputs
+        y = (buf[1:]).view(B, T) # targets
+        # advance current position and load next shard if necessary
+        self.current_position += B * T * self.num_processes
+        if self.current_position + (B * T * self.num_processes + 1) > len(self.tokens):
+            self.advance()
+        return x.cuda(), y.cuda()
+
+# -----------------------------------------------------------------------------
+# int main
+
+def write_json(path, payload):
+    path = Path(path)
+    temporary = path.with_suffix(path.suffix + ".tmp")
+    temporary.write_text(json.dumps(payload, indent=2, allow_nan=False) + "\n")
+    temporary.replace(path)
+
+
+@dataclass
+class Hyperparameters:
+    input_bin : str = str(HERE.parent / 'data' / 'fineweb10B' / 'fineweb_train_*.bin')
+    input_val_bin : str = str(HERE.parent / 'data' / 'fineweb10B' / 'fineweb_val_*.bin')
+    batch_size : int = 8*64 # sequences per step across all devices
+    device_batch_size : int = 8
+    sequence_length : int = 1024
+    num_iterations : int = 500
+    learning_rate : float = 0.0036 # AdamW (lm_head / tied embedding)
+    matrix_lr : float = 0.00036 # Muon lr; train_gpt2.py uses 0.1 * learning_rate
+    warmup_iters : int = 0
+    warmdown_iters : int = 10
+    weight_decay : float = 0
+    val_loss_every : int = 25
+    val_tokens : int = 1048576
+
+
+def build_parser():
+    defaults = Hyperparameters()
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--alpha", type=float, default=1.0,
+                        help="linear interpolation weight on NewtonSchulz(M); 1 is Muon (renormalized to RMS 1; exact under --backend svd)")
+    parser.add_argument("--matrix-lr", type=float, default=defaults.matrix_lr)
+    parser.add_argument("--backend", choices=sorted(spectral_muon.zeropower_backends), default="newtonschulz5")
+    parser.add_argument("--seed", type=int, required=True)
+    parser.add_argument("--num-iterations", type=int, default=defaults.num_iterations)
+    parser.add_argument("--warmdown-iters", type=int, default=defaults.warmdown_iters)
+    parser.add_argument("--device-batch-size", type=int, default=defaults.device_batch_size)
+    parser.add_argument("--val-loss-every", type=int, default=defaults.val_loss_every)
+    parser.add_argument("--val-tokens", type=int, default=defaults.val_tokens)
+    parser.add_argument("--scale", choices=spectral_muon.SCALES, default="rms",
+                        help="rms: renormalize every block to RMS 1 (pilot); muon: raw NS output, "
+                             "exactly train_gpt2.py's Muon (alpha=1 only)")
+    parser.add_argument("--warmup-iters", type=int, default=defaults.warmup_iters)
+    parser.add_argument("--switch-step", type=int,
+                        help="from this step on, use --late-alpha/--late-scale (momentum kept)")
+    parser.add_argument("--late-alpha", type=float)
+    parser.add_argument("--late-scale", choices=spectral_muon.SCALES, default="rms")
+    parser.add_argument("--init-checkpoint", type=Path,
+                        help="start from these model weights (fresh optimizer state)")
+    parser.add_argument("--save-checkpoint", type=Path, help="save the final model weights here")
+    parser.add_argument("--train-start-shard", type=int, default=0,
+                        help="first training shard to read (fine-tuning on unseen data)")
+    parser.add_argument("--output-dir", type=Path, default=Path("."))
+    parser.add_argument("--result-file", type=Path)
+    return parser
+
+
+def validate(parser, options):
+    if not math.isfinite(options.alpha) or options.alpha < 0:
+        parser.error("alpha must be finite and nonnegative")
+    if not (math.isfinite(options.matrix_lr) and options.matrix_lr > 0):
+        parser.error("matrix lr must be positive")
+    if options.num_iterations <= 0 or options.device_batch_size <= 0:
+        parser.error("iterations and device batch size must be positive")
+    if not 0 < options.warmdown_iters <= options.num_iterations:
+        parser.error("warmdown iterations must be in (0, num_iterations]")
+    if not 0 <= options.warmup_iters <= options.num_iterations - options.warmdown_iters:
+        parser.error("warmup iterations must fit before the warmdown")
+    if options.train_start_shard < 0:
+        parser.error("train start shard must be nonnegative")
+    try:
+        spectral_muon.check_alpha_and_scale(options.alpha, options.scale)
+        if options.late_alpha is not None:
+            spectral_muon.check_alpha_and_scale(options.late_alpha, options.late_scale)
+    except ValueError as error:
+        parser.error(str(error))
+    if (options.switch_step is None) != (options.late_alpha is None):
+        parser.error("--switch-step and --late-alpha go together")
+    if options.late_alpha is None and options.late_scale != "rms":
+        parser.error("--late-scale needs --switch-step and --late-alpha")
+    if options.switch_step is not None and not 0 < options.switch_step < options.num_iterations:
+        parser.error("switch step must be in (0, num_iterations)")
+    if not 0 <= options.seed < 2**32:
+        parser.error("seed must be in [0, 2**32)")
+
+
+def main():
+    parser = build_parser()
+    options = parser.parse_args()
+    validate(parser, options)
+    args = Hyperparameters(
+        device_batch_size=options.device_batch_size, num_iterations=options.num_iterations,
+        matrix_lr=options.matrix_lr, warmdown_iters=options.warmdown_iters,
+        warmup_iters=options.warmup_iters,
+        val_loss_every=options.val_loss_every, val_tokens=options.val_tokens,
+    )
+    started = time.monotonic()
+    np.random.seed(options.seed)
+    torch.manual_seed(options.seed)
+    torch.cuda.manual_seed_all(options.seed)
+
+    assert torch.cuda.is_available()
+    dist.init_process_group(backend='nccl')
+    ddp_rank = int(os.environ['RANK'])
+    ddp_local_rank = int(os.environ['LOCAL_RANK'])
+    ddp_world_size = int(os.environ['WORLD_SIZE'])
+    device = f'cuda:{ddp_local_rank}'
+    torch.cuda.set_device(device)
+    master_process = ddp_rank == 0
+
+    B, T = args.device_batch_size, args.sequence_length
+    assert args.val_tokens % (B * T * ddp_world_size) == 0
+    val_steps = args.val_tokens // (B * T * ddp_world_size)
+    assert args.batch_size % (B * ddp_world_size) == 0
+    train_accumulation_steps = args.batch_size // (B * ddp_world_size)
+
+    train_loader = DistributedDataLoader(args.input_bin, B, T, ddp_rank, ddp_world_size)
+    val_loader = DistributedDataLoader(args.input_val_bin, B, T, ddp_rank, ddp_world_size)
+    # As in the pilot, the first batch is fetched here and fetched again after the
+    # reset below, so step 0 and step 1 both train on it (kept for reproducibility).
+    train_loader.reset(options.train_start_shard)
+    x, y = train_loader.next_batch()
+
+    model = GPT(GPTConfig(vocab_size=50257)).cuda()
+    if options.init_checkpoint is not None:
+        model.load_state_dict(torch.load(options.init_checkpoint, map_location=device))
+    base_model = model  # uncompiled, so saved state_dict keys have no _orig_mod. prefix
+    model = torch.compile(model)
+    model = DDP(model, device_ids=[ddp_local_rank])
+    raw_model = model.module
+    ctx = torch.amp.autocast(device_type='cuda', dtype=torch.bfloat16)
+
+    spectral_muon.zeropower_backends["newtonschulz5"] = torch.compile(
+        spectral_muon.zeropower_via_newtonschulz5
+    )
+    optimizer1 = torch.optim.AdamW(raw_model.lm_head.parameters(), lr=args.learning_rate,
+                                   betas=(0.9, 0.95), weight_decay=args.weight_decay, fused=True)
+    optimizer2 = SpectralMuon(raw_model.transformer.h.parameters(), lr=args.matrix_lr,
+                              momentum=0.95, alpha=options.alpha, backend=options.backend,
+                              scale=options.scale)
+    optimizers = [optimizer1, optimizer2]
+    transform = dict(alpha=options.alpha, scale=options.scale, switch_step=options.switch_step,
+                     late_alpha=options.late_alpha, late_scale=options.late_scale,
+                     init_checkpoint=str(options.init_checkpoint) if options.init_checkpoint else None,
+                     train_start_shard=options.train_start_shard)
+
+    def get_lr(it):
+        if it < args.warmup_iters:
+            return (it + 1) / args.warmup_iters
+        if it < args.num_iterations - args.warmdown_iters:
+            return 1.0
+        return (args.num_iterations - it) / args.warmdown_iters
+    schedulers = [torch.optim.lr_scheduler.LambdaLR(opt, get_lr) for opt in optimizers]
+
+    logdir = None
+    if master_process:
+        logdir = options.output_dir / "logs"
+        logdir.mkdir(parents=True, exist_ok=True)
+        logfile = logdir / f"{uuid.uuid4()}.txt"
+        with logfile.open("w") as f:
+            f.write("=" * 100 + "\n" + code + "=" * 100 + "\n")
+            f.write(f"Running pytorch {torch.version.__version__} CUDA {torch.version.cuda}\n")
+            f.write(json.dumps(dict(alpha=options.alpha, seed=options.seed,
+                                    backend=options.backend, transform=transform,
+                                    hyperparameters=vars(args))) + "\n")
+
+    def log(line):
+        if master_process:
+            print(line, flush=True)
+            with logfile.open("a") as f:
+                f.write(line + "\n")
+
+    def record(status, step, final_val_loss=None, step_avg_ms=None, val_curve=None):
+        if master_process and options.result_file is not None:
+            write_json(options.result_file, dict(
+                status=status, alpha=options.alpha, matrix_lr=args.matrix_lr, seed=options.seed,
+                backend=options.backend, step=step, final_val_loss=final_val_loss,
+                step_avg_ms=step_avg_ms, val_tokens=args.val_tokens, val_curve=val_curve,
+                transform=transform,
+                train_tokens=step * args.batch_size * args.sequence_length,
+                wall_seconds=time.monotonic() - started, logdir=str(logdir),
+            ))
+
+    training_time_ms = 0.0
+    torch.cuda.synchronize()
+    t0 = time.time()
+    train_loader.reset(options.train_start_shard)
+    val_loss = None
+    val_curve = {}
+    for step in range(args.num_iterations + 1):
+        last_step = step == args.num_iterations
+        if step == 10:
+            training_time_ms = 0.0
+            t0 = time.time()
+        timed_steps = float('nan') if step <= 11 else (step - 10) + 1
+        if last_step or (args.val_loss_every > 0 and step % args.val_loss_every == 0):
+            torch.cuda.synchronize()
+            training_time_ms += 1000 * (time.time() - t0)
+            model.eval()
+            val_loader.reset()
+            val_loss = torch.zeros((), device=device)
+            for _ in range(val_steps):
+                x_val, y_val = val_loader.next_batch()
+                with torch.no_grad():
+                    _, loss = model(x_val, y_val, return_logits=False)
+                    val_loss += loss
+            dist.all_reduce(val_loss, op=dist.ReduceOp.AVG)
+            val_loss /= val_steps
+            if not math.isfinite(val_loss.item()):
+                record("diverged", step, val_curve=val_curve)
+                raise FloatingPointError(f"nonfinite validation loss at step {step}")
+            val_curve[step] = val_loss.item()
+            log(f"step:{step}/{args.num_iterations} val_loss:{val_loss.item():.6f} "
+                f"train_time:{training_time_ms:.0f}ms step_avg:{training_time_ms/(timed_steps-1):.2f}ms")
+            torch.cuda.synchronize()
+            t0 = time.time()
+        if last_step:
+            break
+        if step == options.switch_step:
+            optimizer2.set_transform(options.late_alpha, options.late_scale)
+            log(f"step:{step} switching to alpha={options.late_alpha:g} scale={options.late_scale}")
+        model.train()
+        for i in range(1, train_accumulation_steps + 1):
+            with ctx:
+                _, loss = model(x, y, return_logits=False)
+                train_loss = loss.detach()
+            x, y = train_loader.next_batch()
+            if i < train_accumulation_steps:
+                with model.no_sync():
+                    loss.backward()
+            else:
+                loss.backward()
+        if not math.isfinite(train_loss.item()):
+            record("diverged", step, val_curve=val_curve)
+            raise FloatingPointError(f"nonfinite training loss at step {step}")
+        for p in model.parameters():
+            p.grad /= train_accumulation_steps
+        for opt, sched in zip(optimizers, schedulers):
+            opt.step()
+            sched.step()
+        model.zero_grad(set_to_none=True)
+        approx = training_time_ms + 1000 * (time.time() - t0)
+        log(f"step:{step+1}/{args.num_iterations} train_loss:{train_loss.item():.4f} "
+            f"train_time:{approx:.0f}ms step_avg:{approx/timed_steps:.2f}ms")
+
+    step_avg = training_time_ms / max(args.num_iterations - 10, 1)
+    log(f"peak memory: {torch.cuda.max_memory_allocated() // 1024 // 1024} MiB")
+    if master_process and options.save_checkpoint is not None:
+        options.save_checkpoint.parent.mkdir(parents=True, exist_ok=True)
+        torch.save(base_model.state_dict(), options.save_checkpoint)
+    record("completed", args.num_iterations, val_loss.item(), step_avg, val_curve)
+    dist.destroy_process_group()
+
+
+if __name__ == "__main__":
+    main()
+
+# models.py
+from dataclasses import dataclass
+
+import torch
+import torch.nn.functional as F
+from torch import nn
+
+
+class Rotary(torch.nn.Module):
+
+    def __init__(self, dim, base=10000):
+        super().__init__()
+        inv_freq = 1.0 / (base ** (torch.arange(0, dim, 2).float() / dim))
+        self.register_buffer("inv_freq", inv_freq)
+        self.seq_len_cached = None
+        self.cos_cached = None
+        self.sin_cached = None
+
+    def forward(self, x):
+        seq_len = x.shape[1]
+        if seq_len != self.seq_len_cached:
+            self.seq_len_cached = seq_len
+            t = torch.arange(seq_len, device=x.device).type_as(self.inv_freq)
+            freqs = torch.outer(t, self.inv_freq).to(x.device)
+            self.cos_cached = freqs.cos()
+            self.sin_cached = freqs.sin()
+        return self.cos_cached[None, :, None, :], self.sin_cached[None, :, None, :]
+
+def apply_rotary_emb(x, cos, sin):
+    assert x.ndim == 4 # multihead attention
+    d = x.shape[3]//2
+    x1 = x[..., :d]
+    x2 = x[..., d:]
+    y1 = x1 * cos + x2 * sin
+    y2 = x1 * (-sin) + x2 * cos
+    return torch.cat([y1, y2], 3)
+
+def rmsnorm(x0, eps=1e-6):
+    x = x0.float()
+    x = x * torch.rsqrt(x.pow(2).mean(-1, keepdim=True) + eps)
+    return x.type_as(x0)
+
+class CausalSelfAttention(nn.Module):
+
+    def __init__(self, config):
+        super().__init__()
+        self.n_head = config.n_head
+        self.n_embd = config.n_embd
+        self.head_dim = self.n_embd // self.n_head
+        assert self.n_embd % self.n_head == 0
+        # key, query, value projections for all heads, but in a batch
+        self.c_attn = nn.Linear(self.n_embd, 3 * self.n_embd, bias=False)
+        # output projection
+        self.c_proj = nn.Linear(self.n_embd, self.n_embd, bias=False)
+        self.rotary = Rotary(self.head_dim)
+
+    def forward(self, x):
+        B, T, C = x.size() # batch size, sequence length, embedding dimensionality (n_embd)
+        # calculate query, key, values for all heads in batch and move head forward to be the batch dim
+        qkv = self.c_attn(x)
+        q, k, v = qkv.split(self.n_embd, dim=2)
+        k = k.view(B, T, self.n_head, self.head_dim)
+        q = q.view(B, T, self.n_head, self.head_dim)
+        v = v.view(B, T, self.n_head, self.head_dim)
+        cos, sin = self.rotary(q)
+        q = apply_rotary_emb(q, cos, sin)
+        k = apply_rotary_emb(k, cos, sin)
+        y = F.scaled_dot_product_attention(q.transpose(1, 2), k.transpose(1, 2), v.transpose(1, 2), is_causal=True)
+        y = y.transpose(1, 2).contiguous().view(B, T, C) # re-assemble all head outputs side by side
+        # output projection
+        y = self.c_proj(y)
+        return y
+
+class MLP(nn.Module):
+
+    def __init__(self, config):
+        super().__init__()
+        self.c_fc    = nn.Linear(config.n_embd, 4 * config.n_embd, bias=False)
+        self.c_proj  = nn.Linear(4 * config.n_embd, config.n_embd, bias=False)
+
+    def forward(self, x):
+        x = self.c_fc(x)
+        x = F.gelu(x)
+        x = self.c_proj(x)
+        return x
+
+class Block(nn.Module):
+
+    def __init__(self, config):
+        super().__init__()
+        self.attn = CausalSelfAttention(config)
+        self.mlp = MLP(config)
+        self.attn_scale = (1 / (2 * config.n_layer)**0.5)
+
+    def forward(self, x):
+        x = x + self.attn_scale * self.attn(rmsnorm(x))
+        x = x + self.mlp(rmsnorm(x))
+        return x
+
+# -----------------------------------------------------------------------------
+# The main GPT-2 model
+
+@dataclass
+class GPTConfig:
+    vocab_size : int = 50257
+    n_layer : int = 6
+    n_head : int = 6
+    n_embd : int = 384
+
+class GPT(nn.Module):
+
+    def __init__(self, config):
+        super().__init__()
+        self.config = config
+
+        self.transformer = nn.ModuleDict(dict(
+            wte = nn.Embedding(config.vocab_size, config.n_embd),
+            h = nn.ModuleList([Block(config) for _ in range(config.n_layer)]),
+        ))
+        self.lm_head = nn.Linear(config.n_embd, config.vocab_size, bias=False)
+        self.transformer.wte.weight = self.lm_head.weight # https://paperswithcode.com/method/weight-tying
+
+    def forward(self, idx, targets=None, return_logits=True):
+        b, t = idx.size()
+        pos = torch.arange(0, t, dtype=torch.long, device=idx.device) # shape (t)
+
+        # forward the GPT model itself
+        x = self.transformer.wte(idx) # token embeddings of shape (b, t, n_embd)
+
+        for block in self.transformer.h:
+            x = block(x)
+        x = rmsnorm(x)
+
+        if targets is not None:
+            # if we are given some desired targets also calculate the loss
+            logits = self.lm_head(x)
+            logits = logits.float() # use tf32/fp32 for logits
+            loss = F.cross_entropy(logits.view(-1, logits.size(-1)), targets.view(-1), ignore_index=-1)
+        else:
+            # inference-time mini-optimization: only forward the lm_head on the very last position
+            logits = self.lm_head(x[:, [-1], :]) # note: using list [-1] to preserve the time dim
+            logits = logits.float() # use tf32/fp32 for logits
+            loss = None
+
+        # there are performance reasons why not returning logits is prudent, if not needed
+        if not return_logits:
+            logits = None
+
+        return logits, loss
+
+
+# spectral_muon.py
+"""Muon with an optional linear spectral interpolation, scaled like vanilla Muon.
+
+For a momentum matrix M = U diag(s) V^T, the linear-interpolation update is
+
+    (1 - alpha) * M / ||M||_F + alpha * NewtonSchulz(M),
+
+i.e. singular values map to (1 - alpha) * s / ||s|| + alpha, the transform
+that won the paired spectral confirmation at alpha = 0.25. alpha = 1 is
+vanilla Muon (see the scale note below). Newton-Schulz replaces the exact SVD used in the confirmation,
+so the cost is the same as Muon's.
+
+Every update block, in both arms, is renormalized to Frobenius norm
+sqrt(min(rows, cols)) and then multiplied by sqrt(max(rows, cols)), so its
+entries have RMS exactly 1 before the learning rate. With the SVD backend,
+alpha=1 is exactly train_gpt2.py's Muon. With Newton-Schulz (the default),
+whose singular values land roughly in [0.5, 1.5] rather than at 1, alpha=1 is
+train_gpt2.py's Muon up to a per-block, per-step scalar near 1: same direction,
+step size pinned to RMS 1. Both arms get identical treatment and the pilot
+tunes the lr per arm, so this does not bias the comparison. The earlier spectral and adaptive
+experiments omitted the sqrt(max(rows, cols)) factor, which made their matrix
+updates 20-55x smaller than vanilla Muon's at the same learning rate.
+"""
+import math
+
+import torch
+
+
+def zeropower_via_svd(G, steps=None):
+    U, S, Vh = torch.linalg.svd(G.to(torch.promote_types(G.dtype, torch.float32)),
+                                full_matrices=False)
+    return (U @ Vh).to(G.dtype)
+
+
+def zeropower_via_newtonschulz5(G, steps=5, eps=1e-7):
+    """Quintic Newton-Schulz iteration from the modded-nanogpt Muon record."""
+    assert G.ndim == 2
+    a, b, c = (3.4445, -4.7750, 2.0315)
+    X = G.bfloat16() / (G.norm() + eps)
+    if G.size(0) > G.size(1):
+        X = X.T
+    for _ in range(steps):
+        A = X @ X.T
+        B = A @ X
+        X = a * X + b * B + c * A @ B
+    if G.size(0) > G.size(1):
+        X = X.T
+    return X.to(G.dtype)
+
+
+zeropower_backends = dict(svd=zeropower_via_svd, newtonschulz5=zeropower_via_newtonschulz5)
+
+
+SCALES = ("rms", "muon")
+
+
+def spectral_update(G, alpha, zeropower, steps, eps=1e-7, scale="rms"):
+    """Return the interpolated block.
+
+    scale="rms" (the pilot's default) renormalizes the block to Frobenius norm
+    sqrt(min(G.shape)). scale="muon" returns the raw zeropower output, exactly as
+    train_gpt2.py's Muon does; it is defined only for alpha == 1.
+    """
+    check_alpha_and_scale(alpha, scale)
+    work = torch.promote_types(G.dtype, torch.float32)
+    G = G.to(work)
+    if scale == "muon":
+        return zeropower(G, steps=steps).to(work)
+    if G.norm() <= eps:
+        return torch.zeros_like(G)
+    O = zeropower(G, steps=steps).to(work)
+    if alpha == 1:
+        update = O
+    else:
+        update = (1 - alpha) * (G / G.norm()) + alpha * O
+    norm = update.norm()
+    if norm <= eps:
+        return torch.zeros_like(update)
+    return update * (math.sqrt(min(G.shape)) / norm)
+
+
+def check_alpha_and_scale(alpha, scale):
+    if not math.isfinite(alpha) or alpha < 0:
+        raise ValueError("alpha must be finite and nonnegative")
+    if scale not in SCALES:
+        raise ValueError(f"unknown scale {scale!r}")
+    if scale == "muon" and alpha != 1:
+        raise ValueError('scale="muon" is defined only for alpha == 1')
+
+
+class SpectralMuon(torch.optim.Optimizer):
+    """Nesterov-momentum Muon with linear spectral interpolation.
+
+    QKV matrices of shape (3n, n) are split into three n x n blocks, as in
+    train_gpt2.py. All ranks compute the same update from DDP-synchronized
+    gradients, so no extra communication is needed. scale="muon" (alpha=1 only)
+    is train_gpt2.py's Muon exactly, Newton-Schulz backend included.
+    """
+
+    def __init__(self, params, lr, momentum=0.95, nesterov=True, alpha=1.0,
+                 backend="newtonschulz5", backend_steps=5, scale="rms"):
+        check_alpha_and_scale(alpha, scale)
+        if backend not in zeropower_backends:
+            raise ValueError(f"unknown backend {backend!r}")
+        defaults = dict(lr=lr, momentum=momentum, nesterov=nesterov, alpha=alpha,
+                        backend=backend, backend_steps=backend_steps, scale=scale)
+        super().__init__(params, defaults)
+
+    def set_transform(self, alpha, scale):
+        """Change alpha and scale mid-run; the momentum buffers are kept."""
+        check_alpha_and_scale(alpha, scale)
+        for group in self.param_groups:
+            group["alpha"] = alpha
+            group["scale"] = scale
+
+    @torch.no_grad()
+    def step(self):
+        for group in self.param_groups:
+            zeropower = zeropower_backends[group["backend"]]
+            for p in group["params"]:
+                g = p.grad
+                if g is None:
+                    continue
+                state = self.state[p]
+                if "momentum_buffer" not in state:
+                    state["momentum_buffer"] = torch.zeros_like(g)
+                buf = state["momentum_buffer"]
+                buf.mul_(group["momentum"]).add_(g)
+                if group["nesterov"]:
+                    g = g.add(buf, alpha=group["momentum"])
+                else:
+                    g = buf
+                blocks = g.split(g.size(1)) if g.size(0) == 3 * g.size(1) else (g,)
+                update = torch.cat([
+                    spectral_update(block, group["alpha"], zeropower, group["backend_steps"],
+                                    scale=group["scale"])
+                    * math.sqrt(max(block.shape))
+                    for block in blocks
+                ])
+                p.data.add_(update.to(p.dtype), alpha=-group["lr"])
+====================================================================================================
+Running pytorch 2.8.0+cu128 CUDA 12.8
+{"alpha": 1.0, "seed": 3, "backend": "newtonschulz5", "transform": {"alpha": 1.0, "scale": "muon", "switch_step": null, "late_alpha": null, "late_scale": "rms", "init_checkpoint": null, "train_start_shard": 0}, "hyperparameters": {"input_bin": "/root/repo/data/fineweb10B/fineweb_train_*.bin", "input_val_bin": "/root/repo/data/fineweb10B/fineweb_val_*.bin", "batch_size": 512, "device_batch_size": 8, "sequence_length": 1024, "num_iterations": 500, "learning_rate": 0.0036, "matrix_lr": 0.00072, "warmup_iters": 0, "warmdown_iters": 10, "weight_decay": 0, "val_loss_every": 25, "val_tokens": 1048576}}
+step:0/500 val_loss:10.994206 train_time:249ms step_avg:nanms
+step:1/500 train_loss:11.0038 train_time:7987ms step_avg:nanms
+step:2/500 train_loss:9.8749 train_time:10152ms step_avg:nanms
+step:3/500 train_loss:8.6231 train_time:12292ms step_avg:nanms
+step:4/500 train_loss:7.8322 train_time:14481ms step_avg:nanms
+step:5/500 train_loss:7.3192 train_time:16640ms step_avg:nanms
+step:6/500 train_loss:7.6300 train_time:18785ms step_avg:nanms
+step:7/500 train_loss:7.0900 train_time:20939ms step_avg:nanms
+step:8/500 train_loss:7.1565 train_time:23123ms step_avg:nanms
+step:9/500 train_loss:6.9081 train_time:25289ms step_avg:nanms
+step:10/500 train_loss:7.0851 train_time:27441ms step_avg:nanms
+step:11/500 train_loss:6.6457 train_time:2166ms step_avg:nanms
+step:12/500 train_loss:6.8937 train_time:4332ms step_avg:nanms
+step:13/500 train_loss:6.6319 train_time:6510ms step_avg:2170.00ms
+step:14/500 train_loss:6.7592 train_time:8647ms step_avg:2161.71ms
+step:15/500 train_loss:6.3574 train_time:10799ms step_avg:2159.78ms
+step:16/500 train_loss:6.5840 train_time:12802ms step_avg:2133.62ms
+step:17/500 train_loss:6.1984 train_time:15018ms step_avg:2145.49ms
+step:18/500 train_loss:7.1962 train_time:17250ms step_avg:2156.21ms
+step:19/500 train_loss:6.1199 train_time:19484ms step_avg:2164.92ms
+step:20/500 train_loss:6.2445 train_time:21663ms step_avg:2166.25ms
+step:21/500 train_loss:6.6069 train_time:23808ms step_avg:2164.40ms
+step:22/500 train_loss:6.3254 train_time:25976ms step_avg:2164.63ms
+step:23/500 train_loss:6.4886 train_time:28131ms step_avg:2163.91ms
+step:24/500 train_loss:6.4281 train_time:30299ms step_avg:2164.19ms
+step:25/500 train_loss:6.5869 train_time:32467ms step_avg:2164.44ms
+step:25/500 val_loss:6.344699 train_time:32467ms step_avg:2164.49ms
+step:26/500 train_loss:6.6517 train_time:34640ms step_avg:2165.01ms
+step:27/500 train_loss:6.4685 train_time:36815ms step_avg:2165.61ms
+step:28/500 train_loss:5.8596 train_time:38976ms step_avg:2165.33ms
+step:29/500 train_loss:6.3323 train_time:41137ms step_avg:2165.11ms
+step:30/500 train_loss:6.2144 train_time:43299ms step_avg:2164.93ms
+step:31/500 train_loss:6.0504 train_time:45469ms step_avg:2165.19ms
+step:32/500 train_loss:6.2868 train_time:47641ms step_avg:2165.51ms
+step:33/500 train_loss:5.8403 train_time:49802ms step_avg:2165.29ms
+step:34/500 train_loss:6.3441 train_time:51947ms step_avg:2164.48ms
+step:35/500 train_loss:6.2175 train_time:54100ms step_avg:2164.01ms
+step:36/500 train_loss:6.0942 train_time:56269ms step_avg:2164.20ms
+step:37/500 train_loss:6.1873 train_time:58433ms step_avg:2164.20ms
+step:38/500 train_loss:6.2097 train_time:60598ms step_avg:2164.21ms
+step:39/500 train_loss:5.7377 train_time:62754ms step_avg:2163.93ms
+step:40/500 train_loss:5.7993 train_time:64922ms step_avg:2164.08ms
+step:41/500 train_loss:5.9739 train_time:66928ms step_avg:2158.97ms
+step:42/500 train_loss:5.8318 train_time:69152ms step_avg:2161.00ms
+step:43/500 train_loss:5.9757 train_time:71401ms step_avg:2163.68ms
+step:44/500 train_loss:5.8895 train_time:73619ms step_avg:2165.27ms
+step:45/500 train_loss:5.7631 train_time:75800ms step_avg:2165.71ms
+step:46/500 train_loss:6.0706 train_time:77981ms step_avg:2166.14ms
+step:47/500 train_loss:6.0030 train_time:80156ms step_avg:2166.39ms
+step:48/500 train_loss:5.8557 train_time:82310ms step_avg:2166.06ms
+step:49/500 train_loss:5.7655 train_time:84459ms step_avg:2165.62ms
+step:50/500 train_loss:5.8446 train_time:86631ms step_avg:2165.78ms
+step:50/500 val_loss:5.966608 train_time:86633ms step_avg:2165.82ms
+step:51/500 train_loss:6.0738 train_time:88785ms step_avg:2165.49ms
+step:52/500 train_loss:5.7576 train_time:90950ms step_avg:2165.48ms
+step:53/500 train_loss:5.9641 train_time:93106ms step_avg:2165.26ms
+step:54/500 train_loss:5.8127 train_time:95265ms step_avg:2165.11ms
+step:55/500 train_loss:6.1170 train_time:97415ms step_avg:2164.77ms
+step:56/500 train_loss:5.8756 train_time:99579ms step_avg:2164.76ms
+step:57/500 train_loss:5.9840 train_time:101744ms step_avg:2164.76ms
+step:58/500 train_loss:5.8672 train_time:103898ms step_avg:2164.55ms
+step:59/500 train_loss:5.8803 train_time:106067ms step_avg:2164.63ms
+step:60/500 train_loss:5.4363 train_time:108245ms step_avg:2164.89ms
+step:61/500 train_loss:5.6560 train_time:110418ms step_avg:2165.06ms
+step:62/500 train_loss:5.6044 train_time:112592ms step_avg:2165.24ms
+step:63/500 train_loss:5.7835 train_time:114748ms step_avg:2165.06ms
+step:64/500 train_loss:5.6486 train_time:116909ms step_avg:2164.99ms
+step:65/500 train_loss:5.8243 train_time:119060ms step_avg:2164.72ms
+step:66/500 train_loss:6.0552 train_time:121000ms step_avg:2160.71ms
+step:67/500 train_loss:5.9009 train_time:123224ms step_avg:2161.82ms
+step:68/500 train_loss:6.1495 train_time:125456ms step_avg:2163.03ms
+step:69/500 train_loss:5.8926 train_time:127707ms step_avg:2164.52ms
+step:70/500 train_loss:5.5551 train_time:129908ms step_avg:2165.13ms
+step:71/500 train_loss:5.5708 train_time:132084ms step_avg:2165.31ms
+step:72/500 train_loss:5.6298 train_time:134275ms step_avg:2165.72ms
+step:73/500 train_loss:5.8239 train_time:136454ms step_avg:2165.93ms
+step:74/500 train_loss:5.7423 train_time:138623ms step_avg:2165.99ms
+step:75/500 train_loss:5.9218 train_time:140809ms step_avg:2166.30ms
+step:75/500 val_loss:5.719417 train_time:140811ms step_avg:2166.33ms
+step:76/500 train_loss:6.3327 train_time:142972ms step_avg:2166.24ms
+step:77/500 train_loss:5.4687 train_time:145123ms step_avg:2166.01ms
+step:78/500 train_loss:5.6174 train_time:147286ms step_avg:2165.97ms
+step:79/500 train_loss:5.4295 train_time:149466ms step_avg:2166.17ms
+step:80/500 train_loss:5.7066 train_time:151656ms step_avg:2166.52ms
+step:81/500 train_loss:5.6245 train_time:153819ms step_avg:2166.47ms
+step:82/500 train_loss:5.6118 train_time:155994ms step_avg:2166.58ms
+step:83/500 train_loss:5.8940 train_time:158146ms step_avg:2166.39ms
+step:84/500 train_loss:5.7544 train_time:160310ms step_avg:2166.35ms
+step:85/500 train_loss:5.8163 train_time:162474ms step_avg:2166.32ms
+step:86/500 train_loss:5.4121 train_time:164638ms step_avg:2166.28ms
+step:87/500 train_loss:5.6830 train_time:166816ms step_avg:2166.44ms
+step:88/500 train_loss:6.5919 train_time:168980ms step_avg:2166.41ms
+step:89/500 train_loss:5.6398 train_time:171149ms step_avg:2166.45ms
+step:90/500 train_loss:5.8354 train_time:173155ms step_avg:2164.44ms
+step:91/500 train_loss:5.7432 train_time:175349ms step_avg:2164.80ms
+step:92/500 train_loss:5.4407 train_time:177572ms step_avg:2165.52ms
+step:93/500 train_loss:5.3122 train_time:179829ms step_avg:2166.61ms
+step:94/500 train_loss:5.7221 train_time:182063ms step_avg:2167.42ms
+step:95/500 train_loss:5.7118 train_time:184224ms step_avg:2167.34ms
+step:96/500 train_loss:5.3241 train_time:186394ms step_avg:2167.37ms
+step:97/500 train_loss:5.6594 train_time:188580ms step_avg:2167.58ms
+step:98/500 train_loss:5.5677 train_time:190743ms step_avg:2167.53ms
+step:99/500 train_loss:5.6370 train_time:192923ms step_avg:2167.67ms
+step:100/500 train_loss:5.4230 train_time:195093ms step_avg:2167.70ms
+step:100/500 val_loss:5.483111 train_time:195093ms step_avg:2167.70ms
+step:101/500 train_loss:5.9711 train_time:197261ms step_avg:2167.71ms
+step:102/500 train_loss:5.4209 train_time:199409ms step_avg:2167.49ms
+step:103/500 train_loss:5.4283 train_time:201566ms step_avg:2167.37ms
+step:104/500 train_loss:5.3147 train_time:203711ms step_avg:2167.14ms
+step:105/500 train_loss:5.1835 train_time:205868ms step_avg:2167.03ms
+step:106/500 train_loss:5.4126 train_time:208028ms step_avg:2166.96ms
+step:107/500 train_loss:5.4274 train_time:210163ms step_avg:2166.63ms
+step:108/500 train_loss:5.1797 train_time:212340ms step_avg:2166.73ms
+step:109/500 train_loss:5.5536 train_time:214491ms step_avg:2166.58ms
+step:110/500 train_loss:5.3772 train_time:216636ms step_avg:2166.36ms
+step:111/500 train_loss:5.3360 train_time:218800ms step_avg:2166.34ms
+step:112/500 train_loss:5.6588 train_time:220943ms step_avg:2166.11ms
+step:113/500 train_loss:5.5048 train_time:223106ms step_avg:2166.08ms
+step:114/500 train_loss:5.3431 train_time:225267ms step_avg:2166.03ms
+step:115/500 train_loss:6.8099 train_time:227227ms step_avg:2164.07ms
+step:116/500 train_loss:5.6642 train_time:229466ms step_avg:2164.77ms
+step:117/500 train_loss:5.5545 train_time:231725ms step_avg:2165.65ms
+step:118/500 train_loss:5.1647 train_time:233965ms step_avg:2166.34ms
+step:119/500 train_loss:5.2406 train_time:236186ms step_avg:2166.84ms
+step:120/500 train_loss:5.1705 train_time:238376ms step_avg:2167.06ms
+step:121/500 train_loss:5.4254 train_time:240532ms step_avg:2166.96ms
+step:122/500 train_loss:5.0476 train_time:242701ms step_avg:2166.97ms
+step:123/500 train_loss:5.3436 train_time:244854ms step_avg:2166.85ms
+step:124/500 train_loss:5.1423 train_time:246989ms step_avg:2166.57ms
+step:125/500 train_loss:5.1953 train_time:249170ms step_avg:2166.69ms
+step:125/500 val_loss:5.276227 train_time:249171ms step_avg:2166.70ms
+step:126/500 train_loss:5.1299 train_time:251340ms step_avg:2166.73ms
+step:127/500 train_loss:5.1429 train_time:253495ms step_avg:2166.62ms
+step:128/500 train_loss:5.1872 train_time:255639ms step_avg:2166.44ms
+step:129/500 train_loss:5.6702 train_time:257797ms step_avg:2166.36ms
+step:130/500 train_loss:5.2068 train_time:259965ms step_avg:2166.38ms
+step:131/500 train_loss:5.0709 train_time:262119ms step_avg:2166.28ms
+step:132/500 train_loss:5.1587 train_time:264275ms step_avg:2166.19ms
+step:133/500 train_loss:5.1350 train_time:266426ms step_avg:2166.07ms
+step:134/500 train_loss:4.9014 train_time:268549ms step_avg:2165.72ms
+step:135/500 train_loss:4.8339 train_time:270716ms step_avg:2165.73ms
+step:136/500 train_loss:5.0810 train_time:272862ms step_avg:2165.57ms
+step:137/500 train_loss:4.8897 train_time:275022ms step_avg:2165.53ms
+step:138/500 train_loss:5.3597 train_time:277169ms step_avg:2165.38ms
+step:139/500 train_loss:4.9702 train_time:279352ms step_avg:2165.52ms
+step:140/500 train_loss:5.0715 train_time:281360ms step_avg:2164.31ms
+step:141/500 train_loss:5.3368 train_time:283593ms step_avg:2164.83ms
+step:142/500 train_loss:5.1041 train_time:285849ms step_avg:2165.52ms
+step:143/500 train_loss:5.1330 train_time:288083ms step_avg:2166.04ms
+step:144/500 train_loss:4.9398 train_time:290340ms step_avg:2166.72ms
+step:145/500 train_loss:5.3215 train_time:292499ms step_avg:2166.66ms
+step:146/500 train_loss:5.1273 train_time:294660ms step_avg:2166.61ms
+step:147/500 train_loss:5.1590 train_time:296801ms step_avg:2166.43ms
+step:148/500 train_loss:5.8093 train_time:298952ms step_avg:2166.32ms
+step:149/500 train_loss:5.0717 train_time:301125ms step_avg:2166.36ms
+step:150/500 train_loss:5.0512 train_time:303293ms step_avg:2166.38ms
+step:150/500 val_loss:5.111122 train_time:303294ms step_avg:2166.39ms
+step:151/500 train_loss:5.0163 train_time:305452ms step_avg:2166.33ms
+step:152/500 train_loss:4.8087 train_time:307602ms step_avg:2166.21ms
+step:153/500 train_loss:5.1487 train_time:309764ms step_avg:2166.18ms
+step:154/500 train_loss:4.7192 train_time:311932ms step_avg:2166.19ms
+step:155/500 train_loss:4.9152 train_time:314096ms step_avg:2166.18ms
+step:156/500 train_loss:4.9325 train_time:316027ms step_avg:2164.57ms
+step:157/500 train_loss:4.9810 train_time:318197ms step_avg:2164.61ms
+step:158/500 train_loss:5.0852 train_time:320362ms step_avg:2164.61ms
+step:159/500 train_loss:5.0521 train_time:322536ms step_avg:2164.67ms
+step:160/500 train_loss:4.6151 train_time:324697ms step_avg:2164.64ms
+step:161/500 train_loss:5.0140 train_time:326845ms step_avg:2164.54ms
+step:162/500 train_loss:4.8889 train_time:329008ms step_avg:2164.53ms
+step:163/500 train_loss:4.9613 train_time:331176ms step_avg:2164.55ms
+step:164/500 train_loss:5.1653 train_time:333321ms step_avg:2164.42ms
+step:165/500 train_loss:5.3856 train_time:335482ms step_avg:2164.40ms
+step:166/500 train_loss:4.7273 train_time:337388ms step_avg:2162.74ms
+step:167/500 train_loss:4.9092 train_time:339610ms step_avg:2163.12ms
+step:168/500 train_loss:5.1229 train_time:341843ms step_avg:2163.56ms
+step:169/500 train_loss:4.9280 train_time:344074ms step_avg:2163.99ms
+step:170/500 train_loss:4.7567 train_time:346245ms step_avg:2164.03ms
+step:171/500 train_loss:5.1038 train_time:348406ms step_avg:2164.01ms
+step:172/500 train_loss:5.2678 train_time:350560ms step_avg:2163.95ms
+step:173/500 train_loss:4.7155 train_time:352720ms step_avg:2163.93ms
+step:174/500 train_loss:5.2945 train_time:354900ms step_avg:2164.02ms
+step:175/500 train_loss:4.6999 train_time:357057ms step_avg:2163.98ms
+step:175/500 val_loss:4.988493 train_time:357059ms step_avg:2164.00ms
+step:176/500 train_loss:5.0206 train_time:359235ms step_avg:2164.07ms
+step:177/500 train_loss:5.0332 train_time:361396ms step_avg:2164.05ms
+step:178/500 train_loss:5.2157 train_time:363569ms step_avg:2164.10ms
+step:179/500 train_loss:4.7129 train_time:365740ms step_avg:2164.14ms
+step:180/500 train_loss:4.7347 train_time:367903ms step_avg:2164.14ms
+step:181/500 train_loss:5.1094 train_time:370082ms step_avg:2164.22ms
+step:182/500 train_loss:4.7576 train_time:372272ms step_avg:2164.37ms
+step:183/500 train_loss:4.8204 train_time:374458ms step_avg:2164.49ms
+step:184/500 train_loss:4.9661 train_time:376616ms step_avg:2164.46ms
+step:185/500 train_loss:4.8718 train_time:378795ms step_avg:2164.54ms
+step:186/500 train_loss:4.8711 train_time:380961ms step_avg:2164.55ms
+step:187/500 train_loss:5.1499 train_time:383136ms step_avg:2164.61ms
+step:188/500 train_loss:5.0956 train_time:385298ms step_avg:2164.59ms
+step:189/500 train_loss:5.0707 train_time:387476ms step_avg:2164.67ms
+step:190/500 train_loss:5.0051 train_time:389641ms step_avg:2164.67ms
+step:191/500 train_loss:5.0025 train_time:391796ms step_avg:2164.62ms
+step:192/500 train_loss:4.6047 train_time:394029ms step_avg:2165.00ms
+step:193/500 train_loss:4.6267 train_time:396270ms step_avg:2165.41ms
+step:194/500 train_loss:4.8066 train_time:398485ms step_avg:2165.68ms
+step:195/500 train_loss:4.8866 train_time:400649ms step_avg:2165.67ms
+step:196/500 train_loss:4.8696 train_time:402816ms step_avg:2165.68ms
+step:197/500 train_loss:4.7417 train_time:405008ms step_avg:2165.82ms
+step:198/500 train_loss:4.9107 train_time:407182ms step_avg:2165.86ms
+step:199/500 train_loss:4.9295 train_time:409329ms step_avg:2165.76ms
+step:200/500 train_loss:5.1022 train_time:411520ms step_avg:2165.89ms
+step:200/500 val_loss:4.879228 train_time:411520ms step_avg:2165.90ms
+step:201/500 train_loss:5.0917 train_time:413668ms step_avg:2165.80ms
+step:202/500 train_loss:4.9110 train_time:415843ms step_avg:2165.85ms
+step:203/500 train_loss:5.4405 train_time:418019ms step_avg:2165.90ms
+step:204/500 train_loss:4.6413 train_time:420181ms step_avg:2165.88ms
+step:205/500 train_loss:4.9825 train_time:422334ms step_avg:2165.82ms
+step:206/500 train_loss:4.6627 train_time:424496ms step_avg:2165.79ms
+step:207/500 train_loss:4.7511 train_time:426657ms step_avg:2165.77ms
+step:208/500 train_loss:4.8408 train_time:428812ms step_avg:2165.72ms
+step:209/500 train_loss:4.8231 train_time:430963ms step_avg:2165.64ms
+step:210/500 train_loss:4.7714 train_time:433108ms step_avg:2165.54ms
+step:211/500 train_loss:4.3116 train_time:435262ms step_avg:2165.48ms
+step:212/500 train_loss:4.7658 train_time:437439ms step_avg:2165.54ms
+step:213/500 train_loss:5.3488 train_time:439591ms step_avg:2165.47ms
+step:214/500 train_loss:4.7982 train_time:441755ms step_avg:2165.47ms
+step:215/500 train_loss:4.7263 train_time:443671ms step_avg:2164.25ms
+step:216/500 train_loss:4.7570 train_time:445919ms step_avg:2164.66ms
+step:217/500 train_loss:4.4435 train_time:448154ms step_avg:2164.99ms
+step:218/500 train_loss:4.8053 train_time:450390ms step_avg:2165.34ms
+step:219/500 train_loss:4.6625 train_time:452606ms step_avg:2165.58ms
+step:220/500 train_loss:4.8613 train_time:454752ms step_avg:2165.48ms
+step:221/500 train_loss:4.7013 train_time:456923ms step_avg:2165.51ms
+step:222/500 train_loss:4.6378 train_time:459055ms step_avg:2165.35ms
+step:223/500 train_loss:4.7530 train_time:461189ms step_avg:2165.21ms
+step:224/500 train_loss:4.6859 train_time:463369ms step_avg:2165.27ms
+step:225/500 train_loss:4.7323 train_time:465519ms step_avg:2165.21ms
+step:225/500 val_loss:4.789384 train_time:465521ms step_avg:2165.21ms
+step:226/500 train_loss:4.5825 train_time:467680ms step_avg:2165.18ms
+step:227/500 train_loss:4.7087 train_time:469826ms step_avg:2165.09ms
+step:228/500 train_loss:4.6080 train_time:471976ms step_avg:2165.03ms
+step:229/500 train_loss:4.8631 train_time:474132ms step_avg:2164.99ms
+step:230/500 train_loss:4.7264 train_time:476288ms step_avg:2164.94ms
+step:231/500 train_loss:4.2371 train_time:478439ms step_avg:2164.88ms
+step:232/500 train_loss:4.7825 train_time:480595ms step_avg:2164.84ms
+step:233/500 train_loss:4.7592 train_time:482758ms step_avg:2164.83ms
+step:234/500 train_loss:4.6248 train_time:484916ms step_avg:2164.80ms
+step:235/500 train_loss:4.7177 train_time:487090ms step_avg:2164.84ms
+step:236/500 train_loss:4.9033 train_time:489245ms step_avg:2164.80ms
+step:237/500 train_loss:4.7116 train_time:491421ms step_avg:2164.85ms
+step:238/500 train_loss:4.6675 train_time:493605ms step_avg:2164.93ms
+step:239/500 train_loss:4.9931 train_time:495777ms step_avg:2164.97ms
+step:240/500 train_loss:4.6843 train_time:497671ms step_avg:2163.79ms
+step:241/500 train_loss:4.9092 train_time:499866ms step_avg:2163.92ms
+step:242/500 train_loss:4.6597 train_time:502077ms step_avg:2164.13ms
+step:243/500 train_loss:4.5077 train_time:504292ms step_avg:2164.35ms
+step:244/500 train_loss:4.4930 train_time:506496ms step_avg:2164.51ms
+step:245/500 train_loss:4.5175 train_time:508644ms step_avg:2164.44ms
+step:246/500 train_loss:4.7445 train_time:510800ms step_avg:2164.41ms
+step:247/500 train_loss:4.5893 train_time:512955ms step_avg:2164.37ms
+step:248/500 train_loss:4.4822 train_time:515110ms step_avg:2164.33ms
+step:249/500 train_loss:4.6124 train_time:517274ms step_avg:2164.33ms
+step:250/500 train_loss:4.4336 train_time:519439ms step_avg:2164.33ms
+step:250/500 val_loss:4.705430 train_time:519440ms step_avg:2164.33ms
+step:251/500 train_loss:4.5153 train_time:521585ms step_avg:2164.25ms
+step:252/500 train_loss:4.5894 train_time:523742ms step_avg:2164.22ms
+step:253/500 train_loss:4.4973 train_time:525872ms step_avg:2164.08ms
+step:254/500 train_loss:4.8476 train_time:528014ms step_avg:2163.99ms
+step:255/500 train_loss:4.7045 train_time:530179ms step_avg:2163.99ms
+step:256/500 train_loss:4.8903 train_time:532343ms step_avg:2164.00ms
+step:257/500 train_loss:4.4987 train_time:534512ms step_avg:2164.02ms
+step:258/500 train_loss:5.1986 train_time:536647ms step_avg:2163.90ms
+step:259/500 train_loss:4.4601 train_time:538790ms step_avg:2163.82ms
+step:260/500 train_loss:4.7657 train_time:540940ms step_avg:2163.76ms
+step:261/500 train_loss:4.7269 train_time:543097ms step_avg:2163.73ms
+step:262/500 train_loss:4.7263 train_time:545237ms step_avg:2163.64ms
+step:263/500 train_loss:4.9401 train_time:547390ms step_avg:2163.60ms
+step:264/500 train_loss:4.6209 train_time:549541ms step_avg:2163.55ms
+step:265/500 train_loss:4.3385 train_time:551553ms step_avg:2162.95ms
+step:266/500 train_loss:4.5465 train_time:553786ms step_avg:2163.23ms
+step:267/500 train_loss:4.9218 train_time:555995ms step_avg:2163.41ms
+step:268/500 train_loss:4.6439 train_time:558232ms step_avg:2163.69ms
+step:269/500 train_loss:4.7366 train_time:560446ms step_avg:2163.88ms
+step:270/500 train_loss:4.6773 train_time:562599ms step_avg:2163.84ms
+step:271/500 train_loss:4.5458 train_time:564763ms step_avg:2163.84ms
+step:272/500 train_loss:4.6040 train_time:566927ms step_avg:2163.84ms
+step:273/500 train_loss:4.6547 train_time:569078ms step_avg:2163.79ms
+step:274/500 train_loss:4.5191 train_time:571249ms step_avg:2163.82ms
+step:275/500 train_loss:4.8471 train_time:573394ms step_avg:2163.75ms
+step:275/500 val_loss:4.619984 train_time:573396ms step_avg:2163.76ms
+step:276/500 train_loss:4.6334 train_time:575557ms step_avg:2163.75ms
+step:277/500 train_loss:4.3829 train_time:577690ms step_avg:2163.63ms
+step:278/500 train_loss:4.5372 train_time:579856ms step_avg:2163.64ms
+step:279/500 train_loss:4.4493 train_time:581998ms step_avg:2163.56ms
+step:280/500 train_loss:4.5173 train_time:584150ms step_avg:2163.52ms
+step:281/500 train_loss:4.3705 train_time:586316ms step_avg:2163.53ms
+step:282/500 train_loss:4.6045 train_time:588456ms step_avg:2163.44ms
+step:283/500 train_loss:4.6495 train_time:590639ms step_avg:2163.51ms
+step:284/500 train_loss:4.4884 train_time:592798ms step_avg:2163.50ms
+step:285/500 train_loss:4.5564 train_time:594933ms step_avg:2163.39ms
+step:286/500 train_loss:4.4212 train_time:597083ms step_avg:2163.34ms
+step:287/500 train_loss:4.4669 train_time:599229ms step_avg:2163.28ms
+step:288/500 train_loss:4.4625 train_time:601401ms step_avg:2163.31ms
+step:289/500 train_loss:4.5329 train_time:603552ms step_avg:2163.27ms
+step:290/500 train_loss:4.5456 train_time:605451ms step_avg:2162.32ms
+step:291/500 train_loss:5.0176 train_time:607704ms step_avg:2162.65ms
+step:292/500 train_loss:4.5058 train_time:609928ms step_avg:2162.87ms
+step:293/500 train_loss:4.6959 train_time:612125ms step_avg:2162.99ms
+step:294/500 train_loss:4.7662 train_time:614344ms step_avg:2163.18ms
+step:295/500 train_loss:4.5689 train_time:616499ms step_avg:2163.15ms
+step:296/500 train_loss:4.5765 train_time:618675ms step_avg:2163.20ms
+step:297/500 train_loss:4.8562 train_time:620838ms step_avg:2163.20ms
+step:298/500 train_loss:4.5854 train_time:623002ms step_avg:2163.20ms
+step:299/500 train_loss:4.6823 train_time:625176ms step_avg:2163.24ms
+step:300/500 train_loss:4.4892 train_time:627326ms step_avg:2163.19ms
+step:300/500 val_loss:4.538806 train_time:627328ms step_avg:2163.20ms
+step:301/500 train_loss:4.5092 train_time:629490ms step_avg:2163.20ms
+step:302/500 train_loss:4.6570 train_time:631631ms step_avg:2163.12ms
+step:303/500 train_loss:4.2756 train_time:633784ms step_avg:2163.08ms
+step:304/500 train_loss:4.5291 train_time:635951ms step_avg:2163.10ms
+step:305/500 train_loss:4.4116 train_time:638117ms step_avg:2163.11ms
+step:306/500 train_loss:4.5617 train_time:640283ms step_avg:2163.12ms
+step:307/500 train_loss:4.9186 train_time:642438ms step_avg:2163.09ms
+step:308/500 train_loss:4.2680 train_time:644578ms step_avg:2163.01ms
+step:309/500 train_loss:4.5486 train_time:646743ms step_avg:2163.02ms
+step:310/500 train_loss:4.4542 train_time:648905ms step_avg:2163.02ms
+step:311/500 train_loss:4.2183 train_time:651049ms step_avg:2162.95ms
+step:312/500 train_loss:4.1848 train_time:653204ms step_avg:2162.93ms
+step:313/500 train_loss:4.3428 train_time:655350ms step_avg:2162.87ms
+step:314/500 train_loss:4.7298 train_time:657510ms step_avg:2162.86ms
+step:315/500 train_loss:4.4275 train_time:659432ms step_avg:2162.07ms
+step:316/500 train_loss:4.5351 train_time:661663ms step_avg:2162.30ms
+step:317/500 train_loss:4.3669 train_time:663893ms step_avg:2162.52ms
+step:318/500 train_loss:4.2695 train_time:666128ms step_avg:2162.75ms
+step:319/500 train_loss:4.3550 train_time:668325ms step_avg:2162.86ms
+step:320/500 train_loss:4.6711 train_time:670460ms step_avg:2162.78ms
+step:321/500 train_loss:4.5539 train_time:672601ms step_avg:2162.70ms
+step:322/500 train_loss:4.5392 train_time:674783ms step_avg:2162.76ms
+step:323/500 train_loss:4.6320 train_time:676922ms step_avg:2162.69ms
+step:324/500 train_loss:4.3331 train_time:679082ms step_avg:2162.68ms
+step:325/500 train_loss:4.6796 train_time:681239ms step_avg:2162.67ms
+step:325/500 val_loss:4.468843 train_time:681241ms step_avg:2162.67ms
+step:326/500 train_loss:4.5272 train_time:683401ms step_avg:2162.66ms
+step:327/500 train_loss:4.3919 train_time:685548ms step_avg:2162.61ms
+step:328/500 train_loss:4.6414 train_time:687709ms step_avg:2162.61ms
+step:329/500 train_loss:4.3075 train_time:689860ms step_avg:2162.57ms
+step:330/500 train_loss:4.5415 train_time:692006ms step_avg:2162.52ms
+step:331/500 train_loss:4.4135 train_time:694193ms step_avg:2162.59ms
+step:332/500 train_loss:4.2792 train_time:696348ms step_avg:2162.57ms
+step:333/500 train_loss:4.6151 train_time:698518ms step_avg:2162.59ms
+step:334/500 train_loss:4.4101 train_time:700661ms step_avg:2162.53ms
+step:335/500 train_loss:4.4882 train_time:702810ms step_avg:2162.49ms
+step:336/500 train_loss:4.4352 train_time:704979ms step_avg:2162.51ms
+step:337/500 train_loss:6.2756 train_time:707132ms step_avg:2162.48ms
+step:338/500 train_loss:4.4803 train_time:709302ms step_avg:2162.51ms
+step:339/500 train_loss:4.3272 train_time:711452ms step_avg:2162.47ms
+step:340/500 train_loss:4.7362 train_time:713355ms step_avg:2161.68ms
+step:341/500 train_loss:4.3927 train_time:715555ms step_avg:2161.80ms
+step:342/500 train_loss:4.3135 train_time:717759ms step_avg:2161.92ms
+step:343/500 train_loss:4.3138 train_time:719966ms step_avg:2162.06ms
+step:344/500 train_loss:4.4738 train_time:722183ms step_avg:2162.23ms
+step:345/500 train_loss:4.5980 train_time:724348ms step_avg:2162.23ms
+step:346/500 train_loss:4.2583 train_time:726529ms step_avg:2162.29ms
+step:347/500 train_loss:4.3926 train_time:728715ms step_avg:2162.36ms
+step:348/500 train_loss:4.4809 train_time:730898ms step_avg:2162.42ms
+step:349/500 train_loss:4.1897 train_time:733059ms step_avg:2162.42ms
+step:350/500 train_loss:4.3668 train_time:735222ms step_avg:2162.42ms
+step:350/500 val_loss:4.425075 train_time:735224ms step_avg:2162.42ms
+step:351/500 train_loss:4.2398 train_time:737369ms step_avg:2162.37ms
+step:352/500 train_loss:4.4961 train_time:739532ms step_avg:2162.37ms
+step:353/500 train_loss:4.2613 train_time:741702ms step_avg:2162.40ms
+step:354/500 train_loss:4.3856 train_time:743884ms step_avg:2162.45ms
+step:355/500 train_loss:4.5620 train_time:746045ms step_avg:2162.45ms
+step:356/500 train_loss:4.3280 train_time:748212ms step_avg:2162.46ms
+step:357/500 train_loss:4.6470 train_time:750398ms step_avg:2162.53ms
+step:358/500 train_loss:4.3323 train_time:752557ms step_avg:2162.52ms
+step:359/500 train_loss:4.2375 train_time:754724ms step_avg:2162.53ms
+step:360/500 train_loss:4.7603 train_time:756884ms step_avg:2162.53ms
+step:361/500 train_loss:4.3220 train_time:759091ms step_avg:2162.65ms
+step:362/500 train_loss:4.0935 train_time:761255ms step_avg:2162.66ms
+step:363/500 train_loss:3.9947 train_time:763451ms step_avg:2162.75ms
+step:364/500 train_loss:4.3161 train_time:765620ms step_avg:2162.77ms
+step:365/500 train_loss:4.4304 train_time:767614ms step_avg:2162.29ms
+step:366/500 train_loss:4.2857 train_time:769812ms step_avg:2162.39ms
+step:367/500 train_loss:4.0951 train_time:772071ms step_avg:2162.66ms
+step:368/500 train_loss:4.4408 train_time:774315ms step_avg:2162.89ms
+step:369/500 train_loss:4.3302 train_time:776569ms step_avg:2163.15ms
+step:370/500 train_loss:4.4323 train_time:778728ms step_avg:2163.13ms
+step:371/500 train_loss:4.3404 train_time:780881ms step_avg:2163.11ms
+step:372/500 train_loss:4.6936 train_time:783065ms step_avg:2163.16ms
+step:373/500 train_loss:5.1308 train_time:785255ms step_avg:2163.24ms
+step:374/500 train_loss:4.3137 train_time:787442ms step_avg:2163.30ms
+step:375/500 train_loss:4.4741 train_time:789635ms step_avg:2163.38ms
+step:375/500 val_loss:4.383056 train_time:789638ms step_avg:2163.39ms
+step:376/500 train_loss:4.9821 train_time:791828ms step_avg:2163.46ms
+step:377/500 train_loss:4.4380 train_time:794009ms step_avg:2163.51ms
+step:378/500 train_loss:4.2031 train_time:796194ms step_avg:2163.57ms
+step:379/500 train_loss:4.3361 train_time:798362ms step_avg:2163.58ms
+step:380/500 train_loss:4.1953 train_time:800543ms step_avg:2163.63ms
+step:381/500 train_loss:4.2669 train_time:802733ms step_avg:2163.70ms
+step:382/500 train_loss:4.1919 train_time:805082ms step_avg:2164.20ms
+step:383/500 train_loss:4.3323 train_time:807273ms step_avg:2164.27ms
+step:384/500 train_loss:4.2719 train_time:809460ms step_avg:2164.33ms
+step:385/500 train_loss:4.3488 train_time:811651ms step_avg:2164.40ms
+step:386/500 train_loss:4.4407 train_time:813826ms step_avg:2164.43ms
+step:387/500 train_loss:4.4833 train_time:816016ms step_avg:2164.50ms
+step:388/500 train_loss:4.3633 train_time:818197ms step_avg:2164.54ms
+step:389/500 train_loss:4.3337 train_time:820373ms step_avg:2164.57ms
+step:390/500 train_loss:4.6750 train_time:822309ms step_avg:2163.97ms
+step:391/500 train_loss:4.3760 train_time:824554ms step_avg:2164.18ms
+step:392/500 train_loss:4.1701 train_time:826795ms step_avg:2164.39ms
+step:393/500 train_loss:4.1527 train_time:829031ms step_avg:2164.57ms
+step:394/500 train_loss:4.5483 train_time:831266ms step_avg:2164.75ms
+step:395/500 train_loss:4.5631 train_time:833471ms step_avg:2164.86ms
+step:396/500 train_loss:4.5055 train_time:835660ms step_avg:2164.92ms
+step:397/500 train_loss:3.9371 train_time:837839ms step_avg:2164.96ms
+step:398/500 train_loss:4.3206 train_time:840015ms step_avg:2164.99ms
+step:399/500 train_loss:4.0922 train_time:842210ms step_avg:2165.06ms
+step:400/500 train_loss:4.0498 train_time:844403ms step_avg:2165.14ms
+step:400/500 val_loss:4.345835 train_time:844405ms step_avg:2165.14ms
+step:401/500 train_loss:4.3057 train_time:846610ms step_avg:2165.24ms
+step:402/500 train_loss:4.2012 train_time:848792ms step_avg:2165.28ms
+step:403/500 train_loss:4.1236 train_time:850974ms step_avg:2165.33ms
+step:404/500 train_loss:4.2403 train_time:853137ms step_avg:2165.32ms
+step:405/500 train_loss:4.4317 train_time:855329ms step_avg:2165.39ms
+step:406/500 train_loss:4.4117 train_time:857531ms step_avg:2165.48ms
+step:407/500 train_loss:4.3751 train_time:859726ms step_avg:2165.56ms
+step:408/500 train_loss:4.2114 train_time:861903ms step_avg:2165.59ms
+step:409/500 train_loss:4.1897 train_time:864081ms step_avg:2165.62ms
+step:410/500 train_loss:4.2807 train_time:866271ms step_avg:2165.68ms
+step:411/500 train_loss:4.2913 train_time:868440ms step_avg:2165.69ms
+step:412/500 train_loss:4.4127 train_time:870617ms step_avg:2165.71ms
+step:413/500 train_loss:4.2188 train_time:872785ms step_avg:2165.72ms
+step:414/500 train_loss:4.0945 train_time:874993ms step_avg:2165.82ms
+step:415/500 train_loss:4.0719 train_time:876964ms step_avg:2165.34ms
+step:416/500 train_loss:4.4416 train_time:879180ms step_avg:2165.47ms
+step:417/500 train_loss:4.4958 train_time:881389ms step_avg:2165.57ms
+step:418/500 train_loss:4.2275 train_time:883615ms step_avg:2165.72ms
+step:419/500 train_loss:4.3203 train_time:885815ms step_avg:2165.81ms
+step:420/500 train_loss:4.6324 train_time:887984ms step_avg:2165.81ms
+step:421/500 train_loss:4.3287 train_time:890156ms step_avg:2165.83ms
+step:422/500 train_loss:4.5430 train_time:892324ms step_avg:2165.84ms
+step:423/500 train_loss:4.0995 train_time:894480ms step_avg:2165.81ms
+step:424/500 train_loss:3.9923 train_time:896665ms step_avg:2165.86ms
+step:425/500 train_loss:3.9400 train_time:898841ms step_avg:2165.88ms
+step:425/500 val_loss:4.317035 train_time:898844ms step_avg:2165.89ms
+step:426/500 train_loss:4.4154 train_time:901045ms step_avg:2165.97ms
+step:427/500 train_loss:4.2359 train_time:903235ms step_avg:2166.03ms
+step:428/500 train_loss:4.2570 train_time:905437ms step_avg:2166.12ms
+step:429/500 train_loss:4.3649 train_time:907633ms step_avg:2166.19ms
+step:430/500 train_loss:3.9679 train_time:909840ms step_avg:2166.29ms
+step:431/500 train_loss:3.7930 train_time:912021ms step_avg:2166.32ms
+step:432/500 train_loss:4.6250 train_time:914206ms step_avg:2166.37ms
+step:433/500 train_loss:4.4106 train_time:916393ms step_avg:2166.41ms
+step:434/500 train_loss:4.1791 train_time:918552ms step_avg:2166.40ms
+step:435/500 train_loss:4.3072 train_time:920720ms step_avg:2166.40ms
+step:436/500 train_loss:4.2933 train_time:922908ms step_avg:2166.45ms
+step:437/500 train_loss:4.2516 train_time:925105ms step_avg:2166.52ms
+step:438/500 train_loss:4.1630 train_time:927293ms step_avg:2166.57ms
+step:439/500 train_loss:4.2743 train_time:929491ms step_avg:2166.65ms
+step:440/500 train_loss:4.1974 train_time:931422ms step_avg:2166.10ms
+step:441/500 train_loss:4.0303 train_time:933667ms step_avg:2166.28ms
+step:442/500 train_loss:4.3309 train_time:935895ms step_avg:2166.42ms
+step:443/500 train_loss:4.0120 train_time:938099ms step_avg:2166.51ms
+step:444/500 train_loss:4.1909 train_time:940307ms step_avg:2166.61ms
+step:445/500 train_loss:4.4404 train_time:942485ms step_avg:2166.63ms
+step:446/500 train_loss:4.1987 train_time:944660ms step_avg:2166.65ms
+step:447/500 train_loss:4.2852 train_time:946876ms step_avg:2166.77ms
+step:448/500 train_loss:4.3605 train_time:949063ms step_avg:2166.81ms
+step:449/500 train_loss:4.4054 train_time:951259ms step_avg:2166.88ms
+step:450/500 train_loss:4.4109 train_time:953469ms step_avg:2166.98ms
+step:450/500 val_loss:4.285834 train_time:953471ms step_avg:2166.98ms
+step:451/500 train_loss:4.3288 train_time:955652ms step_avg:2167.01ms
+step:452/500 train_loss:4.6937 train_time:957832ms step_avg:2167.04ms
+step:453/500 train_loss:4.8380 train_time:959995ms step_avg:2167.03ms
+step:454/500 train_loss:3.9678 train_time:962189ms step_avg:2167.09ms
+step:455/500 train_loss:4.2065 train_time:964361ms step_avg:2167.10ms
+step:456/500 train_loss:4.1586 train_time:966513ms step_avg:2167.07ms
+step:457/500 train_loss:4.2744 train_time:968699ms step_avg:2167.11ms
+step:458/500 train_loss:4.4360 train_time:970871ms step_avg:2167.12ms
+step:459/500 train_loss:4.5135 train_time:973045ms step_avg:2167.14ms
+step:460/500 train_loss:3.6902 train_time:975223ms step_avg:2167.16ms
+step:461/500 train_loss:4.3777 train_time:977396ms step_avg:2167.17ms
+step:462/500 train_loss:4.3615 train_time:979561ms step_avg:2167.17ms
+step:463/500 train_loss:4.2570 train_time:981734ms step_avg:2167.18ms
+step:464/500 train_loss:4.3185 train_time:983911ms step_avg:2167.20ms
+step:465/500 train_loss:4.4785 train_time:985820ms step_avg:2166.64ms
+step:466/500 train_loss:4.5745 train_time:988053ms step_avg:2166.78ms
+step:467/500 train_loss:4.0139 train_time:990266ms step_avg:2166.88ms
+step:468/500 train_loss:4.3274 train_time:992496ms step_avg:2167.02ms
+step:469/500 train_loss:4.6774 train_time:994404ms step_avg:2166.46ms
+step:470/500 train_loss:4.4765 train_time:995467ms step_avg:2164.06ms
+step:471/500 train_loss:4.1768 train_time:996522ms step_avg:2161.65ms
+step:472/500 train_loss:4.5315 train_time:997543ms step_avg:2159.18ms
+step:473/500 train_loss:4.2244 train_time:998669ms step_avg:2156.95ms
+step:474/500 train_loss:4.3600 train_time:999768ms step_avg:2154.67ms
+step:475/500 train_loss:4.3563 train_time:1000853ms step_avg:2152.37ms
+step:475/500 val_loss:4.265227 train_time:1000854ms step_avg:2152.37ms
+step:476/500 train_loss:4.2536 train_time:1001925ms step_avg:2150.05ms
+step:477/500 train_loss:4.3811 train_time:1002992ms step_avg:2147.73ms
+step:478/500 train_loss:4.0867 train_time:1004105ms step_avg:2145.52ms
+step:479/500 train_loss:4.1865 train_time:1005199ms step_avg:2143.28ms
+step:480/500 train_loss:4.3093 train_time:1007272ms step_avg:2143.13ms
+step:481/500 train_loss:4.1424 train_time:1009579ms step_avg:2143.48ms
+step:482/500 train_loss:4.7657 train_time:1011869ms step_avg:2143.79ms
+step:483/500 train_loss:4.2916 train_time:1014142ms step_avg:2144.06ms
+step:484/500 train_loss:4.2225 train_time:1015581ms step_avg:2142.58ms
+step:485/500 train_loss:4.2457 train_time:1016619ms step_avg:2140.25ms
+step:486/500 train_loss:3.9336 train_time:1017691ms step_avg:2138.01ms
+step:487/500 train_loss:4.3292 train_time:1018761ms step_avg:2135.77ms
+step:488/500 train_loss:4.2274 train_time:1019833ms step_avg:2133.54ms
+step:489/500 train_loss:4.0908 train_time:1021907ms step_avg:2133.42ms
+step:490/500 train_loss:4.3206 train_time:1023520ms step_avg:2132.33ms
+step:491/500 train_loss:4.2692 train_time:1025786ms step_avg:2132.61ms
+step:492/500 train_loss:4.0843 train_time:1028020ms step_avg:2132.82ms
+step:493/500 train_loss:4.2249 train_time:1030229ms step_avg:2132.98ms
+step:494/500 train_loss:3.8352 train_time:1032459ms step_avg:2133.18ms
+step:495/500 train_loss:4.4436 train_time:1034682ms step_avg:2133.36ms
+step:496/500 train_loss:4.5405 train_time:1036919ms step_avg:2133.58ms
+step:497/500 train_loss:4.3231 train_time:1039148ms step_avg:2133.77ms
+step:498/500 train_loss:4.2488 train_time:1041376ms step_avg:2133.97ms
+step:499/500 train_loss:4.4031 train_time:1043605ms step_avg:2134.16ms
+step:500/500 train_loss:4.0830 train_time:1045853ms step_avg:2134.39ms
+step:500/500 val_loss:4.223354 train_time:1045854ms step_avg:2134.40ms
+peak memory: 2921 MiB

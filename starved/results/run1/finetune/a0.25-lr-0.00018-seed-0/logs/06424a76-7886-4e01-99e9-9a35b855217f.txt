@@ -1,0 +1,876 @@
+====================================================================================================
+"""Train the 6-layer sweep GPT with vanilla Muon or Muon + linear spectral interpolation.
+
+One trial per invocation (run under torchrun). The model, data, batch size,
+validation set and schedule match the paired spectral confirmation; only the
+matrix optimizer differs: it now uses Muon's sqrt(max(rows, cols)) update
+scale and Newton-Schulz instead of exact SVD. See pilot/README.md.
+"""
+import argparse
+import json
+import math
+import os
+import sys
+import time
+import uuid
+from dataclasses import dataclass
+from pathlib import Path
+
+with open(sys.argv[0]) as f:
+    code = f.read()
+import glob
+
+import numpy as np
+import torch
+import torch.distributed as dist
+from torch.nn.parallel import DistributedDataParallel as DDP
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / "alpha_sweep"))
+sys.path.insert(0, str(HERE))
+from models import GPT, GPTConfig  # noqa: E402
+import spectral_muon  # noqa: E402
+from spectral_muon import SpectralMuon  # noqa: E402
+
+for extra in (HERE.parent / "alpha_sweep" / "models.py", HERE / "spectral_muon.py"):
+    code += f"\n# {extra.name}\n" + extra.read_text()
+
+# -----------------------------------------------------------------------------
+# Our own simple Distributed Data Loader
+
+def _peek_data_shard(filename):
+    # only reads the header, returns header data
+    with open(filename, "rb") as f:
+        # first read the header, which is 256 int32 integers (4 bytes each)
+        header = np.frombuffer(f.read(256*4), dtype=np.int32)
+    if header[0] != 20240520:
+        print("ERROR: magic number mismatch in the data .bin file!")
+        print("---> HINT: Are you passing in a correct file with --input_bin?")
+        print("---> HINT: Dataset encoding changed recently, re-run data prepro or refer again to README")
+        print("---> HINT: For example re-run: `python dev/data/tinyshakespeare.py`, then re-try")
+        exit(1)
+    assert header[1] == 1, "unsupported version"
+    ntok = header[2] # number of tokens (claimed)
+    return ntok # for now just return the number of tokens
+
+def _load_data_shard(filename):
+    with open(filename, "rb") as f:
+        # first read the header, which is 256 int32 integers (4 bytes each)
+        header = np.frombuffer(f.read(256*4), dtype=np.int32)
+        assert header[0] == 20240520, "magic number mismatch in the data .bin file"
+        assert header[1] == 1, "unsupported version"
+        ntok = header[2] # number of tokens (claimed)
+        # the rest of it are tokens, stored as uint16
+        tokens = np.frombuffer(f.read(), dtype=np.uint16)
+    assert len(tokens) == ntok, "number of tokens read does not match header?"
+    return tokens
+
+class DistributedDataLoader:
+    def __init__(self, filename_pattern, B, T, process_rank, num_processes):
+        self.process_rank = process_rank
+        self.num_processes = num_processes
+        self.B = B
+        self.T = T
+
+        # glob files that match the pattern
+        self.files = sorted(glob.glob(filename_pattern))
+        assert len(self.files) > 0, f"did not find any files that match the pattern {filename_pattern}"
+
+        # load and validate all data shards, count number of tokens in total
+        ntok_total = 0
+        for fname in self.files:
+            shard_ntok = _peek_data_shard(fname)
+            assert shard_ntok >= num_processes * B * T + 1
+            ntok_total += int(shard_ntok)
+        self.ntok_total = ntok_total
+
+        # kick things off
+        self.reset()
+
+    def reset(self, start_shard=0):
+        if not 0 <= start_shard < len(self.files):
+            raise ValueError(f"start shard {start_shard} outside the {len(self.files)} shards found")
+        self.current_shard = start_shard
+        self.current_position = self.process_rank * self.B * self.T
+        self.tokens = _load_data_shard(self.files[self.current_shard])
+
+    def advance(self): # advance to next data shard
+        self.current_shard = (self.current_shard + 1) % len(self.files)
+        self.current_position = self.process_rank * self.B * self.T
+        self.tokens = _load_data_shard(self.files[self.current_shard])
+
+    def next_batch(self):
+        B = self.B
+        T = self.T
+        buf = self.tokens[self.current_position : self.current_position+B*T+1]
+        buf = torch.tensor(buf.astype(np.int32), dtype=torch.long)
+        x = (buf[:-1]).view(B, T) # inputs
+        y = (buf[1:]).view(B, T) # targets
+        # advance current position and load next shard if necessary
+        self.current_position += B * T * self.num_processes
+        if self.current_position + (B * T * self.num_processes + 1) > len(self.tokens):
+            self.advance()
+        return x.cuda(), y.cuda()
+
+# -----------------------------------------------------------------------------
+# int main
+
+def write_json(path, payload):
+    path = Path(path)
+    temporary = path.with_suffix(path.suffix + ".tmp")
+    temporary.write_text(json.dumps(payload, indent=2, allow_nan=False) + "\n")
+    temporary.replace(path)
+
+
+@dataclass
+class Hyperparameters:
+    input_bin : str = str(HERE.parent / 'data' / 'fineweb10B' / 'fineweb_train_*.bin')
+    input_val_bin : str = str(HERE.parent / 'data' / 'fineweb10B' / 'fineweb_val_*.bin')
+    batch_size : int = 8*64 # sequences per step across all devices
+    device_batch_size : int = 8
+    sequence_length : int = 1024
+    num_iterations : int = 500
+    learning_rate : float = 0.0036 # AdamW (lm_head / tied embedding)
+    matrix_lr : float = 0.00036 # Muon lr; train_gpt2.py uses 0.1 * learning_rate
+    warmup_iters : int = 0
+    warmdown_iters : int = 10
+    weight_decay : float = 0
+    val_loss_every : int = 25
+    val_tokens : int = 1048576
+
+
+def build_parser():
+    defaults = Hyperparameters()
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--alpha", type=float, default=1.0,
+                        help="linear interpolation weight on NewtonSchulz(M); 1 is Muon (renormalized to RMS 1; exact under --backend svd)")
+    parser.add_argument("--matrix-lr", type=float, default=defaults.matrix_lr)
+    parser.add_argument("--backend", choices=sorted(spectral_muon.zeropower_backends), default="newtonschulz5")
+    parser.add_argument("--seed", type=int, required=True)
+    parser.add_argument("--num-iterations", type=int, default=defaults.num_iterations)
+    parser.add_argument("--warmdown-iters", type=int, default=defaults.warmdown_iters)
+    parser.add_argument("--device-batch-size", type=int, default=defaults.device_batch_size)
+    parser.add_argument("--val-loss-every", type=int, default=defaults.val_loss_every)
+    parser.add_argument("--val-tokens", type=int, default=defaults.val_tokens)
+    parser.add_argument("--scale", choices=spectral_muon.SCALES, default="rms",
+                        help="rms: renormalize every block to RMS 1 (pilot); muon: raw NS output, "
+                             "exactly train_gpt2.py's Muon (alpha=1 only)")
+    parser.add_argument("--warmup-iters", type=int, default=defaults.warmup_iters)
+    parser.add_argument("--switch-step", type=int,
+                        help="from this step on, use --late-alpha/--late-scale (momentum kept)")
+    parser.add_argument("--late-alpha", type=float)
+    parser.add_argument("--late-scale", choices=spectral_muon.SCALES, default="rms")
+    parser.add_argument("--init-checkpoint", type=Path,
+                        help="start from these model weights (fresh optimizer state)")
+    parser.add_argument("--save-checkpoint", type=Path, help="save the final model weights here")
+    parser.add_argument("--train-start-shard", type=int, default=0,
+                        help="first training shard to read (fine-tuning on unseen data)")
+    parser.add_argument("--output-dir", type=Path, default=Path("."))
+    parser.add_argument("--result-file", type=Path)
+    return parser
+
+
+def validate(parser, options):
+    if not math.isfinite(options.alpha) or options.alpha < 0:
+        parser.error("alpha must be finite and nonnegative")
+    if not (math.isfinite(options.matrix_lr) and options.matrix_lr > 0):
+        parser.error("matrix lr must be positive")
+    if options.num_iterations <= 0 or options.device_batch_size <= 0:
+        parser.error("iterations and device batch size must be positive")
+    if not 0 < options.warmdown_iters <= options.num_iterations:
+        parser.error("warmdown iterations must be in (0, num_iterations]")
+    if not 0 <= options.warmup_iters <= options.num_iterations - options.warmdown_iters:
+        parser.error("warmup iterations must fit before the warmdown")
+    if options.train_start_shard < 0:
+        parser.error("train start shard must be nonnegative")
+    try:
+        spectral_muon.check_alpha_and_scale(options.alpha, options.scale)
+        if options.late_alpha is not None:
+            spectral_muon.check_alpha_and_scale(options.late_alpha, options.late_scale)
+    except ValueError as error:
+        parser.error(str(error))
+    if (options.switch_step is None) != (options.late_alpha is None):
+        parser.error("--switch-step and --late-alpha go together")
+    if options.late_alpha is None and options.late_scale != "rms":
+        parser.error("--late-scale needs --switch-step and --late-alpha")
+    if options.switch_step is not None and not 0 < options.switch_step < options.num_iterations:
+        parser.error("switch step must be in (0, num_iterations)")
+    if not 0 <= options.seed < 2**32:
+        parser.error("seed must be in [0, 2**32)")
+
+
+def main():
+    parser = build_parser()
+    options = parser.parse_args()
+    validate(parser, options)
+    args = Hyperparameters(
+        device_batch_size=options.device_batch_size, num_iterations=options.num_iterations,
+        matrix_lr=options.matrix_lr, warmdown_iters=options.warmdown_iters,
+        warmup_iters=options.warmup_iters,
+        val_loss_every=options.val_loss_every, val_tokens=options.val_tokens,
+    )
+    started = time.monotonic()
+    np.random.seed(options.seed)
+    torch.manual_seed(options.seed)
+    torch.cuda.manual_seed_all(options.seed)
+
+    assert torch.cuda.is_available()
+    dist.init_process_group(backend='nccl')
+    ddp_rank = int(os.environ['RANK'])
+    ddp_local_rank = int(os.environ['LOCAL_RANK'])
+    ddp_world_size = int(os.environ['WORLD_SIZE'])
+    device = f'cuda:{ddp_local_rank}'
+    torch.cuda.set_device(device)
+    master_process = ddp_rank == 0
+
+    B, T = args.device_batch_size, args.sequence_length
+    assert args.val_tokens % (B * T * ddp_world_size) == 0
+    val_steps = args.val_tokens // (B * T * ddp_world_size)
+    assert args.batch_size % (B * ddp_world_size) == 0
+    train_accumulation_steps = args.batch_size // (B * ddp_world_size)
+
+    train_loader = DistributedDataLoader(args.input_bin, B, T, ddp_rank, ddp_world_size)
+    val_loader = DistributedDataLoader(args.input_val_bin, B, T, ddp_rank, ddp_world_size)
+    # As in the pilot, the first batch is fetched here and fetched again after the
+    # reset below, so step 0 and step 1 both train on it (kept for reproducibility).
+    train_loader.reset(options.train_start_shard)
+    x, y = train_loader.next_batch()
+
+    model = GPT(GPTConfig(vocab_size=50257)).cuda()
+    if options.init_checkpoint is not None:
+        model.load_state_dict(torch.load(options.init_checkpoint, map_location=device))
+    base_model = model  # uncompiled, so saved state_dict keys have no _orig_mod. prefix
+    model = torch.compile(model)
+    model = DDP(model, device_ids=[ddp_local_rank])
+    raw_model = model.module
+    ctx = torch.amp.autocast(device_type='cuda', dtype=torch.bfloat16)
+
+    spectral_muon.zeropower_backends["newtonschulz5"] = torch.compile(
+        spectral_muon.zeropower_via_newtonschulz5
+    )
+    optimizer1 = torch.optim.AdamW(raw_model.lm_head.parameters(), lr=args.learning_rate,
+                                   betas=(0.9, 0.95), weight_decay=args.weight_decay, fused=True)
+    optimizer2 = SpectralMuon(raw_model.transformer.h.parameters(), lr=args.matrix_lr,
+                              momentum=0.95, alpha=options.alpha, backend=options.backend,
+                              scale=options.scale)
+    optimizers = [optimizer1, optimizer2]
+    transform = dict(alpha=options.alpha, scale=options.scale, switch_step=options.switch_step,
+                     late_alpha=options.late_alpha, late_scale=options.late_scale,
+                     init_checkpoint=str(options.init_checkpoint) if options.init_checkpoint else None,
+                     train_start_shard=options.train_start_shard)
+
+    def get_lr(it):
+        if it < args.warmup_iters:
+            return (it + 1) / args.warmup_iters
+        if it < args.num_iterations - args.warmdown_iters:
+            return 1.0
+        return (args.num_iterations - it) / args.warmdown_iters
+    schedulers = [torch.optim.lr_scheduler.LambdaLR(opt, get_lr) for opt in optimizers]
+
+    logdir = None
+    if master_process:
+        logdir = options.output_dir / "logs"
+        logdir.mkdir(parents=True, exist_ok=True)
+        logfile = logdir / f"{uuid.uuid4()}.txt"
+        with logfile.open("w") as f:
+            f.write("=" * 100 + "\n" + code + "=" * 100 + "\n")
+            f.write(f"Running pytorch {torch.version.__version__} CUDA {torch.version.cuda}\n")
+            f.write(json.dumps(dict(alpha=options.alpha, seed=options.seed,
+                                    backend=options.backend, transform=transform,
+                                    hyperparameters=vars(args))) + "\n")
+
+    def log(line):
+        if master_process:
+            print(line, flush=True)
+            with logfile.open("a") as f:
+                f.write(line + "\n")
+
+    def record(status, step, final_val_loss=None, step_avg_ms=None, val_curve=None):
+        if master_process and options.result_file is not None:
+            write_json(options.result_file, dict(
+                status=status, alpha=options.alpha, matrix_lr=args.matrix_lr, seed=options.seed,
+                backend=options.backend, step=step, final_val_loss=final_val_loss,
+                step_avg_ms=step_avg_ms, val_tokens=args.val_tokens, val_curve=val_curve,
+                transform=transform,
+                train_tokens=step * args.batch_size * args.sequence_length,
+                wall_seconds=time.monotonic() - started, logdir=str(logdir),
+            ))
+
+    training_time_ms = 0.0
+    torch.cuda.synchronize()
+    t0 = time.time()
+    train_loader.reset(options.train_start_shard)
+    val_loss = None
+    val_curve = {}
+    for step in range(args.num_iterations + 1):
+        last_step = step == args.num_iterations
+        if step == 10:
+            training_time_ms = 0.0
+            t0 = time.time()
+        timed_steps = float('nan') if step <= 11 else (step - 10) + 1
+        if last_step or (args.val_loss_every > 0 and step % args.val_loss_every == 0):
+            torch.cuda.synchronize()
+            training_time_ms += 1000 * (time.time() - t0)
+            model.eval()
+            val_loader.reset()
+            val_loss = torch.zeros((), device=device)
+            for _ in range(val_steps):
+                x_val, y_val = val_loader.next_batch()
+                with torch.no_grad():
+                    _, loss = model(x_val, y_val, return_logits=False)
+                    val_loss += loss
+            dist.all_reduce(val_loss, op=dist.ReduceOp.AVG)
+            val_loss /= val_steps
+            if not math.isfinite(val_loss.item()):
+                record("diverged", step, val_curve=val_curve)
+                raise FloatingPointError(f"nonfinite validation loss at step {step}")
+            val_curve[step] = val_loss.item()
+            log(f"step:{step}/{args.num_iterations} val_loss:{val_loss.item():.6f} "
+                f"train_time:{training_time_ms:.0f}ms step_avg:{training_time_ms/(timed_steps-1):.2f}ms")
+            torch.cuda.synchronize()
+            t0 = time.time()
+        if last_step:
+            break
+        if step == options.switch_step:
+            optimizer2.set_transform(options.late_alpha, options.late_scale)
+            log(f"step:{step} switching to alpha={options.late_alpha:g} scale={options.late_scale}")
+        model.train()
+        for i in range(1, train_accumulation_steps + 1):
+            with ctx:
+                _, loss = model(x, y, return_logits=False)
+                train_loss = loss.detach()
+            x, y = train_loader.next_batch()
+            if i < train_accumulation_steps:
+                with model.no_sync():
+                    loss.backward()
+            else:
+                loss.backward()
+        if not math.isfinite(train_loss.item()):
+            record("diverged", step, val_curve=val_curve)
+            raise FloatingPointError(f"nonfinite training loss at step {step}")
+        for p in model.parameters():
+            p.grad /= train_accumulation_steps
+        for opt, sched in zip(optimizers, schedulers):
+            opt.step()
+            sched.step()
+        model.zero_grad(set_to_none=True)
+        approx = training_time_ms + 1000 * (time.time() - t0)
+        log(f"step:{step+1}/{args.num_iterations} train_loss:{train_loss.item():.4f} "
+            f"train_time:{approx:.0f}ms step_avg:{approx/timed_steps:.2f}ms")
+
+    step_avg = training_time_ms / max(args.num_iterations - 10, 1)
+    log(f"peak memory: {torch.cuda.max_memory_allocated() // 1024 // 1024} MiB")
+    if master_process and options.save_checkpoint is not None:
+        options.save_checkpoint.parent.mkdir(parents=True, exist_ok=True)
+        torch.save(base_model.state_dict(), options.save_checkpoint)
+    record("completed", args.num_iterations, val_loss.item(), step_avg, val_curve)
+    dist.destroy_process_group()
+
+
+if __name__ == "__main__":
+    main()
+
+# models.py
+from dataclasses import dataclass
+
+import torch
+import torch.nn.functional as F
+from torch import nn
+
+
+class Rotary(torch.nn.Module):
+
+    def __init__(self, dim, base=10000):
+        super().__init__()
+        inv_freq = 1.0 / (base ** (torch.arange(0, dim, 2).float() / dim))
+        self.register_buffer("inv_freq", inv_freq)
+        self.seq_len_cached = None
+        self.cos_cached = None
+        self.sin_cached = None
+
+    def forward(self, x):
+        seq_len = x.shape[1]
+        if seq_len != self.seq_len_cached:
+            self.seq_len_cached = seq_len
+            t = torch.arange(seq_len, device=x.device).type_as(self.inv_freq)
+            freqs = torch.outer(t, self.inv_freq).to(x.device)
+            self.cos_cached = freqs.cos()
+            self.sin_cached = freqs.sin()
+        return self.cos_cached[None, :, None, :], self.sin_cached[None, :, None, :]
+
+def apply_rotary_emb(x, cos, sin):
+    assert x.ndim == 4 # multihead attention
+    d = x.shape[3]//2
+    x1 = x[..., :d]
+    x2 = x[..., d:]
+    y1 = x1 * cos + x2 * sin
+    y2 = x1 * (-sin) + x2 * cos
+    return torch.cat([y1, y2], 3)
+
+def rmsnorm(x0, eps=1e-6):
+    x = x0.float()
+    x = x * torch.rsqrt(x.pow(2).mean(-1, keepdim=True) + eps)
+    return x.type_as(x0)
+
+class CausalSelfAttention(nn.Module):
+
+    def __init__(self, config):
+        super().__init__()
+        self.n_head = config.n_head
+        self.n_embd = config.n_embd
+        self.head_dim = self.n_embd // self.n_head
+        assert self.n_embd % self.n_head == 0
+        # key, query, value projections for all heads, but in a batch
+        self.c_attn = nn.Linear(self.n_embd, 3 * self.n_embd, bias=False)
+        # output projection
+        self.c_proj = nn.Linear(self.n_embd, self.n_embd, bias=False)
+        self.rotary = Rotary(self.head_dim)
+
+    def forward(self, x):
+        B, T, C = x.size() # batch size, sequence length, embedding dimensionality (n_embd)
+        # calculate query, key, values for all heads in batch and move head forward to be the batch dim
+        qkv = self.c_attn(x)
+        q, k, v = qkv.split(self.n_embd, dim=2)
+        k = k.view(B, T, self.n_head, self.head_dim)
+        q = q.view(B, T, self.n_head, self.head_dim)
+        v = v.view(B, T, self.n_head, self.head_dim)
+        cos, sin = self.rotary(q)
+        q = apply_rotary_emb(q, cos, sin)
+        k = apply_rotary_emb(k, cos, sin)
+        y = F.scaled_dot_product_attention(q.transpose(1, 2), k.transpose(1, 2), v.transpose(1, 2), is_causal=True)
+        y = y.transpose(1, 2).contiguous().view(B, T, C) # re-assemble all head outputs side by side
+        # output projection
+        y = self.c_proj(y)
+        return y
+
+class MLP(nn.Module):
+
+    def __init__(self, config):
+        super().__init__()
+        self.c_fc    = nn.Linear(config.n_embd, 4 * config.n_embd, bias=False)
+        self.c_proj  = nn.Linear(4 * config.n_embd, config.n_embd, bias=False)
+
+    def forward(self, x):
+        x = self.c_fc(x)
+        x = F.gelu(x)
+        x = self.c_proj(x)
+        return x
+
+class Block(nn.Module):
+
+    def __init__(self, config):
+        super().__init__()
+        self.attn = CausalSelfAttention(config)
+        self.mlp = MLP(config)
+        self.attn_scale = (1 / (2 * config.n_layer)**0.5)
+
+    def forward(self, x):
+        x = x + self.attn_scale * self.attn(rmsnorm(x))
+        x = x + self.mlp(rmsnorm(x))
+        return x
+
+# -----------------------------------------------------------------------------
+# The main GPT-2 model
+
+@dataclass
+class GPTConfig:
+    vocab_size : int = 50257
+    n_layer : int = 6
+    n_head : int = 6
+    n_embd : int = 384
+
+class GPT(nn.Module):
+
+    def __init__(self, config):
+        super().__init__()
+        self.config = config
+
+        self.transformer = nn.ModuleDict(dict(
+            wte = nn.Embedding(config.vocab_size, config.n_embd),
+            h = nn.ModuleList([Block(config) for _ in range(config.n_layer)]),
+        ))
+        self.lm_head = nn.Linear(config.n_embd, config.vocab_size, bias=False)
+        self.transformer.wte.weight = self.lm_head.weight # https://paperswithcode.com/method/weight-tying
+
+    def forward(self, idx, targets=None, return_logits=True):
+        b, t = idx.size()
+        pos = torch.arange(0, t, dtype=torch.long, device=idx.device) # shape (t)
+
+        # forward the GPT model itself
+        x = self.transformer.wte(idx) # token embeddings of shape (b, t, n_embd)
+
+        for block in self.transformer.h:
+            x = block(x)
+        x = rmsnorm(x)
+
+        if targets is not None:
+            # if we are given some desired targets also calculate the loss
+            logits = self.lm_head(x)
+            logits = logits.float() # use tf32/fp32 for logits
+            loss = F.cross_entropy(logits.view(-1, logits.size(-1)), targets.view(-1), ignore_index=-1)
+        else:
+            # inference-time mini-optimization: only forward the lm_head on the very last position
+            logits = self.lm_head(x[:, [-1], :]) # note: using list [-1] to preserve the time dim
+            logits = logits.float() # use tf32/fp32 for logits
+            loss = None
+
+        # there are performance reasons why not returning logits is prudent, if not needed
+        if not return_logits:
+            logits = None
+
+        return logits, loss
+
+
+# spectral_muon.py
+"""Muon with an optional linear spectral interpolation, scaled like vanilla Muon.
+
+For a momentum matrix M = U diag(s) V^T, the linear-interpolation update is
+
+    (1 - alpha) * M / ||M||_F + alpha * NewtonSchulz(M),
+
+i.e. singular values map to (1 - alpha) * s / ||s|| + alpha, the transform
+that won the paired spectral confirmation at alpha = 0.25. alpha = 1 is
+vanilla Muon (see the scale note below). Newton-Schulz replaces the exact SVD used in the confirmation,
+so the cost is the same as Muon's.
+
+Every update block, in both arms, is renormalized to Frobenius norm
+sqrt(min(rows, cols)) and then multiplied by sqrt(max(rows, cols)), so its
+entries have RMS exactly 1 before the learning rate. With the SVD backend,
+alpha=1 is exactly train_gpt2.py's Muon. With Newton-Schulz (the default),
+whose singular values land roughly in [0.5, 1.5] rather than at 1, alpha=1 is
+train_gpt2.py's Muon up to a per-block, per-step scalar near 1: same direction,
+step size pinned to RMS 1. Both arms get identical treatment and the pilot
+tunes the lr per arm, so this does not bias the comparison. The earlier spectral and adaptive
+experiments omitted the sqrt(max(rows, cols)) factor, which made their matrix
+updates 20-55x smaller than vanilla Muon's at the same learning rate.
+"""
+import math
+
+import torch
+
+
+def zeropower_via_svd(G, steps=None):
+    U, S, Vh = torch.linalg.svd(G.to(torch.promote_types(G.dtype, torch.float32)),
+                                full_matrices=False)
+    return (U @ Vh).to(G.dtype)
+
+
+def zeropower_via_newtonschulz5(G, steps=5, eps=1e-7):
+    """Quintic Newton-Schulz iteration from the modded-nanogpt Muon record."""
+    assert G.ndim == 2
+    a, b, c = (3.4445, -4.7750, 2.0315)
+    X = G.bfloat16() / (G.norm() + eps)
+    if G.size(0) > G.size(1):
+        X = X.T
+    for _ in range(steps):
+        A = X @ X.T
+        B = A @ X
+        X = a * X + b * B + c * A @ B
+    if G.size(0) > G.size(1):
+        X = X.T
+    return X.to(G.dtype)
+
+
+zeropower_backends = dict(svd=zeropower_via_svd, newtonschulz5=zeropower_via_newtonschulz5)
+
+
+SCALES = ("rms", "muon")
+
+
+def spectral_update(G, alpha, zeropower, steps, eps=1e-7, scale="rms"):
+    """Return the interpolated block.
+
+    scale="rms" (the pilot's default) renormalizes the block to Frobenius norm
+    sqrt(min(G.shape)). scale="muon" returns the raw zeropower output, exactly as
+    train_gpt2.py's Muon does; it is defined only for alpha == 1.
+    """
+    check_alpha_and_scale(alpha, scale)
+    work = torch.promote_types(G.dtype, torch.float32)
+    G = G.to(work)
+    if scale == "muon":
+        return zeropower(G, steps=steps).to(work)
+    if G.norm() <= eps:
+        return torch.zeros_like(G)
+    O = zeropower(G, steps=steps).to(work)
+    if alpha == 1:
+        update = O
+    else:
+        update = (1 - alpha) * (G / G.norm()) + alpha * O
+    norm = update.norm()
+    if norm <= eps:
+        return torch.zeros_like(update)
+    return update * (math.sqrt(min(G.shape)) / norm)
+
+
+def check_alpha_and_scale(alpha, scale):
+    if not math.isfinite(alpha) or alpha < 0:
+        raise ValueError("alpha must be finite and nonnegative")
+    if scale not in SCALES:
+        raise ValueError(f"unknown scale {scale!r}")
+    if scale == "muon" and alpha != 1:
+        raise ValueError('scale="muon" is defined only for alpha == 1')
+
+
+class SpectralMuon(torch.optim.Optimizer):
+    """Nesterov-momentum Muon with linear spectral interpolation.
+
+    QKV matrices of shape (3n, n) are split into three n x n blocks, as in
+    train_gpt2.py. All ranks compute the same update from DDP-synchronized
+    gradients, so no extra communication is needed. scale="muon" (alpha=1 only)
+    is train_gpt2.py's Muon exactly, Newton-Schulz backend included.
+    """
+
+    def __init__(self, params, lr, momentum=0.95, nesterov=True, alpha=1.0,
+                 backend="newtonschulz5", backend_steps=5, scale="rms"):
+        check_alpha_and_scale(alpha, scale)
+        if backend not in zeropower_backends:
+            raise ValueError(f"unknown backend {backend!r}")
+        defaults = dict(lr=lr, momentum=momentum, nesterov=nesterov, alpha=alpha,
+                        backend=backend, backend_steps=backend_steps, scale=scale)
+        super().__init__(params, defaults)
+
+    def set_transform(self, alpha, scale):
+        """Change alpha and scale mid-run; the momentum buffers are kept."""
+        check_alpha_and_scale(alpha, scale)
+        for group in self.param_groups:
+            group["alpha"] = alpha
+            group["scale"] = scale
+
+    @torch.no_grad()
+    def step(self):
+        for group in self.param_groups:
+            zeropower = zeropower_backends[group["backend"]]
+            for p in group["params"]:
+                g = p.grad
+                if g is None:
+                    continue
+                state = self.state[p]
+                if "momentum_buffer" not in state:
+                    state["momentum_buffer"] = torch.zeros_like(g)
+                buf = state["momentum_buffer"]
+                buf.mul_(group["momentum"]).add_(g)
+                if group["nesterov"]:
+                    g = g.add(buf, alpha=group["momentum"])
+                else:
+                    g = buf
+                blocks = g.split(g.size(1)) if g.size(0) == 3 * g.size(1) else (g,)
+                update = torch.cat([
+                    spectral_update(block, group["alpha"], zeropower, group["backend_steps"],
+                                    scale=group["scale"])
+                    * math.sqrt(max(block.shape))
+                    for block in blocks
+                ])
+                p.data.add_(update.to(p.dtype), alpha=-group["lr"])
+====================================================================================================
+Running pytorch 2.8.0+cu128 CUDA 12.8
+{"alpha": 0.25, "seed": 0, "backend": "newtonschulz5", "transform": {"alpha": 0.25, "scale": "rms", "switch_step": null, "late_alpha": null, "late_scale": "rms", "init_checkpoint": "/root/repo/starved/results/run1/checkpoints/muon-lr-0.00072-seed-0.pt", "train_start_shard": 8}, "hyperparameters": {"input_bin": "/root/repo/data/fineweb10B/fineweb_train_*.bin", "input_val_bin": "/root/repo/data/fineweb10B/fineweb_val_*.bin", "batch_size": 512, "device_batch_size": 8, "sequence_length": 1024, "num_iterations": 200, "learning_rate": 0.0036, "matrix_lr": 0.00018, "warmup_iters": 0, "warmdown_iters": 100, "weight_decay": 0, "val_loss_every": 25, "val_tokens": 1048576}}
+step:0/200 val_loss:4.220375 train_time:194ms step_avg:nanms
+step:1/200 train_loss:4.1996 train_time:8054ms step_avg:nanms
+step:2/200 train_loss:4.1890 train_time:10995ms step_avg:nanms
+step:3/200 train_loss:4.2459 train_time:13272ms step_avg:nanms
+step:4/200 train_loss:4.4277 train_time:15568ms step_avg:nanms
+step:5/200 train_loss:4.4624 train_time:17840ms step_avg:nanms
+step:6/200 train_loss:4.2866 train_time:20123ms step_avg:nanms
+step:7/200 train_loss:4.0445 train_time:22405ms step_avg:nanms
+step:8/200 train_loss:4.1426 train_time:24629ms step_avg:nanms
+step:9/200 train_loss:4.2961 train_time:26891ms step_avg:nanms
+step:10/200 train_loss:4.1314 train_time:29161ms step_avg:nanms
+step:11/200 train_loss:4.4754 train_time:2254ms step_avg:nanms
+step:12/200 train_loss:4.2636 train_time:4517ms step_avg:nanms
+step:13/200 train_loss:4.6168 train_time:6780ms step_avg:2259.85ms
+step:14/200 train_loss:4.1533 train_time:8853ms step_avg:2213.29ms
+step:15/200 train_loss:4.6829 train_time:11206ms step_avg:2241.23ms
+step:16/200 train_loss:4.3643 train_time:13551ms step_avg:2258.57ms
+step:17/200 train_loss:4.2061 train_time:15900ms step_avg:2271.44ms
+step:18/200 train_loss:4.2585 train_time:18179ms step_avg:2272.34ms
+step:19/200 train_loss:4.0325 train_time:20403ms step_avg:2267.03ms
+step:20/200 train_loss:4.0945 train_time:22666ms step_avg:2266.65ms
+step:21/200 train_loss:3.9546 train_time:24959ms step_avg:2269.01ms
+step:22/200 train_loss:3.9090 train_time:27236ms step_avg:2269.71ms
+step:23/200 train_loss:4.2313 train_time:29505ms step_avg:2269.62ms
+step:24/200 train_loss:4.3417 train_time:31778ms step_avg:2269.88ms
+step:25/200 train_loss:3.8891 train_time:34078ms step_avg:2271.87ms
+step:25/200 val_loss:4.215985 train_time:34081ms step_avg:2272.05ms
+step:26/200 train_loss:4.3488 train_time:36280ms step_avg:2267.53ms
+step:27/200 train_loss:4.2382 train_time:38555ms step_avg:2267.92ms
+step:28/200 train_loss:4.1651 train_time:40816ms step_avg:2267.58ms
+step:29/200 train_loss:4.4493 train_time:43092ms step_avg:2268.02ms
+step:30/200 train_loss:3.9564 train_time:45366ms step_avg:2268.28ms
+step:31/200 train_loss:4.1233 train_time:47628ms step_avg:2267.99ms
+step:32/200 train_loss:4.1060 train_time:49886ms step_avg:2267.52ms
+step:33/200 train_loss:4.2753 train_time:52169ms step_avg:2268.22ms
+step:34/200 train_loss:4.1282 train_time:54429ms step_avg:2267.87ms
+step:35/200 train_loss:4.3114 train_time:56653ms step_avg:2266.10ms
+step:36/200 train_loss:4.0880 train_time:58765ms step_avg:2260.21ms
+step:37/200 train_loss:4.1937 train_time:60926ms step_avg:2256.52ms
+step:38/200 train_loss:4.0844 train_time:63260ms step_avg:2259.28ms
+step:39/200 train_loss:4.0301 train_time:65605ms step_avg:2262.24ms
+step:40/200 train_loss:4.2026 train_time:67935ms step_avg:2264.50ms
+step:41/200 train_loss:4.0871 train_time:70209ms step_avg:2264.82ms
+step:42/200 train_loss:3.9236 train_time:72494ms step_avg:2265.43ms
+step:43/200 train_loss:3.9374 train_time:74773ms step_avg:2265.85ms
+step:44/200 train_loss:4.1213 train_time:77049ms step_avg:2266.14ms
+step:45/200 train_loss:4.1387 train_time:79320ms step_avg:2266.28ms
+step:46/200 train_loss:4.0841 train_time:81604ms step_avg:2266.77ms
+step:47/200 train_loss:4.2808 train_time:83818ms step_avg:2265.34ms
+step:48/200 train_loss:4.0845 train_time:86085ms step_avg:2265.40ms
+step:49/200 train_loss:4.8176 train_time:88352ms step_avg:2265.44ms
+step:50/200 train_loss:4.0413 train_time:90634ms step_avg:2265.84ms
+step:50/200 val_loss:4.186889 train_time:90636ms step_avg:2265.91ms
+step:51/200 train_loss:3.9740 train_time:92904ms step_avg:2265.94ms
+step:52/200 train_loss:4.3333 train_time:95175ms step_avg:2266.06ms
+step:53/200 train_loss:3.9948 train_time:97440ms step_avg:2266.06ms
+step:54/200 train_loss:4.1959 train_time:99662ms step_avg:2265.04ms
+step:55/200 train_loss:3.9951 train_time:101937ms step_avg:2265.27ms
+step:56/200 train_loss:4.1528 train_time:104224ms step_avg:2265.73ms
+step:57/200 train_loss:4.2911 train_time:106478ms step_avg:2265.49ms
+step:58/200 train_loss:4.0502 train_time:108732ms step_avg:2265.25ms
+step:59/200 train_loss:3.9762 train_time:110825ms step_avg:2261.74ms
+step:60/200 train_loss:4.3092 train_time:113171ms step_avg:2263.41ms
+step:61/200 train_loss:4.1363 train_time:115518ms step_avg:2265.05ms
+step:62/200 train_loss:4.1906 train_time:117858ms step_avg:2266.49ms
+step:63/200 train_loss:4.3305 train_time:120148ms step_avg:2266.95ms
+step:64/200 train_loss:4.2170 train_time:122421ms step_avg:2267.06ms
+step:65/200 train_loss:3.8995 train_time:124628ms step_avg:2265.97ms
+step:66/200 train_loss:3.8511 train_time:126897ms step_avg:2266.02ms
+step:67/200 train_loss:4.1286 train_time:129171ms step_avg:2266.15ms
+step:68/200 train_loss:4.4542 train_time:131443ms step_avg:2266.26ms
+step:69/200 train_loss:4.0262 train_time:133723ms step_avg:2266.49ms
+step:70/200 train_loss:4.3250 train_time:135995ms step_avg:2266.58ms
+step:71/200 train_loss:4.1299 train_time:138269ms step_avg:2266.70ms
+step:72/200 train_loss:4.0357 train_time:140551ms step_avg:2266.95ms
+step:73/200 train_loss:3.9893 train_time:142814ms step_avg:2266.88ms
+step:74/200 train_loss:4.4130 train_time:145011ms step_avg:2265.79ms
+step:75/200 train_loss:4.1337 train_time:147294ms step_avg:2266.06ms
+step:75/200 val_loss:4.170151 train_time:147296ms step_avg:2266.10ms
+step:76/200 train_loss:3.9196 train_time:149561ms step_avg:2266.08ms
+step:77/200 train_loss:4.2063 train_time:151846ms step_avg:2266.35ms
+step:78/200 train_loss:4.2216 train_time:154135ms step_avg:2266.69ms
+step:79/200 train_loss:4.3095 train_time:156419ms step_avg:2266.94ms
+step:80/200 train_loss:4.2165 train_time:158694ms step_avg:2267.05ms
+step:81/200 train_loss:4.3806 train_time:160975ms step_avg:2267.25ms
+step:82/200 train_loss:4.1207 train_time:163115ms step_avg:2265.49ms
+step:83/200 train_loss:4.2999 train_time:165464ms step_avg:2266.63ms
+step:84/200 train_loss:4.0480 train_time:167815ms step_avg:2267.77ms
+step:85/200 train_loss:4.3414 train_time:170016ms step_avg:2266.88ms
+step:86/200 train_loss:3.8352 train_time:171071ms step_avg:2250.94ms
+step:87/200 train_loss:4.1720 train_time:172128ms step_avg:2235.43ms
+step:88/200 train_loss:4.1901 train_time:173187ms step_avg:2220.35ms
+step:89/200 train_loss:5.3425 train_time:174390ms step_avg:2207.46ms
+step:90/200 train_loss:4.0689 train_time:175562ms step_avg:2194.52ms
+step:91/200 train_loss:4.2230 train_time:176621ms step_avg:2180.50ms
+step:92/200 train_loss:5.0541 train_time:177688ms step_avg:2166.93ms
+step:93/200 train_loss:4.2783 train_time:178754ms step_avg:2153.67ms
+step:94/200 train_loss:4.2640 train_time:179961ms step_avg:2142.39ms
+step:95/200 train_loss:3.9634 train_time:181105ms step_avg:2130.65ms
+step:96/200 train_loss:3.9635 train_time:182171ms step_avg:2118.26ms
+step:97/200 train_loss:4.2831 train_time:183245ms step_avg:2106.26ms
+step:98/200 train_loss:4.4114 train_time:184347ms step_avg:2094.85ms
+step:99/200 train_loss:4.3347 train_time:185409ms step_avg:2083.25ms
+step:100/200 train_loss:4.0365 train_time:187357ms step_avg:2081.74ms
+step:100/200 val_loss:4.161741 train_time:187359ms step_avg:2081.77ms
+step:101/200 train_loss:4.1403 train_time:188420ms step_avg:2070.55ms
+step:102/200 train_loss:4.3424 train_time:189482ms step_avg:2059.58ms
+step:103/200 train_loss:4.1233 train_time:190572ms step_avg:2049.16ms
+step:104/200 train_loss:4.1968 train_time:192025ms step_avg:2042.82ms
+step:105/200 train_loss:4.1575 train_time:193803ms step_avg:2040.03ms
+step:106/200 train_loss:4.0516 train_time:195826ms step_avg:2039.86ms
+step:107/200 train_loss:4.0648 train_time:197986ms step_avg:2041.09ms
+step:108/200 train_loss:4.1178 train_time:200144ms step_avg:2042.29ms
+step:109/200 train_loss:4.3205 train_time:202298ms step_avg:2043.42ms
+step:110/200 train_loss:4.2816 train_time:204439ms step_avg:2044.39ms
+step:111/200 train_loss:3.9875 train_time:206614ms step_avg:2045.68ms
+step:112/200 train_loss:4.3580 train_time:208775ms step_avg:2046.82ms
+step:113/200 train_loss:4.1761 train_time:210944ms step_avg:2048.00ms
+step:114/200 train_loss:3.8646 train_time:213103ms step_avg:2049.06ms
+step:115/200 train_loss:3.6430 train_time:215272ms step_avg:2050.21ms
+step:116/200 train_loss:3.9503 train_time:217460ms step_avg:2051.51ms
+step:117/200 train_loss:4.4293 train_time:219626ms step_avg:2052.58ms
+step:118/200 train_loss:4.1311 train_time:221776ms step_avg:2053.48ms
+step:119/200 train_loss:3.9862 train_time:223960ms step_avg:2054.68ms
+step:120/200 train_loss:4.1321 train_time:226136ms step_avg:2055.79ms
+step:121/200 train_loss:4.1713 train_time:228301ms step_avg:2056.77ms
+step:122/200 train_loss:4.2935 train_time:230474ms step_avg:2057.81ms
+step:123/200 train_loss:4.2906 train_time:232661ms step_avg:2058.94ms
+step:124/200 train_loss:4.0808 train_time:234835ms step_avg:2059.96ms
+step:125/200 train_loss:3.9366 train_time:237006ms step_avg:2060.92ms
+step:125/200 val_loss:4.139651 train_time:237009ms step_avg:2060.95ms
+step:126/200 train_loss:4.2384 train_time:238908ms step_avg:2059.55ms
+step:127/200 train_loss:4.0462 train_time:241259ms step_avg:2062.04ms
+step:128/200 train_loss:3.9709 train_time:243619ms step_avg:2064.57ms
+step:129/200 train_loss:4.4233 train_time:245975ms step_avg:2067.02ms
+step:130/200 train_loss:4.5581 train_time:248291ms step_avg:2069.09ms
+step:131/200 train_loss:3.9204 train_time:250475ms step_avg:2070.04ms
+step:132/200 train_loss:4.0313 train_time:252651ms step_avg:2070.91ms
+step:133/200 train_loss:4.3057 train_time:254819ms step_avg:2071.70ms
+step:134/200 train_loss:4.1730 train_time:256984ms step_avg:2072.45ms
+step:135/200 train_loss:4.0804 train_time:259164ms step_avg:2073.31ms
+step:136/200 train_loss:4.0137 train_time:261338ms step_avg:2074.11ms
+step:137/200 train_loss:3.9818 train_time:263503ms step_avg:2074.83ms
+step:138/200 train_loss:3.8500 train_time:265679ms step_avg:2075.61ms
+step:139/200 train_loss:4.2569 train_time:267847ms step_avg:2076.33ms
+step:140/200 train_loss:3.7470 train_time:270031ms step_avg:2077.16ms
+step:141/200 train_loss:4.4574 train_time:272206ms step_avg:2077.91ms
+step:142/200 train_loss:3.9124 train_time:274402ms step_avg:2078.80ms
+step:143/200 train_loss:4.0835 train_time:276572ms step_avg:2079.49ms
+step:144/200 train_loss:3.7954 train_time:278766ms step_avg:2080.34ms
+step:145/200 train_loss:4.0882 train_time:280945ms step_avg:2081.07ms
+step:146/200 train_loss:4.3919 train_time:283118ms step_avg:2081.75ms
+step:147/200 train_loss:3.8835 train_time:285303ms step_avg:2082.51ms
+step:148/200 train_loss:4.2460 train_time:287482ms step_avg:2083.20ms
+step:149/200 train_loss:4.0484 train_time:289678ms step_avg:2084.02ms
+step:150/200 train_loss:4.0898 train_time:291863ms step_avg:2084.74ms
+step:150/200 val_loss:4.115479 train_time:291866ms step_avg:2084.76ms
+step:151/200 train_loss:6.1777 train_time:293761ms step_avg:2083.41ms
+step:152/200 train_loss:4.1413 train_time:296144ms step_avg:2085.52ms
+step:153/200 train_loss:4.1364 train_time:298541ms step_avg:2087.70ms
+step:154/200 train_loss:4.0823 train_time:300946ms step_avg:2089.90ms
+step:155/200 train_loss:4.0525 train_time:303297ms step_avg:2091.71ms
+step:156/200 train_loss:3.8099 train_time:305453ms step_avg:2092.15ms
+step:157/200 train_loss:4.0661 train_time:307633ms step_avg:2092.74ms
+step:158/200 train_loss:3.7359 train_time:309821ms step_avg:2093.39ms
+step:159/200 train_loss:3.5703 train_time:312001ms step_avg:2093.96ms
+step:160/200 train_loss:4.2128 train_time:314196ms step_avg:2094.64ms
+step:161/200 train_loss:4.3373 train_time:316392ms step_avg:2095.31ms
+step:162/200 train_loss:4.1767 train_time:318564ms step_avg:2095.82ms
+step:163/200 train_loss:4.1862 train_time:320731ms step_avg:2096.28ms
+step:164/200 train_loss:4.2410 train_time:322913ms step_avg:2096.84ms
+step:165/200 train_loss:3.9924 train_time:325094ms step_avg:2097.38ms
+step:166/200 train_loss:4.1347 train_time:327274ms step_avg:2097.91ms
+step:167/200 train_loss:3.9577 train_time:329442ms step_avg:2098.36ms
+step:168/200 train_loss:4.0160 train_time:331621ms step_avg:2098.86ms
+step:169/200 train_loss:3.9947 train_time:333783ms step_avg:2099.26ms
+step:170/200 train_loss:4.1809 train_time:335952ms step_avg:2099.70ms
+step:171/200 train_loss:4.1594 train_time:338134ms step_avg:2100.21ms
+step:172/200 train_loss:3.8186 train_time:340309ms step_avg:2100.67ms
+step:173/200 train_loss:3.9051 train_time:342484ms step_avg:2101.13ms
+step:174/200 train_loss:3.9818 train_time:344680ms step_avg:2101.71ms
+step:175/200 train_loss:4.1871 train_time:346849ms step_avg:2102.12ms
+step:175/200 val_loss:4.099169 train_time:346852ms step_avg:2102.13ms
+step:176/200 train_loss:3.8823 train_time:348896ms step_avg:2101.78ms
+step:177/200 train_loss:4.0143 train_time:351022ms step_avg:2101.93ms
+step:178/200 train_loss:4.0073 train_time:353371ms step_avg:2103.40ms
+step:179/200 train_loss:3.9974 train_time:355737ms step_avg:2104.96ms
+step:180/200 train_loss:4.0674 train_time:358054ms step_avg:2106.20ms
+step:181/200 train_loss:4.4612 train_time:360230ms step_avg:2106.61ms
+step:182/200 train_loss:4.1895 train_time:362407ms step_avg:2107.01ms
+step:183/200 train_loss:4.0483 train_time:364561ms step_avg:2107.29ms
+step:184/200 train_loss:4.2134 train_time:366715ms step_avg:2107.55ms
+step:185/200 train_loss:3.9736 train_time:368891ms step_avg:2107.95ms
+step:186/200 train_loss:4.1991 train_time:371065ms step_avg:2108.33ms
+step:187/200 train_loss:4.5097 train_time:373226ms step_avg:2108.62ms
+step:188/200 train_loss:4.0517 train_time:375393ms step_avg:2108.95ms
+step:189/200 train_loss:4.0818 train_time:377568ms step_avg:2109.32ms
+step:190/200 train_loss:3.9261 train_time:379730ms step_avg:2109.61ms
+step:191/200 train_loss:4.0321 train_time:382224ms step_avg:2111.73ms
+step:192/200 train_loss:4.1490 train_time:384387ms step_avg:2112.02ms
+step:193/200 train_loss:3.9086 train_time:386555ms step_avg:2112.32ms
+step:194/200 train_loss:3.7554 train_time:388719ms step_avg:2112.60ms
+step:195/200 train_loss:3.9807 train_time:390869ms step_avg:2112.81ms
+step:196/200 train_loss:4.0474 train_time:393053ms step_avg:2113.19ms
+step:197/200 train_loss:3.9541 train_time:395217ms step_avg:2113.46ms
+step:198/200 train_loss:3.9519 train_time:397375ms step_avg:2113.70ms
+step:199/200 train_loss:4.0618 train_time:399524ms step_avg:2113.88ms
+step:200/200 train_loss:4.1035 train_time:401683ms step_avg:2114.12ms
+step:200/200 val_loss:4.089373 train_time:401684ms step_avg:2114.12ms
+peak memory: 2922 MiB

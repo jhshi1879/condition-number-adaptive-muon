@@ -1,0 +1,34 @@
+{
+  "status": "completed",
+  "alpha": 1.0,
+  "matrix_lr": 0.00018,
+  "seed": 1,
+  "backend": "newtonschulz5",
+  "step": 200,
+  "final_val_loss": 4.093263149261475,
+  "step_avg_ms": 2062.24129827399,
+  "val_tokens": 1048576,
+  "val_curve": {
+    "0": 4.221401691436768,
+    "25": 4.2100396156311035,
+    "50": 4.186434268951416,
+    "75": 4.167172908782959,
+    "100": 4.153740882873535,
+    "125": 4.13725471496582,
+    "150": 4.118593692779541,
+    "175": 4.102313995361328,
+    "200": 4.093263149261475
+  },
+  "transform": {
+    "alpha": 1.0,
+    "scale": "muon",
+    "switch_step": null,
+    "late_alpha": null,
+    "late_scale": "rms",
+    "init_checkpoint": "/root/repo/starved/results/run1/checkpoints/muon-lr-0.00072-seed-1.pt",
+    "train_start_shard": 10
+  },
+  "train_tokens": 104857600,
+  "wall_seconds": 504.7654779087752,
+  "logdir": "/root/repo/starved/results/run1/finetune/muon-lr-0.00018-seed-1/logs"
+}

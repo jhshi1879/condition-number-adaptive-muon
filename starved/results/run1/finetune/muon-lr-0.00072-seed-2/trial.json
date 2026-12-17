@@ -1,0 +1,18 @@
+[
+  "--alpha",
+  "1.0",
+  "--scale",
+  "muon",
+  "--matrix-lr",
+  "0.00072",
+  "--seed",
+  "2",
+  "--num-iterations",
+  "200",
+  "--warmdown-iters",
+  "100",
+  "--train-start-shard",
+  "12",
+  "--init-checkpoint",
+  "/root/repo/starved/results/run1/checkpoints/muon-lr-0.00072-seed-2.pt"
+]

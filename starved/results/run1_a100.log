@@ -1,0 +1,178 @@
+start lowlr/a0.25-lr-0.00018-seed-0 (gpu 0)start lowlr/a0.25-lr-0.00018-seed-1 (gpu 0)
+
+done  lowlr/a0.25-lr-0.00018-seed-1: completed 4.33213996887207
+start lowlr/a0.25-lr-0.00018-seed-2 (gpu 0)
+done  lowlr/a0.25-lr-0.00018-seed-0: completed 4.348265647888184
+start lowlr/a0.25-lr-0.00018-seed-3 (gpu 0)
+done  lowlr/a0.25-lr-0.00018-seed-2: completed 4.347407341003418
+start lowlr/a0.25-lr-0.00018-seed-4 (gpu 0)
+done  lowlr/a0.25-lr-0.00018-seed-3: completed 4.344808101654053
+start lowlr/muon-lr-0.00036-seed-0 (gpu 0)
+done  lowlr/muon-lr-0.00036-seed-0: completed 4.280252456665039
+start lowlr/muon-lr-0.00036-seed-1 (gpu 0)
+done  lowlr/a0.25-lr-0.00018-seed-4: completed 4.337944507598877
+start lowlr/muon-lr-0.00036-seed-2 (gpu 0)
+done  lowlr/muon-lr-0.00036-seed-1: completed 4.282337665557861
+start lowlr/muon-lr-0.00036-seed-3 (gpu 0)
+done  lowlr/muon-lr-0.00036-seed-2: completed 4.291607856750488
+start lowlr/muon-lr-0.00036-seed-4 (gpu 0)
+done  lowlr/muon-lr-0.00036-seed-3: completed 4.284885406494141
+start lowlr/muon-lr-0.00072-seed-0 (gpu 0)
+done  lowlr/muon-lr-0.00036-seed-4: completed 4.285597801208496
+start lowlr/muon-lr-0.00072-seed-1 (gpu 0)
+done  lowlr/muon-lr-0.00072-seed-1: completed 4.221401691436768
+start lowlr/muon-lr-0.00072-seed-2 (gpu 0)
+done  lowlr/muon-lr-0.00072-seed-0: completed 4.220374584197998
+start lowlr/muon-lr-0.00072-seed-3 (gpu 0)
+done  lowlr/muon-lr-0.00072-seed-2: completed 4.227554798126221
+start lowlr/muon-lr-0.00072-seed-4 (gpu 0)
+done  lowlr/muon-lr-0.00072-seed-3: completed 4.223353862762451
+start late-tune/muon-lr-0.00036-seed-0 (gpu 0)
+done  late-tune/muon-lr-0.00036-seed-0: completed 4.359384059906006
+start late-tune/muon-lr-0.00036-seed-1 (gpu 0)
+done  lowlr/muon-lr-0.00072-seed-4: completed 4.227201461791992
+start late-tune/muon-lr-0.00036-seed-2 (gpu 0)
+done  late-tune/muon-lr-0.00036-seed-1: completed 4.356760025024414
+start late-tune/muon-lr-0.00072-seed-0 (gpu 0)
+done  late-tune/muon-lr-0.00036-seed-2: completed 4.383152961730957
+start late-tune/muon-lr-0.00072-seed-1 (gpu 0)
+done  late-tune/muon-lr-0.00072-seed-0: completed 4.236231803894043
+start late-tune/muon-lr-0.00072-seed-2 (gpu 0)
+done  late-tune/muon-lr-0.00072-seed-1: completed 4.240448951721191
+start late-tune/muon-lr-0.00144-seed-0 (gpu 0)
+done  late-tune/muon-lr-0.00072-seed-2: completed 4.250832557678223
+start late-tune/muon-lr-0.00144-seed-1 (gpu 0)
+done  late-tune/muon-lr-0.00144-seed-0: completed 4.210293292999268
+start late-tune/muon-lr-0.00144-seed-2 (gpu 0)
+done  late-tune/muon-lr-0.00144-seed-2: completed 4.209471225738525
+done  late-tune/muon-lr-0.00144-seed-1: completed 4.209782123565674
+start late/muon-lr-0.00144-seed-3 (gpu 0)start late/muon-lr-0.00144-seed-4 (gpu 0)
+
+done  late/muon-lr-0.00144-seed-4: completed 4.208953857421875
+start late/switch250-a0.25-lr-0.00144-seed-0 (gpu 0)
+done  late/muon-lr-0.00144-seed-3: completed 4.206418514251709
+start late/switch250-a0.25-lr-0.00144-seed-1 (gpu 0)
+done  late/switch250-a0.25-lr-0.00144-seed-0: completed 4.239715099334717
+start late/switch250-a0.25-lr-0.00144-seed-2 (gpu 0)
+done  late/switch250-a0.25-lr-0.00144-seed-1: completed 4.239527702331543
+start late/switch250-a0.25-lr-0.00144-seed-3 (gpu 0)
+done  late/switch250-a0.25-lr-0.00144-seed-3: completed 4.237432479858398
+start late/switch250-a0.25-lr-0.00144-seed-4 (gpu 0)
+done  late/switch250-a0.25-lr-0.00144-seed-2: completed 4.240768909454346
+start late/switch375-a0.25-lr-0.00144-seed-0 (gpu 0)
+done  late/switch250-a0.25-lr-0.00144-seed-4: completed 4.240206241607666
+start late/switch375-a0.25-lr-0.00144-seed-1 (gpu 0)
+done  late/switch375-a0.25-lr-0.00144-seed-0: completed 4.216969013214111
+start late/switch375-a0.25-lr-0.00144-seed-2 (gpu 0)
+done  late/switch375-a0.25-lr-0.00144-seed-1: completed 4.21791410446167
+start late/switch375-a0.25-lr-0.00144-seed-3 (gpu 0)
+done  late/switch375-a0.25-lr-0.00144-seed-2: completed 4.217495441436768
+start late/switch375-a0.25-lr-0.00144-seed-4 (gpu 0)
+done  late/switch375-a0.25-lr-0.00144-seed-3: completed 4.212973594665527
+start late/switch250-rms1-lr-0.00144-seed-0 (gpu 0)
+done  late/switch375-a0.25-lr-0.00144-seed-4: completed 4.215834140777588
+start late/switch250-rms1-lr-0.00144-seed-1 (gpu 0)
+done  late/switch250-rms1-lr-0.00144-seed-0: completed 4.2028489112854
+start late/switch250-rms1-lr-0.00144-seed-2 (gpu 0)
+done  late/switch250-rms1-lr-0.00144-seed-1: completed 4.206686019897461
+start late/switch250-rms1-lr-0.00144-seed-3 (gpu 0)
+done  late/switch250-rms1-lr-0.00144-seed-2: completed 4.205498218536377
+start late/switch250-rms1-lr-0.00144-seed-4 (gpu 0)
+done  late/switch250-rms1-lr-0.00144-seed-3: completed 4.20098352432251
+start finetune/muon-lr-9e-05-seed-0 (gpu 0)
+done  finetune/muon-lr-9e-05-seed-0: completed 4.105328559875488
+start finetune/muon-lr-9e-05-seed-1 (gpu 0)
+done  finetune/muon-lr-9e-05-seed-1: completed 4.108066558837891
+start finetune/muon-lr-9e-05-seed-2 (gpu 0)
+done  late/switch250-rms1-lr-0.00144-seed-4: completed 4.204473495483398
+start finetune/a0.25-lr-9e-05-seed-0 (gpu 0)
+done  finetune/muon-lr-9e-05-seed-2: completed 4.113450050354004
+start finetune/a0.25-lr-9e-05-seed-1 (gpu 0)
+done  finetune/a0.25-lr-9e-05-seed-0: completed 4.10232400894165
+start finetune/a0.25-lr-9e-05-seed-2 (gpu 0)
+done  finetune/a0.25-lr-9e-05-seed-1: completed 4.105269432067871
+start finetune/muon-lr-0.00018-seed-0 (gpu 0)
+done  finetune/a0.25-lr-9e-05-seed-2: completed 4.110357761383057
+start finetune/muon-lr-0.00018-seed-1 (gpu 0)
+done  finetune/muon-lr-0.00018-seed-0: completed 4.089984893798828
+start finetune/muon-lr-0.00018-seed-2 (gpu 0)
+done  finetune/muon-lr-0.00018-seed-1: completed 4.093263149261475
+start finetune/a0.25-lr-0.00018-seed-0 (gpu 0)
+done  finetune/muon-lr-0.00018-seed-2: completed 4.097821235656738
+start finetune/a0.25-lr-0.00018-seed-1 (gpu 0)
+done  finetune/a0.25-lr-0.00018-seed-0: completed 4.0893731117248535
+start finetune/a0.25-lr-0.00018-seed-2 (gpu 0)
+done  finetune/a0.25-lr-0.00018-seed-1: completed 4.09291934967041
+start finetune/muon-lr-0.00036-seed-0 (gpu 0)
+done  finetune/a0.25-lr-0.00018-seed-2: completed 4.0971784591674805
+start finetune/muon-lr-0.00036-seed-1 (gpu 0)
+done  finetune/muon-lr-0.00036-seed-0: completed 4.076681613922119
+start finetune/muon-lr-0.00036-seed-2 (gpu 0)
+done  finetune/muon-lr-0.00036-seed-1: completed 4.080310344696045
+start finetune/a0.25-lr-0.00036-seed-0 (gpu 0)
+done  finetune/muon-lr-0.00036-seed-2: completed 4.083456516265869
+start finetune/a0.25-lr-0.00036-seed-1 (gpu 0)
+done  finetune/a0.25-lr-0.00036-seed-0: completed 4.085394382476807
+start finetune/a0.25-lr-0.00036-seed-2 (gpu 0)
+done  finetune/a0.25-lr-0.00036-seed-1: completed 4.08906888961792
+start finetune/muon-lr-0.00072-seed-0 (gpu 0)
+done  finetune/a0.25-lr-0.00036-seed-2: completed 4.092660903930664
+start finetune/muon-lr-0.00072-seed-1 (gpu 0)
+done  finetune/muon-lr-0.00072-seed-0: completed 4.074985980987549
+start finetune/muon-lr-0.00072-seed-2 (gpu 0)
+done  finetune/muon-lr-0.00072-seed-1: completed 4.078569412231445
+start finetune/a0.25-lr-0.00072-seed-0 (gpu 0)
+done  finetune/muon-lr-0.00072-seed-2: completed 4.080320358276367
+start finetune/a0.25-lr-0.00072-seed-1 (gpu 0)
+done  finetune/a0.25-lr-0.00072-seed-0: completed 4.10438871383667
+start finetune/a0.25-lr-0.00072-seed-2 (gpu 0)
+done  finetune/a0.25-lr-0.00072-seed-1: completed 4.108401298522949
+done  finetune/a0.25-lr-0.00072-seed-2: completed 4.110569000244141
+# Partial whitening when the step size is starved
+
+6-layer pilot model, seeds [0, 1, 2, 3, 4] (paired: same init and data across arms). Differences are arm - muon in final validation loss, with two-sided 95% t intervals; negative favours the arm; 'baseline better' means the subtracted arm (Muon, or rms1 in the last column) wins. `muon` is train_gpt2.py's Muon exactly (raw Newton-Schulz output times sqrt(max(m, n))); `rms1` is alpha=1 renormalized to RMS 1; `a0.25` is alpha=0.25 renormalized to RMS 1.
+
+## 1. Low learning rate (500 steps, 10-step warmdown)
+
+| lr | muon | rms1 | a0.25 | a0.25 - muon | rms1 - muon | a0.25 - rms1 |
+| --- | ---: | ---: | ---: | --- | --- | --- |
+| 4.5e-05 | 5.0287 | 4.9033 | 4.7987 | -0.2299 [-0.2515, -0.2084] (arm better) | -0.1254 [-0.1388, -0.1119] (arm better) | -0.1046 [-0.1137, -0.0955] (arm better) |
+| 9e-05 | 4.7628 | 4.6343 | 4.5670 | -0.1958 [-0.2116, -0.1799] (arm better) | -0.1285 [-0.1385, -0.1185] (arm better) | -0.0673 [-0.0885, -0.0461] (arm better) |
+| 0.00018 | 4.4698 | 4.3594 | 4.3421 | -0.1277 [-0.1470, -0.1083] (arm better) | -0.1104 [-0.1237, -0.0970] (arm better) | -0.0173 [-0.0315, -0.0031] (arm better) |
+
+Muon's loss by lr (mean over seeds): 4.5e-05: 5.0287, 9e-05: 4.7628, 0.00018: 4.4698, 0.00036: 4.2849, 0.00072: 4.2240
+
+Muon lr that reaches the same loss (log-linear interpolation of the curve above):
+
+- lr 4.5e-05: rms1 is worth Muon at 6.24e-05 (1.39x its lr), a0.25 at 8.20e-05 (1.82x its lr) (from seed means, no interval)
+- lr 9e-05: rms1 is worth Muon at 1.22e-04 (1.36x its lr), a0.25 at 1.43e-04 (1.59x its lr) (from seed means, no interval)
+- lr 0.00018: rms1 is worth Muon at 2.72e-04 (1.51x its lr), a0.25 at 2.91e-04 (1.61x its lr) (from seed means, no interval)
+
+Best low-lr a0.25 (lr 0.00018) vs Muon at its best lr (0.00072): +0.1181 [+0.1090, +0.1273] (baseline better). Both lrs are picked on the same seeds they are tested on.
+
+## 2. Late training (500 steps, 250-step linear warmdown)
+
+Muon lr tuned on this schedule (tune seeds [0, 1, 2]): 0.00036: 4.3664, 0.00072: 4.2425, 0.00144: 4.2098; chosen 0.00144.
+
+| arm | mean | arm - muon |
+| --- | ---: | --- |
+| muon | 4.2090 | - |
+| switch250-a0.25 | 4.2395 | +0.0305 [+0.0294, +0.0317] (baseline better) |
+| switch375-a0.25 | 4.2162 | +0.0073 [+0.0063, +0.0082] (baseline better) |
+| switch250-rms1 | 4.2041 | -0.0049 [-0.0069, -0.0028] (arm better) |
+
+## 3. Fine-tuning proxy (200 steps from each seed's Muon checkpoint, unseen shards, 100-step warmdown, fresh optimizer state)
+
+| lr | muon | a0.25 | a0.25 - muon |
+| --- | ---: | ---: | --- |
+| 9e-05 | 4.1089 | 4.1060 | -0.0030 [-0.0033, -0.0026] (arm better) |
+| 0.00018 | 4.0937 | 4.0932 | -0.0005 [-0.0009, -0.0001] (arm better) |
+| 0.00036 | 4.0801 | 4.0890 | +0.0089 [+0.0082, +0.0096] (baseline better) |
+| 0.00072 | 4.0780 | 4.1078 | +0.0298 [+0.0288, +0.0309] (baseline better) |
+
+Seeds: [0, 1, 2]. Best lr per arm: muon 0.00072, a0.25 0.00036. a0.25 at its best vs Muon at its best: +0.0111 [+0.0084, +0.0138] (baseline better) (best lr chosen on the same seeds, so this slightly favours whichever arm had the noisier grid).
+
+Mean step time (ms, low-lr runs, several trials share a GPU so only ratios matter): muon: 1817, rms1: 1603, a0.25: 1601
+
+- warning: late: Muon's tuned lr 0.00144 is at the edge of the tuning grid
+RUN_DONE

@@ -1,0 +1,16 @@
+[
+  "--alpha",
+  "1.0",
+  "--scale",
+  "muon",
+  "--matrix-lr",
+  "0.00144",
+  "--seed",
+  "3",
+  "--num-iterations",
+  "500",
+  "--warmdown-iters",
+  "250",
+  "--train-start-shard",
+  "0"
+]
