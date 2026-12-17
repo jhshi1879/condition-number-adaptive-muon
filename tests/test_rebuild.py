@@ -8,7 +8,7 @@ from tests.test_adaptive_diag import MUON, SHAPES, load_defs, run_steps
 
 REBUILT = load_defs("rebuild/train_rebuilt.py", {
     "zeropower_via_svd", "zeropower_via_newtonschulz5", "zeropower_backends",
-    "chebyshev_power_coefficients", "apply_chebyshev", "normalized_gram", "spectral_reweight",
+    "chebyshev_power_coefficients", "apply_chebyshev", "normalized_gram", "spectral_reweight", "spectral_reweight_eigh",
     "alpha_from_kappa", "exact_kappa", "RebuiltAdaptiveMuon", "Muon",
 })
 Rebuilt = REBUILT["RebuiltAdaptiveMuon"]
@@ -38,13 +38,13 @@ class MuonEquivalenceTests(unittest.TestCase):
     def test_partial_alpha_keeps_muon_rms_step(self):
         """Every block's update has the Frobenius norm of Muon's (unrenormalized) NS output."""
         torch.manual_seed(0)
-        for shape in ((24, 8), (8, 24), (12, 12)):
+        for transform, shape in [(t, sh) for t in ("eigh", "cheb") for sh in ((24, 8), (8, 24), (12, 12))]:
             p_m = torch.nn.Parameter(torch.zeros(*shape))
             p_r = torch.nn.Parameter(torch.zeros(*shape))
             grad = torch.randn(*shape)
             p_m.grad, p_r.grad = grad.clone(), grad.clone()
             MUON["Muon"]([p_m], lr=1.0).step()
-            Rebuilt([p_r], lr=1.0, alpha=0.3).step()
+            Rebuilt([p_r], lr=1.0, alpha=0.3, transform=transform).step()
             blocks_m = p_m.detach().split(shape[1]) if shape[0] == 3 * shape[1] else (p_m.detach(),)
             blocks_r = p_r.detach().split(shape[1]) if shape[0] == 3 * shape[1] else (p_r.detach(),)
             for bm, br in zip(blocks_m, blocks_r):
@@ -87,6 +87,30 @@ class TransformTests(unittest.TestCase):
                 cos = float((out * target).sum() / (out.norm() * target.norm()))
                 self.assertGreater(cos, 0.99, msg=f"alpha {alpha}, shape {(rows, cols)}")
 
+    def tail_gain_ratio(self, transform, alpha, s, rows=48, cols=144):
+        """Mean gain on the weakest 10% of directions over the target's (1 = exact)."""
+        x, U, V = matrix_with_spectrum(s, rows, cols)
+        g = x.float()
+        o = REBUILT["zeropower_via_newtonschulz5"](g, steps=5)
+        ns_gain = ((U.T @ o.double()) * V.T).sum(1)
+        q = 1 - alpha
+        if transform == "eigh":
+            out = REBUILT["spectral_reweight_eigh"](g, o, q / 2).double()
+        else:
+            c = REBUILT["chebyshev_power_coefficients"](q / 2, 32).float()
+            out = REBUILT["spectral_reweight"](g, o, c).double()
+        target = ns_gain * (s.double() / s[0]).pow(q)
+        gain = ((U.T @ out) * V.T).sum(1)
+        k = len(s) // 10
+        return float((gain / gain.norm())[-k:].mean() / (target / target.norm())[-k:].mean())
+
+    def test_eigh_reweight_follows_target_on_weak_directions(self):
+        """A live-like spectrum spanning 1e-4: eigh tracks the target; the Chebyshev path over-boosts."""
+        s = torch.logspace(0, -4, 48)
+        for alpha in (0.6, 0.3):
+            self.assertAlmostEqual(self.tail_gain_ratio("eigh", alpha, s), 1.0, delta=0.05)
+            self.assertGreater(self.tail_gain_ratio("cheb", alpha, s), 1.5)  # documented limitation
+
     def test_exact_kappa_and_alpha_rule(self):
         s = torch.logspace(0, -3, 101)
         x, _, _ = matrix_with_spectrum(s, 101, 300)
@@ -109,16 +133,17 @@ class AdaptiveScheduleTests(unittest.TestCase):
             for p in params:
                 p.grad = torch.randn_like(p)
             opt.step()
-        steps = sorted({row[2] for row in opt.diag_rows})
+        steps = sorted({row["step"] for row in opt.diag_rows})
         self.assertEqual(steps, [1, 4, 7])
         blocks_per_refresh = sum(3 if s[0] == 3 * s[1] else 1 for s in SHAPES)
         self.assertEqual(len(opt.diag_rows), 3 * blocks_per_refresh)
-        for _, _, _, alpha, kappa in opt.diag_rows:
-            self.assertTrue(0 <= alpha <= 1 and kappa >= 1)
+        for row in opt.diag_rows:
+            self.assertTrue(0 <= row["alpha"] <= 1 and row["kappa"] >= 1)
 
     def test_invalid_options(self):
         p = [torch.nn.Parameter(torch.randn(4, 4))]
-        for kwargs in (dict(alpha=1.5), dict(alpha="fixed"), dict(kappa0=1.0), dict(kappa_every=0)):
+        for kwargs in (dict(alpha=1.5), dict(alpha="fixed"), dict(kappa0=1.0), dict(kappa_every=0),
+                       dict(transform="svd")):
             with self.assertRaises(ValueError):
                 Rebuilt(p, **kwargs)
 

@@ -128,6 +128,30 @@ def spectral_reweight(g, o, coefficients, eps=1e-7):
         result = result.T
     return result.to(o.dtype)
 
+def spectral_reweight_eigh(g, o, exponent, eps=1e-7):
+    """Exact version of spectral_reweight: p(G) = V diag(lam^exponent) V^T from an eigensolve of G.
+
+    The Chebyshev polynomial cannot follow lam^exponent below lam ~ 1e-3 (it flattens at p(0), so the
+    weakest directions get several times their target gain). This path has no such floor beyond
+    float64 round-off; it costs one batched-in-time eigh of the m x m Gram per block per step."""
+    x = g.double()
+    x = x / x.norm().clamp_min(eps)
+    if x.size(0) > x.size(1):
+        x = x.T
+    lam, vecs = torch.linalg.eigh(x @ x.T)
+    lam = (lam / lam[-1].clamp_min(eps)).clamp(0, 1)
+    weights = lam.pow(exponent)
+    reweight = ((vecs * weights) @ vecs.T).float()
+    y = o.float()
+    transposed = y.size(0) > y.size(1)
+    if transposed:
+        y = y.T
+    result = reweight @ y
+    result = result * (y.norm() / result.norm().clamp_min(eps))
+    if transposed:
+        result = result.T
+    return result.to(o.dtype)
+
 def alpha_from_kappa(kappa, kappa0):
     """The recorded rule: alpha = 0 below kappa0, else 1 - log(kappa0) / log(kappa)."""
     if not kappa > kappa0:
@@ -150,8 +174,9 @@ class RebuiltAdaptiveMuon(torch.optim.Optimizer):
 
     Momentum, Nesterov, the QKV split, the Newton-Schulz backend and the step scale are Muon's.
     Each block's NS output O is replaced by p(G) O / ||p(G) O||_F * ||O||_F, where
-    p(lam) ~ lam^((1 - alpha) / 2) is a Chebyshev polynomial on the Gram matrix G of the block
-    (normalized to spectrum [0, 1]). The target spectrum is s_NS(sigma) * (sigma/sigma_max)^(1-alpha):
+    p(lam) = lam^((1 - alpha) / 2) on the Gram matrix G of the block (normalized to spectrum [0, 1]),
+    computed exactly by an eigensolve (transform='eigh', default) or by a degree-`degree` Chebyshev
+    polynomial (transform='cheb', cheaper, but it over-boosts directions with lam below ~1e-3). The target spectrum is s_NS(sigma) * (sigma/sigma_max)^(1-alpha):
     Muon's own, damped on weak directions. alpha = 1 skips the polynomial (exactly Muon).
 
     alpha: a float in [0, 1] (fixed for every block) or 'adaptive'. Adaptive alpha follows the
@@ -160,9 +185,11 @@ class RebuiltAdaptiveMuon(torch.optim.Optimizer):
     undershot and was capped at alpha <= 0.457).
     """
     def __init__(self, params, lr=3e-4, momentum=0.95, nesterov=True, backend_steps=5,
-                 alpha='adaptive', kappa0=10.0, kappa_every=25, degree=32, eps=1e-7):
+                 alpha='adaptive', kappa0=10.0, kappa_every=25, transform='eigh', degree=32, eps=1e-7):
         if alpha != 'adaptive' and not (isinstance(alpha, (int, float)) and 0 <= alpha <= 1):
             raise ValueError("alpha must be 'adaptive' or a number in [0, 1]")
+        if transform not in ('eigh', 'cheb'):
+            raise ValueError("transform must be 'eigh' or 'cheb'")
         if kappa0 <= 1 or kappa_every < 1 or degree < 1:
             raise ValueError("need kappa0 > 1, kappa_every >= 1 and degree >= 1")
         defaults = dict(lr=lr, momentum=momentum, nesterov=nesterov, backend_steps=backend_steps)
@@ -171,39 +198,39 @@ class RebuiltAdaptiveMuon(torch.optim.Optimizer):
         self.kappa0 = kappa0
         self.kappa_every = kappa_every
         self.degree = degree
+        self.transform = transform
         self.eps = eps
         self.diag_rows = None  # set to a list to collect per-block (alpha, kappa) on refresh
 
     def _block_alpha(self, state, i, g1, param):
-        """Returns (alpha, coefficients or None) for block i, refreshing kappa when due."""
+        """alpha for block i; in adaptive mode kappa is refreshed at steps 1, 1 + kappa_every, ..."""
         if self.alpha != 'adaptive':
-            alpha = float(self.alpha)
-            if alpha == 1.0:
-                return 1.0, None
-            key = ('fixed', alpha)
-            cache = state.setdefault('coefficients', {})
-            if key not in cache:
-                cache[key] = chebyshev_power_coefficients((1 - alpha) / 2, self.degree).to(
-                    device=g1.device, dtype=torch.float32)
-            return alpha, cache[key]
+            return float(self.alpha)
         alphas = state.setdefault('alphas', {})
-        if state['step'] % self.kappa_every == 1 or self.kappa_every == 1 or i not in alphas:
+        if (state['step'] - 1) % self.kappa_every == 0 or i not in alphas:
             kappa = exact_kappa(g1)
-            alpha = alpha_from_kappa(kappa, self.kappa0)
-            coefficients = None if alpha == 1.0 else chebyshev_power_coefficients(
-                (1 - alpha) / 2, self.degree).to(device=g1.device, dtype=torch.float32)
-            alphas[i] = (alpha, kappa, coefficients)
+            alphas[i] = alpha_from_kappa(kappa, self.kappa0)
             if self.diag_rows is not None:
-                self.diag_rows.append((param, i, state['step'], alpha, kappa))
-        alpha, _, coefficients = alphas[i]
-        return alpha, coefficients
+                self.diag_rows.append(dict(param=param, block=i, step=state['step'],
+                                           alpha=alphas[i], kappa=kappa))
+        return alphas[i]
+
+    def _coefficients(self, alpha, device):
+        cache = self.__dict__.setdefault('_coefficient_cache', {})
+        key = (alpha, str(device))
+        if key not in cache:
+            cache[key] = chebyshev_power_coefficients((1 - alpha) / 2, self.degree).to(
+                device=device, dtype=torch.float32)
+        return cache[key]
 
     def _transform(self, state, i, g1, param, steps):
         o = zeropower_via_newtonschulz5(g1, steps=steps)
-        alpha, coefficients = self._block_alpha(state, i, g1, param)
+        alpha = self._block_alpha(state, i, g1, param)
         if alpha == 1.0:
             return o
-        return spectral_reweight(g1, o, coefficients, self.eps)
+        if self.transform == 'eigh':
+            return spectral_reweight_eigh(g1, o, (1 - alpha) / 2, self.eps)
+        return spectral_reweight(g1, o, self._coefficients(alpha, g1.device), self.eps)
 
     @torch.no_grad()
     def step(self):
@@ -539,6 +566,8 @@ parser.add_argument("--alpha", type=str, default="adaptive",
                     help="'adaptive' or a fixed alpha in [0, 1] (1 is Muon) for --optimizer rebuilt")
 parser.add_argument("--kappa0", type=float, default=10.0)
 parser.add_argument("--kappa-every", type=int, default=25)
+parser.add_argument("--transform", choices=("eigh", "cheb"), default="eigh",
+                    help="eigh: exact reweight by eigensolve; cheb: Chebyshev polynomial of --degree")
 parser.add_argument("--degree", type=int, default=32)
 parser.add_argument("--matrix-lr-mult", type=float, default=1.0,
                     help="multiplies the matrix (Muon) learning rate 0.1 * 0.0036 only")
@@ -559,8 +588,13 @@ if options.alpha != "adaptive":
         parser.error("--alpha must be 'adaptive' or a number")
     if not 0 <= options.alpha <= 1:
         parser.error("--alpha must lie in [0, 1]")
-if options.matrix_lr_mult <= 0 or options.kappa_every < 1 or options.degree < 1 or options.kappa0 <= 1:
+if not 0 <= options.seed < 2**32:
+    parser.error("--seed must lie in [0, 2**32)")
+if options.matrix_lr_mult <= 0 or not math.isfinite(options.kappa0) or options.kappa_every < 1 or options.degree < 1 or options.kappa0 <= 1:
     parser.error("need matrix-lr-mult > 0, kappa-every >= 1, degree >= 1 and kappa0 > 1")
+if options.optimizer == "muon" and any(getattr(options, k) != parser.get_default(k)
+                                        for k in ("alpha", "kappa0", "kappa_every", "transform", "degree")):
+    parser.error("--alpha, --kappa0, --kappa-every, --transform and --degree apply only to --optimizer rebuilt")
 args = Hyperparameters(
     device_batch_size=options.device_batch_size,
     num_iterations=options.num_iterations,
@@ -619,8 +653,10 @@ if options.optimizer == "muon":
 else:
     optimizer2 = RebuiltAdaptiveMuon(raw_model.transformer.h.parameters(), lr=matrix_lr, momentum=0.95,
                                      alpha=options.alpha, kappa0=options.kappa0,
-                                     kappa_every=options.kappa_every, degree=options.degree)
-    optimizer2.diag_rows = []
+                                     kappa_every=options.kappa_every, transform=options.transform,
+                                     degree=options.degree)
+    if master_process:
+        optimizer2.diag_rows = []  # only rank 0 collects (and clears) the alpha/kappa log
 param_names = {p: n for n, p in raw_model.transformer.h.named_parameters()}
 optimizers = [optimizer1, optimizer2]
 # learning rate decay scheduler (linear warmup and warmdown)
@@ -657,7 +693,7 @@ if master_process:
         result = subprocess.run(['nvidia-smi'], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         f.write(f'{result.stdout}\n')
         f.write('='*100 + '\n')
-        f.write(f"options: {json.dumps(vars(options))}\n")
+        f.write(f"options: {json.dumps(vars(options), allow_nan=False)}\n")
     diag_path = 'logs/%s/alpha_kappa.jsonl' % run_id
 
 training_time_ms = 0
@@ -742,9 +778,10 @@ for step in range(args.num_iterations + 1):
         sched.step()
     if master_process and getattr(optimizer2, 'diag_rows', None):
         with open(diag_path, "a") as f:  # alpha and kappa of each block, when refreshed
-            for p_, i_, k_, a_, kap_ in optimizer2.diag_rows:
-                f.write(json.dumps(dict(step=k_, block=f"{param_names[p_]}[{i_}]", alpha=a_,
-                                        kappa=kap_ if math.isfinite(kap_) else None), allow_nan=False) + "\n")
+            for row in optimizer2.diag_rows:
+                kappa = row['kappa'] if math.isfinite(row['kappa']) else None
+                f.write(json.dumps(dict(step=row['step'], block=f"{param_names[row['param']]}[{row['block']}]",
+                                        alpha=row['alpha'], kappa=kappa), allow_nan=False) + "\n")
         optimizer2.diag_rows.clear()
     # null the gradients
     model.zero_grad(set_to_none=True)
