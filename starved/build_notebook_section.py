@@ -44,7 +44,8 @@ def cells():
         md(text["lowlr"]),
         code("def section(n):\n"
              "    # body of report.md section n, without its heading line\n"
-             "    return report.split(f'## {n}.')[1].split(f'## {n + 1}.')[0].split('\\n', 1)[1]\n"
+             "    body = report.split(f'## {n}.')[1].split(f'## {n + 1}.')[0].split('\\n', 1)[1]\n"
+             "    return body.split('Mean step time')[0]\n"
              "display(Markdown(section(1)))\n"
              "display(Image(filename=str(RUN / 'figures' / 'lowlr_loss_vs_lr.png')))"),
         md(text["late"]),

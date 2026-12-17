@@ -9,7 +9,8 @@ If partial whitening helps whenever the step is too small, it could still be
 useful where the learning rate is held low on purpose: late in training and
 in fine-tuning. We tested three such settings on the pilot's 6-layer model
 (\texttt{starved/}, branch \texttt{starved-step}; code at \texttt{15cdbf6},
-\texttt{9889aae} and \texttt{028cd41}, results at \texttt{68b1179}).
+\texttt{9889aae}, \texttt{028cd41} and \texttt{6385813}, results at \texttt{68b1179},
+figures at \texttt{075c81e}).
 
 Three arms were compared. \emph{Muon} is \texttt{train\_gpt2.py}'s optimizer
 exactly: the raw Newton--Schulz output times $\sqrt{\max(m,n)}$, checked
@@ -34,8 +35,8 @@ embedding and head was unchanged.
 \multicolumn{7}{@{}l}{\emph{Low learning rate} (500 steps, 10-step warmdown, seeds 0--4)}\\
 lr & Muon & rms1 & a0.25 & a0.25$-$Muon & rms1$-$Muon & a0.25$-$rms1\\
 \midrule
-$4.5\times10^{-5}$ & 5.029 & 4.903 & 4.799 & $-0.230$ [$-0.252,-0.208$] & $-0.125$ [$-0.139,-0.112$] & $-0.105$ [$-0.114,-0.096$]\\
-$9\times10^{-5}$ & 4.763 & 4.634 & 4.567 & $-0.196$ [$-0.212,-0.180$] & $-0.129$ [$-0.139,-0.119$] & $-0.067$ [$-0.089,-0.046$]\\
+$4.5\times10^{-5}$ & 5.029 & 4.903 & 4.799 & $-0.230$ [$-0.251,-0.208$] & $-0.125$ [$-0.139,-0.112$] & $-0.105$ [$-0.114,-0.096$]\\
+$9\times10^{-5}$ & 4.763 & 4.634 & 4.567 & $-0.196$ [$-0.212,-0.180$] & $-0.129$ [$-0.138,-0.119$] & $-0.067$ [$-0.088,-0.046$]\\
 $1.8\times10^{-4}$ & 4.470 & 4.359 & 4.342 & $-0.128$ [$-0.147,-0.108$] & $-0.110$ [$-0.124,-0.097$] & $-0.017$ [$-0.032,-0.003$]\\
 $7.2\times10^{-4}$ & 4.224 & & & \multicolumn{3}{l}{best a0.25 above minus this: $+0.118$ [$+0.109,+0.127$]}\\
 \midrule
@@ -87,15 +88,17 @@ training on the same distribution, not a domain shift.
 modestly larger learning rate, and that benefit vanishes once the rate is
 tuned. We found no setting (low fixed rate, warmdown or fine-tuning) where it
 beats Muon at Muon's own tuned rate. One side result: Muon's raw NS5 step has
-RMS below 1, so Muon's learning rate is effectively about 1.5$\times$ smaller
-than that of RMS-normalized variants at the same nominal value.
+RMS below 1, so at the same nominal learning rate Muon behaves like an
+RMS-normalized variant at a lower rate (rms1 matches Muon run at
+1.4--1.5$\times$ the rate, from seed means).
 
 \paragraph{Caveats.} The 6-layer model is small and runs are 500 steps. Seeds
 vary only the initialization (the data order is fixed), so the intervals
 reflect initialization noise and are narrow. The first 30 low-rate runs (rates
 $4.5\times10^{-5}$ and $9\times10^{-5}$, all arms) ran on H100 SXM GPUs and
 the rest on one A100 SXM, after the run was moved to cut cost; every paired
-comparison uses one GPU type. For the same reason fine-tuning was trimmed to
+comparison uses one GPU type, but Muon's loss-versus-rate curve mixes the two
+(H100 for the two smallest rates). For the same reason fine-tuning was trimmed to
 three seeds and two arms. Best-versus-best comparisons pick the learning rate
 on the same seeds they are tested on.
 

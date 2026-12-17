@@ -101,13 +101,15 @@ All runs finished: 55 low-lr, 9 + 17 late-training and 24 fine-tuning runs. The
 first 30 low-lr runs (lr 4.5e-5 and 9e-5, all arms) ran on 4×H100 SXM. The rest ran
 on one A100 SXM, after the run was moved to cut cost. Every paired comparison uses
 a single GPU type. Full tables are in [results/run1/report.md](results/run1/report.md),
-with figures in `results/run1/figures/`. Commits: code 15cdbf6, 9889aae, 028cd41;
-results 68b1179.
+with figures in `results/run1/figures/`. Commits: code 15cdbf6, 9889aae, 028cd41,
+6385813; results 68b1179; figures 075c81e. The console log of the first A100
+session (10 low-lr runs at lr 1.8e-4) was not kept; their per-trial logs are in
+`results/run1/lowlr/`.
 
 - **Low lr.** a0.25 beats exact Muon by 0.230, 0.196 and 0.128 at lr 4.5e-5, 9e-5 and
   1.8e-4, and every interval excludes 0. Most of this is step size: rms1 alone wins
   by 0.11-0.13, which matches Muon run at 1.4-1.5× the lr. The direction effect
-  (a0.25 - rms1) is -0.105 [-0.114, -0.096], -0.067 [-0.089, -0.046] and
+  (a0.25 - rms1) is -0.105 [-0.114, -0.096], -0.067 [-0.088, -0.046] and
   -0.017 [-0.032, -0.003], and it shrinks as the lr rises. At Muon's tuned lr (7.2e-4,
   4.224), Muon is 0.118 [0.109, 0.127] ahead of the best low-lr a0.25 run.
 - **Late training** (Muon's tuned lr is 1.44e-3, the top of its grid). Switching to
@@ -123,8 +125,11 @@ results 68b1179.
 helps only when the lr is well below the optimum, and the effect is gone once the lr
 is tuned. None of the starved settings tested gives it an advantage over tuned Muon.
 A side finding: raw NS5 output has RMS below 1, so at the same nominal lr Muon
-steps about 1.5× smaller than RMS-normalized variants.
+behaves like an RMS-normalized variant at a lower lr (rms1 matches Muon at
+1.4-1.5× the lr, from seed means).
 
 **Caveats.** The model is small, and runs are 500 steps (200 for fine-tuning). Seeds
 vary only the initialization, so the intervals are narrow. Best-vs-best comparisons
-choose the lr on the same seeds they are tested on.
+choose the lr on the same seeds they are tested on. Muon's best lr is at the top of
+its grid in the late-training and fine-tuning settings. Muon's low-lr curve mixes H100
+(two smallest lrs) and A100 points.

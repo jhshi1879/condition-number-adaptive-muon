@@ -56,7 +56,7 @@ to run. Its source is ../../diagnostics/build_notebook_section.py.
   figures followup_figures/starved_*.png), and in the notebook section "Partial
   whitening at starved step sizes", built by ../../starved/build_notebook_section.py.
   Code and results in ../../starved/ (branch starved-step; code 15cdbf6, 9889aae,
-  028cd41; results 68b1179).
+  028cd41, 6385813; results 68b1179; figures 075c81e).
 
 paper.pdf now runs longer than before because of the new section. Rebuild with
 pdflatex paper.tex (twice). analysis_training_runs_final.pdf was regenerated with
