@@ -20,6 +20,8 @@ the polynomial, per-layer κ̂/α logs, and a matched-warmdown rerun, which is i
 [pilot/](pilot/README.md) holds the LR-tuned comparison of Muon with linear
 interpolation. Results are in [diagnostics/RESULTS.md](diagnostics/RESULTS.md), the
 final report (`submission/final/paper.pdf`, Section 6) and the final notebook.
+Commits: code 3373d51, b85a241; offline checks c8faad3; Experiment 1 results 8ffbbf2;
+Experiment 2–4 results 501fb4c; pilot cd73bd2.
 
 ## Training
 

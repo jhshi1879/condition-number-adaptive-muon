@@ -16,9 +16,10 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
 GPU = ROOT / "diagnostics/results/gpu"  # H100 SXM pod: all GPU experiments
-# Experiments 2-4 also ran on the H100 SXM (the A100 attempt was stopped for cost). If the
-# complete run is absent, fall back to the incomplete first attempt (stopped at step ~4,850).
-A100 = GPU if (GPU / "logs/exp4_adaptive_wd1800.txt").exists() else ROOT / "diagnostics/results/gpu_exp4_attempt1_partial"
+# Experiments 2-4 ran on the H100 SXM. A complete run would be published under gpu/logs/;
+# otherwise use the incomplete run that stopped at step ~4,850 (flat folder layout).
+EXP4_COMPLETE = (GPU / "logs/exp4_adaptive_wd1800.txt").exists()
+EXP4_ROOT = GPU / "logs" if EXP4_COMPLETE else ROOT / "diagnostics/results/gpu_exp4_attempt1_partial"
 OUT = ROOT / "diagnostics/results/figures"
 VAL = re.compile(r"^step:(\d+)/(\d+) val_loss:([\d.]+) train_time:(\d+)ms step_avg:([\d.na]+)ms")
 RECORDED = {
@@ -31,11 +32,11 @@ COLORS = ["#3b6fb6", "#d1495b", "#edae49", "#00798c", "#66a182", "#8d6a9f"]
 
 
 def exp4_dir(run):
-    return A100 / "logs" / run if A100 == GPU else A100 / run
+    return EXP4_ROOT / run
 
 
 def exp4_log():
-    return A100 / "logs/exp4_adaptive_wd1800.txt" if A100 == GPU else A100 / "exp4_adaptive_wd1800.txt"
+    return EXP4_ROOT / "exp4_adaptive_wd1800.txt"
 
 
 def val_curve(path):
@@ -98,7 +99,7 @@ def exp4(summary):
     partial = "" if rows[-1][0] == 6200 else f", stopped at step {rows[-1][0]}"
     ax.plot([r[0] for r in rows[1:]], [r[1] for r in rows[1:]], label=f"Adaptive, warmdown 1800 (H100, new{partial})", color=COLORS[1])
     ax.axvline(4400, color="#bbbbbb", lw=0.8, ls=":")
-    ax.text(4420, 4.5, "warmdown starts (Muon, new run)", fontsize=6, color="#777777")
+    ax.text(4420, 4.5, "step 4,400: 1,800-step warmdown starts\n(Muon and the new run)", fontsize=6, color="#777777")
     for (name, path), c in zip(RECORDED.items(), [COLORS[0], "#999999"]):
         rec = val_curve(path)
         summary["exp4"][name] = final(rec)
@@ -134,9 +135,9 @@ def exp3(summary, run="exp4_adaptive_wd1800"):
     axes[1].set_yscale("log")
     for ax in axes:
         ax.set_xlabel("step"); ax.legend(fontsize=7, ncol=2)
-    fig.suptitle("Exp. 3: per-layer alpha and kappa-hat during the 6,200-step adaptive run", fontsize=10)
+    fig.suptitle(f"Exp. 3: per-layer alpha and kappa-hat during the adaptive run (steps 1-{max(r['step'] for r in rows):,})", fontsize=10)
     fig.tight_layout(); fig.savefig(OUT / "exp3_alpha_kappa_per_layer.png", dpi=150)
-    # per-layer heatmap of alpha (MLP in) over time
+    # per-layer heatmap of alpha over time, one panel per matrix kind
     layers = sorted({int(r["block"].split(".")[0]) for r in rows})
     fig, axes = plt.subplots(1, len(MATRIX_KIND), figsize=(15, 3), sharey=True)
     for ax, (key, name) in zip(axes, MATRIX_KIND):
@@ -265,7 +266,7 @@ def main():
     for fn in (exp1, exp3, exp2, exp4, speedruns):
         try:
             fn(summary)
-        except (FileNotFoundError, AssertionError, IndexError, KeyError) as e:
+        except FileNotFoundError as e:  # only absent data is tolerated; real bugs raise
             summary.setdefault("missing", []).append(f"{fn.__name__}: {e!r}")
     (ROOT / "diagnostics/results/summary.json").write_text(json.dumps(summary, indent=1, allow_nan=False))
     print(json.dumps({k: v for k, v in summary.items()}, indent=1)[:6000])

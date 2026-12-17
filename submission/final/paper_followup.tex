@@ -5,7 +5,10 @@
 After the instructor's review we ran five new experiments (the LR-tuned pilot and Experiments 1--4) to test the
 confounds listed above. All code, logs and analysis scripts are in the
 repository (\texttt{pilot/} and \texttt{diagnostics/}, branch
-\texttt{adaptive-diagnostics}). Table~\ref{tab:followup} summarizes them, and
+\texttt{adaptive-diagnostics}; code at commits \texttt{3373d51} and
+\texttt{b85a241}, offline checks at \texttt{c8faad3}, Experiment~1 results at
+\texttt{8ffbbf2}, Experiment~2--4 results at \texttt{501fb4c}; the pilot is at
+\texttt{cd73bd2} and \texttt{7d9dc4f}). Table~\ref{tab:followup} summarizes them, and
 Appendix~\ref{app:followup} gives their configurations.
 
 \begin{table}[H]
@@ -47,7 +50,10 @@ was $3.6\times10^{-4}$, with mean 4.260. On held-out seeds 3--5 the losses were 
 difference was $+0.0523$ (95\% $t$-interval $[+0.0174,+0.0871]$, $n=3$), and step
 times were equal (1,632 vs.\ 1,635\,ms). Properly scaled Muon reaches 4.20
 at 500 steps, whereas the earlier unscaled baseline reached only 5.44. The
-earlier $-0.19$ advantage therefore reflected the missing step scale. Partial
+earlier $-0.19$ advantage is therefore largely explained by the missing step
+scale, although the backend (Newton--Schulz instead of exact SVD) and seeds
+also changed. Only linear $\alpha=0.25$ was retested; the power transforms
+were not. Partial
 flattening helped only when the step size was starved: at the smallest rate,
 $1.8\times10^{-4}$, the candidate still edged out Muon (4.343 vs.\ 4.359).
 
@@ -63,10 +69,10 @@ recorded step is 2--5\% of Muon's root-mean-square step at the same learning
 rate (25--50$\times$ smaller). Its direction also departs from the polar
 factor as the spectrum spreads. The cosine to $UV^\top$ falls from 0.98 to
 0.54--0.63 as the log-standard-deviation rises from 0.5 to 2, while Muon's NS5
-stays at 0.82--0.99. Figure~\ref{fig:polygain} shows why. The polynomial's gain
-on a singular value $\sigma$ of the normalized block falls well below 1 for
-$\sigma\lesssim0.01$; for example it is 0.045 at $\sigma=10^{-3}$, where the
-regularized target is 0.10 and the polar map is 1. A normalized $768\times768$
+stays at 0.82--0.99. Figure~\ref{fig:polygain} shows why. The polynomial's
+output singular value $\sigma\,p(\sigma^2)$ for an input singular value $\sigma$ of the
+normalized block falls well below the polar map's 1 for $\sigma\lesssim0.01$; for
+example it is 0.045 at $\sigma=10^{-3}$, where the regularized target gives 0.10. A normalized $768\times768$
 block has typical singular values near $1/\sqrt{768}\approx0.036$, and in the
 real momentum matrices of the $\alpha=1$ run a median of 91\% of singular
 values lay below 0.01. There the polynomial output had a median cosine of only
@@ -77,16 +83,16 @@ warmdown) under three optimizers (Figure~\ref{fig:exp1}).
 Vanilla Muon reached validation loss \textbf{3.975}. The adaptive code at
 $\alpha=1$ as recorded reached \textbf{4.868}. With Muon's Nesterov momentum and
 step scale it reached \textbf{4.138}. The step-scale and momentum differences
-explain most of the 0.89 gap. The remaining 0.16 comes from the polynomial,
-which is not a polar map and whose smaller output norm shrinks the step about
-2.7$\times$ (median $\|P\|_F/\sqrt r=0.38$). Every earlier comparison of the
+explain most of the 0.89 gap. The remaining 0.16 is most likely due to the polynomial
+(no run isolated it), which is not a polar map and whose smaller output norm
+shrinks the step about 2.7$\times$ (median $\|P\|_F/\sqrt r=0.38$). Every earlier comparison of the
 adaptive optimizer with Muon therefore mixed the adaptive rule with an
 implementation that already lost badly at $\alpha=1$.
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=\linewidth]{followup_figures/polynomial_gain_curves.png}
-\caption{Gain that the degree-32 polynomial applies to each singular value of
+\caption{Output singular value $\sigma\,p(\sigma^2)$ that the degree-32 polynomial gives each singular value $\sigma$ of
 the Frobenius-normalized block (red), compared with the regularized target it
 approximates (blue) and the ideal $\sigma^{1-\alpha}$ (dashed). The vertical
 line marks the 0.01 spectral floor.}
@@ -134,20 +140,21 @@ transform was 0.996. Most of the error sits in the smallest 10\% of directions:
 there the applied gain is about 0.28 of the target. That error is
 small next to the estimator's bias and the step-size handicap. The polynomial
 matters at large $\alpha$ (Experiment~1), but the rule never selects large
-$\alpha$. The adaptive rule underperformed mainly because of the idea as
-implemented (a biased, saturating estimator feeding a conservative exponent
-map) and the missing step scale, not because of the polynomial.
+$\alpha$. At the $\alpha$ the rule actually used, the biased, saturating estimator
+feeding a conservative exponent map and the missing step scale matter more
+than the polynomial error.
 
 \paragraph{Per-layer behaviour.}
-$\alpha$ started near the 0.45 ceiling in every block, because the first
-momentum is nearly rank-one. Within about 100 steps it fell to 0.25--0.40 and
-then drifted slowly downward (Figure~\ref{fig:exp3}). Value projections stayed
+At step 1, $\alpha$ ranged from 0.35 to 0.457 across blocks (mean 0.44),
+close to the ceiling, because the first momentum is nearly rank-one. By step
+100 the mean had fallen to about 0.36 (range 0.18--0.45), and it then drifted
+slowly downward (Figure~\ref{fig:exp3}). Value projections stayed
 highest (mean 0.38) and MLP output projections lowest (mean 0.25, minimum
 0.06). Middle layers chose less flattening than the first and last layers
-(mean $\alpha$ after step 1,000: 0.26 in layer 5 vs.\ 0.33 and 0.37 in layers
-0 and 11). In other words, the adaptive optimizer spent the whole run much
-closer to normalized momentum than to Muon. Combined with steps 25--50$\times$
-smaller than Muon's, this explains its slow progress from the first hundred
+(mean $\alpha$ after step 1,000: about 0.26--0.27 in layers 5--10, lowest 0.256 in
+layer 7, vs.\ 0.33 and 0.37 in layers 0 and 11). In other words, the adaptive optimizer spent the whole run much
+closer to normalized momentum than to Muon. Combined with steps much smaller than Muon's
+(25--50$\times$ on synthetic matrices), this explains its slow progress from the first hundred
 steps on (Figure~\ref{fig:speedruns}).
 
 \begin{figure}[H]
@@ -188,7 +195,7 @@ gap (3.6825 vs.\ 3.2776). Muon's entire 1,800-step warmdown phase lowered its
 loss by 0.138; the adaptive run improved by 0.122 over the same steps without
 a warmdown. Even if a matched warmdown added Muon's full 0.138 on top of
 that, which overstates it, the adaptive run would end near 3.54. That is still
-8\% above Muon. The schedule mismatch is therefore a minor part of the 13\% gap. The
+8\% above Muon. The schedule mismatch is therefore a minor part of the 12\% gap. The
 main causes are those identified in Experiments 1--3.
 
 \begin{figure}[H]
@@ -207,13 +214,15 @@ dashed curve is the incomplete matched-warmdown run.}
 Fixed $\alpha=1$ does not reproduce Muon in this code base, so the earlier
 124M comparisons tested an implementation, not the idea of adapting the
 degree of orthogonalization. The adaptive rule's own failure has three parts.
-First, its steps are 25--50$\times$ smaller than Muon's at the same learning rate.
+First, its steps are much smaller than Muon's at the same learning rate
+(25--50$\times$ on synthetic matrices of the model's shapes).
 Second, the moment estimator is biased low and capped, so $\alpha\le0.457$ and in
 practice $\alpha\approx0.3$. Third, at the large $\alpha$ it never reaches,
 the polynomial would not be a polar map anyway. The 10-step warmdown explains
-at most a small part of the gap. In the six-layer model, the fixed transforms'
-earlier wins disappeared once step size was matched and tuned. No variant beat
-AdamW or tuned Muon in any matched comparison. A fair test of adaptive
+at most a small part of the gap. In the six-layer model, linear interpolation's
+earlier win disappeared once step size was matched and tuned; the power
+transforms were not retested. No variant beat tuned Muon, and none beat AdamW in
+the 124M speedruns (no variant was compared with AdamW under matched settings). A fair test of adaptive
 orthogonalization would use Muon's momentum and step scale, an unbiased
 $\kappa$ estimate (for example a few power or Lanczos iterations), an exponent
 map that can reach $\alpha=1$, and a learning-rate sweep. None of these was run

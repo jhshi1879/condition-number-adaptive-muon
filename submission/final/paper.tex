@@ -34,9 +34,9 @@ $+0.000565$ at 100 steps to $-0.040974$ at 500.  Because baselines and
 implementations differ across experiment families, these findings do not
 establish superiority to a common practical Muon or AdamW baseline.
 The follow-up diagnostics explain the adaptive result. At fixed $\alpha=1$ the
-adaptive code is not Muon (500-step loss 4.868 vs.\ 3.975), mainly because
-its steps are 25--50$\times$ smaller than Muon's and its momentum differs. Its moment estimator
-underestimates condition numbers about $6.5\times$ and caps $\alpha$ at 0.457,
+adaptive code is not Muon (500-step loss 4.868 vs.\ 3.975), and adding Muon's momentum and step scale closes
+most of that gap (4.138). Its moment estimator
+underestimates the 95/5 percentile singular-value ratio about $6.5\times$ and caps $\alpha$ at 0.457,
 so in practice $\alpha\approx0.3$. Its polynomial is accurate at those
 exponents. The 10-step warmdown explains at most a small part of the gap. With
 Muon's step scale and tuned learning rates, Muon also beat the best fixed
@@ -51,9 +51,10 @@ to fixed spectral transformations in a smaller, controlled testbed.  The
 strongest supported conclusion is conditional: several selected transforms
 improved on their \emph{own} matched-seed reference at short budgets, but
 baseline differences and limited tuning prevent an overall optimizer
-ranking.  Follow-up diagnostics (Section~\ref{sec:followup}) show that both
-the adaptive pilot and the fixed-transform wins were confounded by a missing
-step scale, and that tuned Muon beats the strongest fixed transform.
+ranking.  Follow-up diagnostics (Section~\ref{sec:followup}) show that the
+adaptive pilot lacked Muon's step scale, and that tuned Muon beats linear
+interpolation ($\alpha=0.25$), the one fixed transform retested with that
+scale; the power transforms were not retested.
 
 \section{Summary}
 We revisit an adaptive optimizer pilot and existing fixed-transform screening
@@ -447,8 +448,8 @@ speedrun records are at
 The notebook reports SHA-256 hashes for sources staged from a dirty working
 tree, which the result commit alone does not reconstruct.  The archive
 includes 15 hash-verified source files, but no dataset or complete runtime
-environment.  Hardware nondeterminism, missing shard checksums, absent
-and missing shard checksums further limit reproducibility. The follow-up
+environment.  Hardware nondeterminism and missing shard checksums further limit
+reproducibility. The follow-up
 diagnostics' matched-warmdown run is incomplete (Section~\ref{sec:followup}).
 
 Future work could match schedules, momentum, tuning budgets, token budgets
@@ -458,9 +459,11 @@ estimate and an exponent map that can reach $\alpha=1$.
 
 \section{Conclusion}
 The evidence does not support condition-number-adaptive Muon as implemented.
-Its pilot was worse, and the follow-up diagnostics trace this to a
-25--50$\times$ smaller step and to an estimator that caps $\alpha$ near 0.46
-(in practice about 0.3), not to the schedule or the polynomial.  Fixed spectral
+Its pilot was worse, and the follow-up diagnostics point to a much
+smaller step (25--50$\times$ on synthetic matrices) and an estimator that caps
+$\alpha$ near 0.46 (in practice about 0.3). An incomplete matched-warmdown run
+suggests the schedule is a minor factor, and the polynomial is accurate at the
+$\alpha$ the rule selects.  Fixed spectral
 transforms show promising within-family, short-budget differences across five
 paired seeds, including an observed reversal between budgets for one power exponent.
 Once linear interpolation used Muon's step scale and a tuned learning rate,

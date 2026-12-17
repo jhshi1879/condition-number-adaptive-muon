@@ -76,7 +76,9 @@ def cells():
         "rows = ['| run (124M, 6,200 steps) | final val loss | step avg (ms) |', '|---|---:|---:|']\n"
         "rows += [f\"| {k} | {v['val_loss']:.4f} | {v['step_avg_ms']:.0f} |\" for k, v in summary['exp4'].items() if 'val_loss' in v]\n"
         "display(Markdown('\\n'.join(rows)))\n"
-        "print('Note: the new run stopped early; its last logged value is at step', summary['exp4']['Adaptive, warmdown 1800 (H100, this run)']['step'])\n"
+        "last = summary['exp4']['Adaptive, warmdown 1800 (H100, this run)']['step']\n"
+        "if last < 6200:\n"
+        "    print('Note: the new run stopped early; its last logged value is at step', last)\n"
         "display(Image(filename=str(RES / 'figures' / 'exp4_matched_warmdown.png')))\n"
         "display(Image(filename=str(RES / 'figures' / 'speedruns_all_models.png')))"))
     out.append(md(text["conclusion"]))

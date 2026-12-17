@@ -45,7 +45,9 @@ to run. Its source is ../../diagnostics/build_notebook_section.py.
   estimator and polynomial, per-layer kappa-hat/alpha logs, and a matched-warmdown
   rerun. The rerun stopped early at about step 4,850; logs survive through step 4,125.
   Code, raw logs and analysis in ../../diagnostics/ (see diagnostics/README.md and
-  diagnostics/RESULTS.md).
+  diagnostics/RESULTS.md). Commits on branch adaptive-diagnostics: code 3373d51,
+  b85a241; offline checks c8faad3; Experiment 1 results 8ffbbf2; Experiment 2-4
+  results 501fb4c; pilot cd73bd2.
 
 paper.pdf now runs longer than before because of the new section. Rebuild with
 pdflatex paper.tex (twice). analysis_training_runs_final.pdf was regenerated with
