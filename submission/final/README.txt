@@ -32,7 +32,7 @@ are pinned to commit 313e8994e0f13c79a6bb36bc4ead74ced1872ea3.
 
 Follow-up experiments (December 2026)
 -------------------------------------
-After the review, five new experiments were run. They are reported in paper.pdf,
+After the review, six new experiments were run. They are reported in paper.pdf,
 Section 6 "Follow-up Diagnostics" and Appendix "Follow-up Experiment Configurations"
 (source: paper_followup.tex, figures in followup_figures/), and in the notebook's
 section "Follow-up experiments (December 2026)", inserted after "Final
@@ -58,6 +58,16 @@ to run. Its source is ../../diagnostics/build_notebook_section.py.
   Code and results in ../../starved/ (branch starved-step; code 15cdbf6, 9889aae,
   028cd41, 6385813; results 68b1179; figures 075c81e).
 
-paper.pdf now runs longer than before because of the new section. Rebuild with
+Rebuilt adaptive Muon (December 2026)
+-------------------------------------
+The adaptive optimizer was rebuilt on Muon's own update path (alpha=1 is Muon; exact
+condition number and exact spectral reweighting) and compared with LR-tuned Muon at
+500 steps: +0.435 worse (95% CI [+0.390, +0.479], 3 paired seeds). Reported in paper.pdf,
+Section 7 "Rebuilt Adaptive Muon on Muon's Update Path" (source: paper_rebuild.tex), and in
+the notebook section "Rebuilt adaptive Muon (December 2026)", inserted after the follow-up
+and starved-step sections (source: ../../rebuild/build_notebook_section.py; its cells only read saved
+results). Code, raw logs and analysis: ../../rebuild/ (README.md, RESULTS.md).
+
+paper.pdf now runs longer than before because of the new sections. Rebuild with
 pdflatex paper.tex (twice). analysis_training_runs_final.pdf was regenerated with
 jupyter nbconvert --to pdf without executing any archived cell.
