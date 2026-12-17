@@ -42,8 +42,11 @@ def train_losses(path):
 def equivalence():
     """Per-step train-loss agreement with Muon (seed 0, lr x1) of rebuilt alpha=1 and of a repeat of
     Muon itself (GPU nondeterminism), over all steps and over the steps the (cut-short) repeat reached."""
+    names = ("muon_lr1_s0", "alpha1_lr1_s0", "muon_lr1_s0_repeat.partial")
+    if not all((GPU / f"{k}.stdout").exists() for k in names):
+        return None
     base = train_losses(GPU / "muon_lr1_s0.stdout")
-    others = {k: train_losses(GPU / f"{k}.stdout") for k in ("alpha1_lr1_s0", "muon_lr1_s0_repeat.partial")}
+    others = {k: train_losses(GPU / f"{k}.stdout") for k in names[1:]}
     repeat_steps = set(others["muon_lr1_s0_repeat.partial"])
     result = {}
     for name, o in others.items():
@@ -100,7 +103,7 @@ def main():
     diffs = [p["diff"] for p in paired]
     T975 = {1: 12.706, 2: 4.303, 3: 3.182, 4: 2.776}  # two-sided 95% t quantiles for small n
     paired_ci = None
-    if len(diffs) >= 2:
+    if 2 <= len(diffs) <= len(T975) + 1:
         half = T975[len(diffs) - 1] * statistics.stdev(diffs) / len(diffs) ** 0.5
         paired_ci = dict(n=len(diffs), mean=statistics.mean(diffs), lower=statistics.mean(diffs) - half,
                          upper=statistics.mean(diffs) + half)

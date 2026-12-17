@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.25 (TeX Live 2023/Debian) (preloaded format=pdflatex 2026.12.17)  17 DEC 2026 10:43
+This is pdfTeX, Version 3.141592653-2.6-1.40.25 (TeX Live 2023/Debian) (preloaded format=pdflatex 2026.12.17)  17 DEC 2026 10:48
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -958,13 +958,13 @@ Package rerunfilecheck Info: File `paper.out' has not changed.
 (rerunfilecheck)             Checksum: 51876FDF910B68EBA59FDCE61D8DAD41;7783.
  ) 
 Here is how much of TeX's memory you used:
- 14732 strings out of 476182
- 238434 string characters out of 5795594
+ 14736 strings out of 476182
+ 238472 string characters out of 5795594
  1941975 words of memory out of 5000000
  36022 multiletter control sequences out of 15000+600000
- 665538 words of font info for 270 fonts, out of 8000000 for 9000
+ 665693 words of font info for 272 fonts, out of 8000000 for 9000
  14 hyphenation exceptions out of 8191
- 75i,19n,79p,1002b,618s stack positions out of 10000i,1000n,20000p,200000b,200000s
+ 75i,19n,79p,1002b,616s stack positions out of 10000i,1000n,20000p,200000b,200000s
 </usr/share/texmf/fonts/type1/public/lm/lmbx10.pfb></usr/share/texmf/fonts/ty
 pe1/public/lm/lmbx12.pfb></usr/share/texmf/fonts/type1/public/lm/lmex10.pfb></u
 sr/share/texmf/fonts/type1/public/lm/lmmi10.pfb></usr/share/texmf/fonts/type1/p
@@ -979,7 +979,7 @@ c/lm/lmsy10.pfb></usr/share/texmf/fonts/type1/public/lm/lmsy7.pfb></usr/share/t
 exmf/fonts/type1/public/lm/lmsy8.pfb></usr/share/texmf/fonts/type1/public/lm/lm
 tt10.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/symbols/msa
 m10.pfb>
-Output written on paper.pdf (42 pages, 2637782 bytes).
+Output written on paper.pdf (42 pages, 2638113 bytes).
 PDF statistics:
  734 PDF objects out of 1000 (max. 8388607)
  555 compressed objects within 6 object streams

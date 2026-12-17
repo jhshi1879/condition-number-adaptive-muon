@@ -47,7 +47,25 @@ In adaptive mode, rank 0 writes the per-block α and κ to `logs/<run>/alpha_kap
 - `offline_check.py`: CPU check against an exact SVD on the saved live spectra
   (`results/offline_check.json`).
 - `run_queue.sh`: runs named 500-step runs one after another on one GPU.
+- `analyze.py`: parses `results/gpu/*.stdout` and `results/gpu/alpha_kappa/*.jsonl`. Writes
+  `results/summary.json` (runs, sweep, best rates, paired seeds and CI, α by block type, α=1 equivalence)
+  and `results/figures/rebuild_lr_sweep.png` and `rebuild_alpha_by_type.png`.
+- `build_notebook_section.py` and `notebook_text.json`: insert the section "Rebuilt adaptive Muon" into
+  `submission/final/analysis_training_runs_final.ipynb`, after the follow-up section. Only the new cells,
+  which read saved results, are executed.
+- `results/gpu/`: raw stdout, trainer logs (with code) and per-block α/κ for every GPU run.
 - `../tests/test_rebuild.py`: CPU tests. They check that α=1 is bitwise Muon, that the RMS
   step matches Muon's, that eigh follows the target on weak directions (and that cheb does not),
   and they cover the κ rule and the refresh schedule.
 - `RESULTS.md`: the GPU comparison.
+
+## Reproduce
+
+```sh
+python -m unittest tests.test_rebuild -v                  # CPU
+python rebuild/offline_check.py --steps 500,2000 --blocks-every 2   # CPU, ~1 min
+python data/cached_fineweb10B.py 3                       # GPU pod
+bash rebuild/run_queue.sh muon_lr2_s0:"--optimizer muon --matrix-lr-mult 2" adapt_lr0.5_s0:"--matrix-lr-mult 0.5"
+python rebuild/analyze.py                                # anywhere, after copying results
+python rebuild/build_notebook_section.py                 # updates the final notebook
+```

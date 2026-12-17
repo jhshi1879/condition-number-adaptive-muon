@@ -7,7 +7,7 @@ optimizer was not a fair test of the idea: at fixed $\alpha=1$ it was not Muon, 
 polynomial zeroed small singular values, and its $\widehat\kappa$ capped $\alpha$ at
 0.457. We therefore rebuilt it so that $\alpha=1$ \emph{is} Muon
 (\texttt{rebuild/train\_rebuilt.py}; branch \texttt{adaptive-rebuild}, code at
-\texttt{c736193} and \texttt{ce76d84}, H100 results at \texttt{9d83600}).
+\texttt{c736193} and \texttt{ce76d84}, H100 results at \texttt{9d83600}, A100 results and this section at \texttt{5f8d3cb}).
 
 \paragraph{Method.} Muon's Nesterov momentum, compiled Newton--Schulz output $O$,
 QKV split and $\sqrt{\max(m,n)}$ step scale are unchanged. Each block's $O$ is replaced by
@@ -18,7 +18,7 @@ damped on weak directions, with Muon's RMS step for every $\alpha$. $\alpha=1$ s
 step. The rule $\alpha=1-\ln\kappa_0/\ln\kappa$ ($\kappa_0=10$) is kept, but
 $\kappa=\sigma_{95\%}/\sigma_{5\%}$ now comes from an exact float64 eigensolve every 25 steps.
 On 72 saved live spectra the recorded proxy gave a median $\kappa$ of 32 against an exact 233
-(about $10\times$ too low on attention blocks, too high on MLP blocks). The exact transform
+(about $10\times$ too low on attention blocks, too high on the sampled MLP-input blocks). The exact transform
 matches its target (cosine 0.9998). A degree-32 Chebyshev polynomial would over-boost the
 weakest 10\% of directions about $4\times$, and the recorded one under-boosted them (0.63).
 
@@ -45,15 +45,15 @@ mean [95\% CI] & & & $+0.435$ [$+0.390$, $+0.479$] \\
 \end{table}
 
 \paragraph{Results.} Fixed $\alpha=1$ reproduces Muon: the update is bitwise identical on CPU,
-and on the H100 the final losses were 3.9744 vs.\ 3.9740. Their per-step losses differed by
-no more than a repeat of Muon differs from itself. Seed-0 sweep: Muon 4.169, 3.974,
+and on the H100 the final losses were 3.9744 vs.\ 3.9740. Over the first 166 steps their per-step losses
+differed by at most 0.0034, comparable to a repeat of Muon (0.0026), i.e.\ GPU nondeterminism. Seed-0 sweep: Muon 4.169, 3.974,
 \textbf{3.931}, 4.021 at $\times0.5,1,2,4$. Adaptive 4.429, \textbf{4.384}, 4.609 at
 $\times0.25,0.5,1$. Both optima are bracketed. Table~\ref{tab:rebuild} gives the held-out comparison: the
-rebuilt adaptive optimizer loses by $+0.435$ [$+0.390$, $+0.479$] on every seed, and its step
+rebuilt adaptive optimizer loses by $+0.435$ [$+0.390$, $+0.479$] (per seed $+0.418$ to $+0.453$), and its step
 costs $1.5\times$ Muon's time on H100. With exact $\kappa$ the rule picks $\alpha\approx0.65$ on
 attention blocks and drives MLP blocks down over training. MLP output blocks reach
-$\alpha\approx0$ by step 475, which damps every direction by $\sigma/\sigma_{\max}$. A single fixed
-$\alpha=0.75$ run at Muon's best rate also lost (4.044 vs.\ 3.931). So damping weak directions
+a mean $\alpha<0.02$ by step $\approx$400, which damps every direction by $\sigma/\sigma_{\max}$. A single fixed
+$\alpha=0.75$ run at Muon's best rate also lost (4.044 on the A100 vs.\ 3.931 for Muon seed 0 on the H100). This suggests damping weak directions
 hurts even without the rule's low MLP $\alpha$. Figure~\ref{fig:rebuild} shows the sweep.
 
 \begin{figure}[H]
@@ -64,8 +64,7 @@ against the matrix learning-rate multiplier, with held-out seeds (right).}
 \label{fig:rebuild}
 \end{figure}
 
-\paragraph{Interpretation.} With implementation confounds removed, the remaining gap is the idea
-itself: per-block partial whitening chosen by condition number loses to LR-tuned Muon at this
+\paragraph{Interpretation.} With implementation confounds removed, the remaining gap is attributable to the idea as implemented: per-block partial whitening chosen by condition number loses to LR-tuned Muon at this
 scale and budget. Limitations: 500 steps only; seeds vary initialization, not data order; the
 fixed-$\alpha$ result is a single run; $\kappa_0$ and the $\kappa$ definition were not tuned.
 Full details are in \texttt{rebuild/RESULTS.md}.
