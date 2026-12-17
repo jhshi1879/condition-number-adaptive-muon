@@ -206,6 +206,21 @@ class DriverTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 runner.cached(trial)
 
+    def test_trimmed_finetune(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            runner = FakeRunner()
+            options = self.options(tmp, "--finetune-seeds", "0", "1", "2",
+                                   "--finetune-arms", "muon", "a0.25")
+            with contextlib.redirect_stdout(io.StringIO()):
+                summary = run_starved.run_experiment(options, runner=runner)
+            report = (Path(tmp) / "report.md").read_text()
+        ft = [t for t in runner.seen if t.stage == "finetune"]
+        self.assertEqual(len(ft), 2 * 4 * 3)
+        self.assertEqual(summary["finetune_seeds"], [0, 1, 2])
+        self.assertNotIn("rms1_vs_muon", summary["finetune"]["rows"][0])
+        self.assertEqual(summary["warnings"], [])
+        self.assertIn("| lr | muon | a0.25 | a0.25 - muon |", report)
+
     def test_paired_handles_divergence(self):
         base = [fake_result(4.0)] * 3
         cand = [dict(status="diverged", final_val_loss=None)] + [fake_result(3.9)] * 2

@@ -121,7 +121,7 @@ def finetune_trials(root, options, seeds=None):
     return [Trial("finetune", arm, lr, seed, steps=options.finetune_steps,
                   warmdown=options.finetune_warmdown, init_checkpoint=checkpoint_path(root, seed),
                   train_start_shard=8 + 2 * seed, **ARMS[arm])
-            for lr in options.finetune_lrs for arm in ARMS for seed in seeds]
+            for lr in options.finetune_lrs for arm in options.finetune_arms for seed in seeds]
 
 
 class Runner:
@@ -264,8 +264,9 @@ def summarize(results, late_lr, options, finetune_seeds=None):
     tune_lrs = sorted(options.late_tune_lrs)
     if late_lr in (tune_lrs[0], tune_lrs[-1]):
         summary["warnings"].append(f"late: Muon's tuned lr {late_lr:g} is at the edge of the tuning grid")
-    ft_seeds = seeds if finetune_seeds is None else finetune_seeds
-    if list(ft_seeds) != list(seeds):
+    planned = options.finetune_seeds
+    ft_seeds = planned if finetune_seeds is None else finetune_seeds
+    if list(ft_seeds) != list(planned):
         summary["warnings"].append(f"finetune: only seeds {ft_seeds} have a Muon checkpoint "
                                    "(the others diverged)")
 
@@ -304,13 +305,14 @@ def summarize(results, late_lr, options, finetune_seeds=None):
     rows = []
     for lr in options.finetune_lrs:
         row = dict(lr=lr)
-        for arm in ARMS:
+        for arm in options.finetune_arms:
             row[arm] = cell(table, "finetune", arm, lr, ft_seeds)
         row["a0.25_vs_muon"] = compare(table, "finetune", ft_seeds, "a0.25", lr)
-        row["rms1_vs_muon"] = compare(table, "finetune", ft_seeds, "rms1", lr)
+        if "rms1" in options.finetune_arms:
+            row["rms1_vs_muon"] = compare(table, "finetune", ft_seeds, "rms1", lr)
         rows.append(row)
     best = {}
-    for arm in ARMS:
+    for arm in options.finetune_arms:
         curve = arm_means(table, "finetune", arm)
         best[arm] = min(curve, key=curve.get)
     summary["finetune"] = {
@@ -387,12 +389,16 @@ def render_report(summary):
         lines.append(f"| {arm} | {fmt(e['mean'])} | {fmt_ci(e['vs_muon']) if 'vs_muon' in e else '-'} |")
     lines += ["", f"## 3. Fine-tuning proxy ({c['finetune_steps']} steps from each seed's Muon "
               f"checkpoint, unseen shards, {c['finetune_warmdown']}-step warmdown, fresh optimizer state)", "",
-              "| lr | muon | rms1 | a0.25 | a0.25 - muon | rms1 - muon |",
-              "| --- | ---: | ---: | ---: | --- | --- |"]
+              "| lr | " + " | ".join(c["finetune_arms"]) + " | a0.25 - muon |"
+              + (" rms1 - muon |" if "rms1" in c["finetune_arms"] else ""),
+              "| --- |" + " ---: |" * len(c["finetune_arms"]) + " --- |"
+              + (" --- |" if "rms1" in c["finetune_arms"] else "")]
     for r in ft["rows"]:
-        lines.append(f"| {r['lr']:g} | {fmt(r['muon']['mean'])} | {fmt(r['rms1']['mean'])} | "
-                     f"{fmt(r['a0.25']['mean'])} | {fmt_ci(r['a0.25_vs_muon'])} | "
-                     f"{fmt_ci(r['rms1_vs_muon'])} |")
+        line = (f"| {r['lr']:g} | " + " | ".join(fmt(r[a]["mean"]) for a in c["finetune_arms"])
+                + f" | {fmt_ci(r['a0.25_vs_muon'])} |")
+        if "rms1_vs_muon" in r:
+            line += f" {fmt_ci(r['rms1_vs_muon'])} |"
+        lines.append(line)
     best = ", ".join(f"{arm} {lr:g}" for arm, lr in ft["best_lr"].items())
     lines += ["", f"Seeds: {summary['finetune_seeds']}. Best lr per arm: {best}. a0.25 at its best vs Muon at its best: "
               f"{fmt_ci(ft['a0.25_best_vs_muon_best'])} (best lr chosen on the same seeds, "
@@ -404,6 +410,8 @@ def render_report(summary):
 
 
 def run_experiment(options, runner=None):
+    if options.finetune_seeds is None:
+        options.finetune_seeds = list(options.seeds)
     root = Path(options.output_dir).resolve()
     root.mkdir(parents=True, exist_ok=True)
     runner = runner or Runner(root, options)
@@ -418,7 +426,7 @@ def run_experiment(options, runner=None):
     late = late_trials(late_lr, options)
     reused = {t: results[replace(t, stage="late-tune")] for t in late
               if t.arm == "muon" and t.seed in options.tune_seeds}
-    ft_seeds = [s for s in options.seeds if results[next(
+    ft_seeds = [s for s in options.finetune_seeds if results[next(
         t for t in stage1 if t.save_checkpoint and t.seed == s)]["status"] == "completed"]
     todo = [t for t in late if t not in reused] + finetune_trials(root, options, ft_seeds)
     results.update(runner.run_all(todo))
@@ -442,6 +450,9 @@ def build_parser():
     parser.add_argument("--late-warmdown", type=int, default=250)
     parser.add_argument("--late-tune-lrs", type=float, nargs="+", default=[0.00036, 0.00072, 0.00144])
     parser.add_argument("--tune-seeds", type=int, nargs="+", default=[0, 1, 2])
+    parser.add_argument("--finetune-seeds", type=int, nargs="+",
+                        help="seeds for fine-tuning (default: --seeds)")
+    parser.add_argument("--finetune-arms", nargs="+", choices=list(ARMS), default=list(ARMS))
     parser.add_argument("--finetune-steps", type=int, default=200)
     parser.add_argument("--finetune-warmdown", type=int, default=100)
     parser.add_argument("--finetune-lrs", type=float, nargs="+",
@@ -463,6 +474,10 @@ def main(argv=None):
         values = getattr(options, name)
         if any(v <= 0 for v in values) or len(set(values)) != len(values):
             parser.error(f"--{name.replace('_', '-')} must be positive and unique")
+    if options.finetune_seeds is not None and not set(options.finetune_seeds) <= set(options.seeds):
+        parser.error("--finetune-seeds must be a subset of --seeds")
+    if not {"muon", "a0.25"} <= set(options.finetune_arms):
+        parser.error("--finetune-arms must include muon and a0.25")
     if not set(options.tune_seeds) <= set(options.seeds):
         parser.error("--tune-seeds must be a subset of --seeds")
     if options.gpus < 1 or options.per_gpu < 1:

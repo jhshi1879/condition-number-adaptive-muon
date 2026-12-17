@@ -60,6 +60,9 @@ isolates the direction change from that step-size change.
    (shard 8 + 2 × seed), with a 100-step warmdown and fresh optimizer state, at lr in
    {9e-5, 1.8e-4, 3.6e-4, 7.2e-4} for all three arms. This is continued training on
    the same distribution, not a domain shift.
+   **As run (cost cut):** on Junhui's request the run moved from 4×H100 to one
+   A100, so fine-tuning was trimmed to seeds 0-2 and the muon and a0.25 arms
+   (`--finetune-seeds 0 1 2 --finetune-arms muon a0.25`): 24 runs instead of 60.
 
 Only the matrix (Muon) lr is starved. The AdamW lr for the embedding/lm_head stays
 at 0.0036 in every run, and fine-tuning restarts AdamW with fresh state; this is the
@@ -81,8 +84,8 @@ On a GPU pod, from the repo root:
 ```sh
 pip install huggingface_hub
 python data/cached_fineweb10B.py 20
-nohup python starved/run_starved.py --output-dir starved/results/run1 --gpus 1 --per-gpu 4 \
-  > starved/results/run1.log 2>&1 &
+nohup python starved/run_starved.py --output-dir starved/results/run1 --gpus 1 --per-gpu 2 \
+  --finetune-seeds 0 1 2 --finetune-arms muon a0.25 > starved/results/run1.log 2>&1 &
 ```
 
 Rerunning the same command resumes; finished trials are skipped. Results go to
