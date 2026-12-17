@@ -357,7 +357,8 @@ def render_report(summary):
         "# Partial whitening when the step size is starved", "",
         f"6-layer pilot model, seeds {c['seeds']} (paired: same init and data across arms). "
         "Differences are arm - muon in final validation loss, with two-sided 95% t intervals; "
-        "negative favours the arm; 'baseline better' means the subtracted arm (Muon, or rms1 in the last column) wins. `muon` is train_gpt2.py's Muon exactly (raw Newton-Schulz "
+        "negative favours the arm; 'baseline better' means the subtracted arm "
+        "(Muon, or rms1 in the low-lr table's last column) wins. `muon` is train_gpt2.py's Muon exactly (raw Newton-Schulz "
         "output times sqrt(max(m, n))); `rms1` is alpha=1 renormalized to RMS 1; `a0.25` is "
         "alpha=0.25 renormalized to RMS 1.", "",
         "## 1. Low learning rate (500 steps, 10-step warmdown)", "",

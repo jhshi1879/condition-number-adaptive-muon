@@ -24,6 +24,8 @@ and confidence intervals, against **train_gpt2.py's Muon exactly**.
   `--train-start-shard`. The result file now also holds the validation curve and the
   transform settings. With default flags it behaves exactly as before, including
   the data order.
+- `starved/analyze.py`: three figures (loss vs lr, paired differences with intervals,
+  late-training curves) from a finished run: `python starved/analyze.py starved/results/run1`.
 - `starved/run_starved.py`: the experiment driver. It runs several trials at once
   on each GPU (the 6-layer model leaves most of an H100 idle).
 
@@ -72,8 +74,8 @@ The decision is per comparison: the arm "beats Muon" only if the whole interval
 is below 0.
 
 That is 55 + 9 + 17 runs of 500 steps (Muon's late-training runs on seeds 0-2 reuse
-the tuning runs at the chosen lr) and 60 runs of 200 steps, about 105 500-step
-equivalents. If a seed's Muon checkpoint run diverges, that seed is dropped from
+the tuning runs at the chosen lr) and 60 runs of 200 steps (24 as run, see above), about 105 500-step
+equivalents (about 86 as run). If a seed's Muon checkpoint run diverges, that seed is dropped from
 fine-tuning and the report says so. Each trial directory keeps its flags in
 `trial.json`, and resuming with different settings is refused.
 

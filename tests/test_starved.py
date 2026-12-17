@@ -221,6 +221,31 @@ class DriverTests(unittest.TestCase):
         self.assertEqual(summary["warnings"], [])
         self.assertIn("| lr | muon | a0.25 | a0.25 - muon |", report)
 
+    def test_analyze_trimmed_run_with_diverged_late_seed(self):
+        import analyze
+
+        def result(loss, curve_end=500):
+            return dict(status="completed" if curve_end == 500 else "diverged",
+                        final_val_loss=loss if curve_end == 500 else None, step_avg_ms=100.0,
+                        val_curve={str(s): loss + (500 - s) / 500 for s in range(0, curve_end + 1, 25)})
+
+        class Curves(FakeRunner):
+            def run_all(self, trials):
+                out = super().run_all(trials)
+                for t in out:
+                    end = 325 if (t.stage == "late" and t.arm == "switch375-a0.25" and t.seed == 4) else 500
+                    out[t] = result(out[t]["final_val_loss"], end)
+                return out
+
+        with tempfile.TemporaryDirectory() as tmp:
+            options = self.options(tmp, "--finetune-seeds", "0", "1", "2",
+                                   "--finetune-arms", "muon", "a0.25")
+            with contextlib.redirect_stdout(io.StringIO()):
+                run_starved.run_experiment(options, runner=Curves())
+                analyze.main(Path(tmp))
+            names = sorted(p.name for p in (Path(tmp) / "figures").glob("*.png"))
+        self.assertEqual(names, ["late_curves.png", "lowlr_loss_vs_lr.png", "paired_differences.png"])
+
     def test_paired_handles_divergence(self):
         base = [fake_result(4.0)] * 3
         cand = [dict(status="diverged", final_val_loss=None)] + [fake_result(3.9)] * 2

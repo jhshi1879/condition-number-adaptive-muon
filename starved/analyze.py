@@ -3,9 +3,9 @@
 Usage: python starved/analyze.py starved/results/run1
 Writes <run>/figures/{lowlr_loss_vs_lr,paired_differences,late_curves}.png.
 """
+import argparse
 import json
 import statistics
-import sys
 from pathlib import Path
 
 import matplotlib
@@ -89,18 +89,19 @@ def forest_figure(summary, out):
 def late_figure(summary, curves, out):
     lr = summary["late_lr"]
     fig, ax = plt.subplots(figsize=(6.4, 4.0))
+    seeds = summary["config"]["seeds"]
     for color, arm in zip(COLORS, summary["late"]):
-        stage = "late-tune" if arm == "muon" else "late"
-        per_seed = []
-        for seed in summary["config"]["seeds"]:
-            name = f"late/{arm}-lr-{lr:g}-seed-{seed}"
-            if arm == "muon" and seed in summary["config"]["tune_seeds"]:
-                name = f"{stage}/{arm}-lr-{lr:g}-seed-{seed}"
-            if curves.get(name):
-                per_seed.append({int(k): v for k, v in curves[name].items()})
-        steps = sorted(s for s in per_seed[0] if s >= 200)
+        per_seed = [{int(k): v for k, v in (curves.get(f"late/{arm}-lr-{lr:g}-seed-{s}") or {}).items()}
+                    for s in seeds]
+        if not all(per_seed):
+            print(f"late_curves: skipping {arm}, a seed has no curve")
+            continue
+        # a diverged seed's curve stops early: plot only steps every seed reached
+        steps = sorted(set.intersection(*(set(c) for c in per_seed)))
+        steps = [s for s in steps if s >= 200]
+        label = arm if all(500 in c for c in per_seed) else f"{arm} (a seed diverged)"
         ax.plot(steps, [statistics.mean(c[s] for c in per_seed) for s in steps], "-o", color=color,
-                lw=2, ms=4, label=arm)
+                lw=2, ms=4, label=label)
     for step in (250, 375):
         ax.axvline(step, color=MUTED, lw=0.8, ls="--")
     ax.set_xlabel("step (warmdown starts at 250)", color=TEXT)
@@ -126,4 +127,6 @@ def main(run):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    parser = argparse.ArgumentParser(description="Figures for the starved-step experiment")
+    parser.add_argument("run", type=Path, help="output directory of run_starved.py")
+    main(parser.parse_args().run)
