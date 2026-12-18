@@ -4,6 +4,9 @@ Network, data pipeline and the fixed SGD settings of the non-filter parameters f
 airbench94_muon.py from https://github.com/KellerJordan/cifar10-airbench (MIT License,
 Copyright (c) 2024 Keller Jordan). Changes: 45k/5k train/validation split, no test-time
 augmentation, the filter optimizer is the arm under test, no torch.compile.
+The SGD baseline on the filters uses airbench's momentum 0.85 and coupled weight decay 1.0, which
+with the summed loss over a 2,000-image batch equals 5e-4 per image-averaged step (the usual CIFAR
+value); its lr grid is centred on airbench94's SGD filter lr (~1.5e-3).
 Muon arms use the airbench Muon settings (momentum 0.6, 3 Newton-Schulz steps, no sqrt(max)
 scale, weights renormalized before each step); the baseline is SGD-Nesterov on the filters.
 """
@@ -143,7 +146,7 @@ def run_trial(ctx, arm, lr, seed, stage):
     matrix = common.make_matrix_optimizer(
         arm, filters, lr, BASELINE, baseline_kw=dict(momentum=0.85, weight_decay=1.0),
         muon_kw=dict(momentum=0.6, ns_steps=3, scale="none", normalize_weights=True,
-                     log_kappa=(arm == "muon")),
+                     log_kappa=(arm == "muon"), eigh_dtype=torch.float32),
         names={p: names[p] for p in filters})
     optimizers = [aux, matrix]
     common.remember_initial_lr(optimizers)

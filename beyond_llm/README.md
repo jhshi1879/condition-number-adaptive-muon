@@ -4,7 +4,7 @@ The professor's follow-up question: no Muon variant beat LR-tuned vanilla Muon o
 speedrun, so how do the variants do on other ML tasks? This directory compares six optimizers on
 five standard non-LLM benchmarks: training from scratch, full fine-tuning, LoRA fine-tuning,
 regression and distillation. Each arm gets its own lr tuning and held-out seeds.
-Plan: [Plan: Muon variants beyond LLM training](https://claude.ai/artifact/SvQY9eNmREHeiG3YSi8NFB).
+The plan was agreed in the project thread; the protocol below is that plan.
 
 ## Arms
 
@@ -44,6 +44,22 @@ Each module's docstring gives the data source, splits and full recipe.
 - Comparison: the paired held-out difference vs Muon, with a 95% t-interval.
 - The CE-only control for distillation retrains Muon and the best variant without the teacher.
 - Diagnostics: per-layer κ (σ95/σ5) for `muon`, plus the α that `adaptive` chooses, every 25 steps.
+
+## Recipe choices to keep in mind
+
+- Regression puts the 90→512 input layer on the matrix optimizer too (tabular inputs are dense
+  features, not an embedding). Only the 512→1 output row stays on AdamW.
+- On BatchNorm convnets (ImageNet, distillation, CIFAR) the Muon arms renormalize each weight to
+  Frobenius norm sqrt(rows) before every step (airbench's practice; each of those convs feeds a
+  BatchNorm, so this changes no function). The SGD baseline uses weight decay instead.
+- CIFAR-10 keeps airbench's Muon settings for every Muon arm: momentum 0.6, 3 Newton-Schulz steps,
+  no sqrt(max) scale. The other tasks use train_gpt2.py's settings: momentum 0.95, 5 steps, sqrt(max).
+- `adaptive` re-weights with a float32 eigensolve on the 4090 runs (its float64 is slow); κ always
+  comes from float64. `tests/test_beyond_llm.py` checks float32 against float64.
+- `seconds` includes κ logging for `muon` and `adaptive` (a float64 eigensolve every 25 steps), so
+  it is an upper bound on their step time.
+- A zero gradient block (LoRA A at step 1, since B starts at 0) gives a zero update in every arm and
+  does not refresh `adaptive`'s α.
 
 ## Running
 

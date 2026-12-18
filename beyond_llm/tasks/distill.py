@@ -125,7 +125,7 @@ def prepare(data_dir):
 
 
 def load_teacher(path):
-    ckpt = torch.load(path, map_location="cpu", weights_only=False)
+    ckpt = torch.load(path, map_location="cpu", weights_only=True)
     state = ckpt.get("model", ckpt)
     state = {k.replace("module.", "", 1): v for k, v in state.items()}
     model = resnet32x4()
@@ -148,6 +148,7 @@ def setup(args):
     ctx = dict(train=(images[:n], labels[:n]), val=(images[45000:], labels[45000:]), test=data["test"],
                teacher=teacher, opts=opts)
     ctx["teacher_test_accuracy"] = common.accuracy(teacher, *data["test"], _prep)
+    assert not teacher.training  # KD targets use the teacher's running BatchNorm statistics
     print(f"teacher test accuracy {ctx['teacher_test_accuracy']:.4f}", flush=True)
     return ctx
 
@@ -174,11 +175,12 @@ def run_trial(ctx, arm, lr, seed, stage):
     names = {p: n for n, p in student.named_parameters()}
     matrix = common.make_matrix_optimizer(
         arm, convs, lr, BASELINE, baseline_kw=dict(weight_decay=wd),
-        muon_kw=dict(normalize_weights=True, log_kappa=(arm == "muon")),
+        muon_kw=dict(normalize_weights=True, log_kappa=(arm == "muon"), eigh_dtype=torch.float32),
         names={p: names[p] for p in convs})
     optimizers = [aux, matrix]
     common.remember_initial_lr(optimizers)
     kd = stage != "control"
+    ctx["teacher"].eval()
     T = opts["temperature"]
     train_x, train_y = ctx["train"][0].to(dev), ctx["train"][1].to(dev)
     bs = opts["batch_size"]

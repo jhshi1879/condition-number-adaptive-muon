@@ -35,7 +35,7 @@ GRIDS = {
 TUNE_SEEDS = [0]
 HELDOUT_SEEDS = [1000, 1001, 1002]
 DEFAULTS = dict(dataset="cifar", model="vit_large_patch16_224.augreg_in21k", rank=8, lora_alpha=16,
-                batch_size=64, micro_batch=None, epochs=50, warmup_frac=0.1, crop=None,
+                batch_size=64, micro_batch=32, epochs=50, warmup_frac=0.1, crop=None,
                 head_lr=1e-3, eval_every=10, eval_batch=256, max_train=None)
 REPO = "XiN0919/VTAB-1k"
 TARGETS = ("attn.qkv", "attn.proj", "mlp.fc1", "mlp.fc2")

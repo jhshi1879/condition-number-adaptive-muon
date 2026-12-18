@@ -170,3 +170,52 @@ class AnalyzeTests(unittest.TestCase):
             self.assertAlmostEqual(s["vs_muon"]["baseline"]["mean"], -0.2)
             self.assertTrue(os.path.exists(os.path.join(out, "figures", "forest.png")))
             self.assertIn("interp", open(os.path.join(out, "report.md")).read())
+
+
+class ReviewFixTests(unittest.TestCase):
+    def test_finite_tree_cleans_nested_nan(self):
+        self.assertEqual(common.finite_tree(dict(a=[1.0, float("nan")], b=dict(c=float("inf")), d="x")),
+                         dict(a=[1.0, None], b=dict(c=None), d="x"))
+
+    def test_cpu_batches_reraises_worker_errors_and_stops_on_break(self):
+        x, y = torch.zeros(10, 3, 2, 2, dtype=torch.uint8), torch.zeros(10, dtype=torch.long)
+        batches = common.CpuBatches(x, y, 4)
+        self.assertEqual(sum(1 for _ in batches), 2)
+        for _ in batches:
+            break  # must not hang
+        bad = common.CpuBatches(x, y[:3], 4)  # labels too short: indexing fails in the worker
+        with self.assertRaises(RuntimeError):
+            list(bad)
+
+    def test_adaptive_skips_zero_gradient_refresh(self):
+        from beyond_llm.optim import MuonVariant
+        p = torch.nn.Parameter(torch.randn(4, 16))
+        opt = MuonVariant([p], lr=0.1, variant="adaptive", kappa_every=25)
+        opt.diag_rows = []
+        p.grad = torch.zeros(4, 16)
+        before = p.detach().clone()
+        opt.step()
+        torch.testing.assert_close(p.detach(), before)
+        self.assertEqual(opt.diag_rows, [])
+        p.grad = torch.randn(4, 16)
+        opt.step()  # first non-zero gradient computes alpha even though step 2 is not a refresh step
+        self.assertEqual(len(opt.diag_rows), 1)
+
+    def test_accuracy_keeps_eval_mode(self):
+        model = torch.nn.Sequential(torch.nn.Flatten(), torch.nn.Linear(12, 3)).eval()
+        common.accuracy(model, *images(4, 2, 3), lambda u: u.float())
+        self.assertFalse(model.training)
+
+    def test_verdict_rule(self):
+        from beyond_llm import analyze
+        self.assertEqual(analyze.verdict(dict(lower=0.1, upper=0.3)), "win")
+        self.assertEqual(analyze.verdict(dict(lower=-0.1, upper=0.3)), "tie")
+        self.assertEqual(analyze.verdict(dict(lower=-0.3, upper=-0.1)), "loss")
+        self.assertEqual(analyze.verdict(dict(diverged=True)), "loss (diverged)")
+
+    def test_heldout_without_tuned_lr_is_an_error(self):
+        with tempfile.TemporaryDirectory() as out, mock.patch.object(
+                importlib.import_module("beyond_llm.tasks.regression"), "setup",
+                lambda args: dict(opts=dict(importlib.import_module("beyond_llm.tasks.regression").DEFAULTS))):
+            with self.assertRaises(SystemExit):
+                sweep.main(["--task", "regression", "--out", out, "--stages", "heldout", "--data-dir", out])

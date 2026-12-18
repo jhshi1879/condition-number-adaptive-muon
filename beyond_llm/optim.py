@@ -150,6 +150,10 @@ class MuonVariant(torch.optim.Optimizer):
     def _block_update(self, p, state, i, g, steps):
         """Update for one 2D block g; adaptive returns NS norm, others Frobenius sqrt(min)."""
         v = self.variant
+        if g.norm() == 0:
+            # e.g. LoRA A at step 1 (B = 0): every arm's update is zero; don't let adaptive cache an
+            # alpha or log a kappa computed from an all-zero block
+            return torch.zeros_like(g, dtype=torch.float32)
         if v == "interp":
             if self.log_kappa and self._refresh_due(state):
                 self._log(p, i, state, exact_kappa(g), None)
@@ -171,7 +175,11 @@ class MuonVariant(torch.optim.Optimizer):
         return o  # muon, and normuon before its row normalization
 
     @torch.no_grad()
-    def step(self):
+    def step(self, closure=None):
+        loss = None
+        if closure is not None:
+            with torch.enable_grad():
+                loss = closure()
         for group in self.param_groups:
             for p in group["params"]:
                 if p.grad is None:
@@ -198,5 +206,6 @@ class MuonVariant(torch.optim.Optimizer):
                 block_rows, block_cols = blocks[0].shape
                 factor = max(block_rows, block_cols) ** 0.5 if group["scale"] == "sqrt_max" else 1.0
                 if group["normalize_weights"]:
-                    p.data.mul_(len(p.data) ** 0.5 / p.data.norm())
+                    p.data.mul_(len(p.data) ** 0.5 / p.data.norm().clamp_min(1e-12))
                 p.data.add_(u.view_as(p).to(p.dtype), alpha=-group["lr"] * factor)
+        return loss

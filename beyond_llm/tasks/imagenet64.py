@@ -70,10 +70,19 @@ def prepare(data_dir):
     for split, files in splits.items():
         paths = [hf_hub_download(REPO, f, repo_type="dataset", cache_dir=os.path.join(data_dir, "hf"))
                  for f in files]
-        with ProcessPoolExecutor(max_workers=min(len(paths), os.cpu_count() or 1)) as pool:
-            parts = list(pool.map(_decode, paths))
-        np.save(os.path.join(root, f"{split}_x.npy"), np.concatenate([p[0] for p in parts]))
-        np.save(os.path.join(root, f"{split}_y.npy"), np.concatenate([p[1] for p in parts]))
+        # decode two shards at a time straight into a disk-backed array, to keep host RAM low
+        import pyarrow.parquet as pq
+        sizes = [pq.ParquetFile(p).metadata.num_rows for p in paths]
+        xs = np.lib.format.open_memmap(os.path.join(root, f"{split}_x.npy"), mode="w+", dtype=np.uint8,
+                                       shape=(sum(sizes), 3, 64, 64))
+        ys = np.empty(sum(sizes), dtype=np.int16)
+        offsets = np.cumsum([0] + sizes)
+        with ProcessPoolExecutor(max_workers=2) as pool:
+            for i, (part_x, part_y) in enumerate(pool.map(_decode, paths)):
+                xs[offsets[i]:offsets[i + 1]], ys[offsets[i]:offsets[i + 1]] = part_x, part_y
+        xs.flush()
+        del xs
+        np.save(os.path.join(root, f"{split}_y.npy"), ys)
     open(done, "w").close()
     return root
 
@@ -89,7 +98,7 @@ def make_model(num_classes=1000):
 
 def setup(args):
     root = prepare(args.data_dir)
-    x = torch.from_numpy(np.load(os.path.join(root, "train_x.npy")))
+    x = np.load(os.path.join(root, "train_x.npy"), mmap_mode="r")  # 15.7 GB; read once below
     y = torch.from_numpy(np.load(os.path.join(root, "train_y.npy")).astype(np.int64))
     hold = torch.randperm(len(x), generator=torch.Generator().manual_seed(0))
     val_idx, train_idx = hold[:10000].sort().values, hold[10000:].sort().values
@@ -98,8 +107,9 @@ def setup(args):
         train_idx = train_idx[:opts["max_train"]]
     test_x = torch.from_numpy(np.load(os.path.join(root, "validation_x.npy")))
     test_y = torch.from_numpy(np.load(os.path.join(root, "validation_y.npy")).astype(np.int64))
-    return dict(train=(x[train_idx], y[train_idx]), val=(x[val_idx], y[val_idx]),
-                test=(test_x, test_y), opts=opts)
+    assert int(y.max()) < 1000 and int(test_y.max()) < 1000 and len(test_y) == 50000
+    return dict(train=(torch.from_numpy(x[train_idx.numpy()]), y[train_idx]),
+                val=(torch.from_numpy(x[val_idx.numpy()]), y[val_idx]), test=(test_x, test_y), opts=opts)
 
 
 def run_trial(ctx, arm, lr, seed, stage):
@@ -119,7 +129,7 @@ def run_trial(ctx, arm, lr, seed, stage):
     names = {p: n for n, p in model.named_parameters()}
     matrix = common.make_matrix_optimizer(
         arm, convs, lr, BASELINE, baseline_kw=dict(weight_decay=wd),
-        muon_kw=dict(normalize_weights=True, log_kappa=(arm == "muon")),
+        muon_kw=dict(normalize_weights=True, log_kappa=(arm == "muon"), eigh_dtype=torch.float32),
         names={p: names[p] for p in convs})
     optimizers = [aux, matrix]
     common.remember_initial_lr(optimizers)

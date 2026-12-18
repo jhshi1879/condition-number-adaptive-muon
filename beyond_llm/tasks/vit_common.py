@@ -55,7 +55,8 @@ def train_and_eval(model, matrix_params, aux_groups, arm, lr, seed, data, opts, 
 
     data: dict(train=(x, y), eval=(x, y), eval_name='val'|'test'), uint8 images on the CPU.
     aux_groups: AdamW parameter groups (fixed lrs) for everything that is not a matrix parameter.
-    opts: batch_size, micro_batch, epochs, warmup_frac, crop (None = no augmentation), aux_wd."""
+    opts: batch_size, micro_batch, epochs, warmup_frac, crop (None = no augmentation), eval_every,
+    eval_batch."""
     dev = common.device()
     matrix = common.make_matrix_optimizer(arm, matrix_params, lr, "adamw", baseline_kw=baseline_kw,
                                           muon_kw=muon_kw, names=names)

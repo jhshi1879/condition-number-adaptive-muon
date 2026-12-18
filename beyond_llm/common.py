@@ -8,10 +8,10 @@ import time
 import torch
 import torch.nn.functional as F
 
+from beyond_llm.optim import VARIANTS as MUON_ARMS
 from beyond_llm.optim import MuonVariant
 
-ARMS = ("baseline", "muon", "rms1", "interp", "adaptive", "normuon")
-MUON_ARMS = ARMS[1:]
+ARMS = ("baseline",) + MUON_ARMS
 
 
 def set_seed(seed):
@@ -109,6 +109,7 @@ def normalize(images_uint8, mean, std):
 @torch.no_grad()
 def accuracy(model, images, labels, transform, batch_size=500, amp=True):
     """Top-1 accuracy of model on (images, labels); transform maps a uint8 batch to inputs."""
+    was_training = model.training
     model.eval()
     correct = 0
     dev = device()
@@ -117,7 +118,7 @@ def accuracy(model, images, labels, transform, batch_size=500, amp=True):
         with torch.autocast(dev.type, dtype=torch.bfloat16, enabled=amp and dev.type == "cuda"):
             logits = model(x)
         correct += (logits.argmax(1).cpu() == labels[i:i + batch_size].cpu()).sum().item()
-    model.train()
+    model.train(was_training)
     return correct / len(images)
 
 
@@ -126,6 +127,17 @@ def finite_or_none(x):
         return None
     x = float(x)
     return x if math.isfinite(x) else None
+
+
+def finite_tree(obj):
+    """obj with every non-finite float replaced by None (JSON with allow_nan=False)."""
+    if isinstance(obj, dict):
+        return {k: finite_tree(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [finite_tree(v) for v in obj]
+    if isinstance(obj, float):
+        return finite_or_none(obj)
+    return obj
 
 
 def summarize_diag(rows):
@@ -186,16 +198,38 @@ class CpuBatches:
         perm = torch.randperm(len(self.images))
         dev = device()
         q = queue.Queue(maxsize=self.prefetch)
+        stop = threading.Event()
+
+        def put(item):
+            while not stop.is_set():
+                try:
+                    q.put(item, timeout=1)
+                    return
+                except queue.Full:
+                    pass
 
         def work():
-            for i in range(len(self)):
-                idx = perm[i * self.batch_size:(i + 1) * self.batch_size]
-                x, y = self.images[idx], self.labels[idx]
-                if dev.type == "cuda":
-                    x, y = x.pin_memory(), y.pin_memory()
-                q.put((x.to(dev, non_blocking=True), y.to(dev, non_blocking=True)))
-            q.put(None)
+            try:
+                for i in range(len(self)):
+                    if stop.is_set():
+                        return
+                    idx = perm[i * self.batch_size:(i + 1) * self.batch_size]
+                    x, y = self.images[idx], self.labels[idx]
+                    if dev.type == "cuda":
+                        x, y = x.pin_memory(), y.pin_memory()
+                    put((x.to(dev, non_blocking=True), y.to(dev, non_blocking=True)))
+                put(None)
+            except BaseException as err:  # re-raised in the training loop
+                put(err)
 
         threading.Thread(target=work, daemon=True).start()
-        while (item := q.get()) is not None:
-            yield item
+        try:
+            while True:
+                item = q.get(timeout=600)
+                if item is None:
+                    return
+                if isinstance(item, BaseException):
+                    raise RuntimeError("batch loader failed") from item
+                yield item
+        finally:
+            stop.set()  # also on an early break (divergence), so the worker exits

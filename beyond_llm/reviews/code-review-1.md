@@ -1,0 +1,32 @@
+# Code review: beyond-llm vs main (commit d683382), fixes in the next commit
+
+Method: two-axis code review (Standards and Spec, separate reviewers, mattpocock/skills code-review). 24 CPU tests passed before the fixes and 30 passed after them.
+
+## Spec
+Fixed:
+- **S1, bug.** The distillation teacher was left in train mode. `common.accuracy` ended with `model.train()`, so the KD targets used batch statistics, and every trial updated the shared teacher's BatchNorm statistics, which made results depend on run order. `accuracy` now restores the model's previous mode, the teacher is put in eval mode in each trial, and setup asserts it.
+- **S2.** The distillation CE-only control chose its "best variant" by held-out test means. It now ranks variants by validation score at their tuned lr.
+- **S3.** `--stages control` or `heldout` without `tune` crashed. They now read `best_lr.json` (or need `--lr`) and give a clear error otherwise. `best_lr.json` is merged across calls instead of overwritten.
+- **S4.** LoRA ViT-L at batch 64 risked running out of memory on 24 GB. The default is now micro-batch 32, which gives the same effective batch.
+- **S5.** ImageNet host RAM: decoding now writes into a disk-backed array two shards at a time, and setup reads the training array through mmap once.
+- **S6.** The adaptive arm ran a float64 eigensolve every step on ImageNet, distillation and CIFAR. These tasks now use float32 re-weighting, as fine-tuning already did; κ still comes from float64.
+- **S7.** Added an assertion that ImageNet labels are below 1000 and that the test set has 50k images.
+- **S8.** The report now prints the plan's decision rule (win, tie or loss from the 95% interval). A diverged variant seed counts as a loss instead of dropping the row.
+
+Noted in beyond_llm/README.md ("Recipe choices"): the regression input layer is on Muon; BatchNorm convnets renormalize weights for the Muon arms while SGD uses weight decay; CIFAR uses airbench's Muon settings; `seconds` includes κ logging. Not in this commit: RESULTS/PDF/notebook (after the runs). The pod is stopped from outside after the results are collected.
+
+## Standards
+Fixed:
+- Non-finite values anywhere in a trial record could crash `write_json`. Records are now cleaned recursively (`finite_tree`).
+- `CpuBatches` hung forever if its worker raised, and leaked a blocked thread on early break. Worker errors are now re-raised, the main thread waits at most 600 s, and a stop event ends the worker.
+- Adaptive cached α from LoRA A's all-zero first gradient. A zero block now gives a zero update and no refresh or log.
+- The teacher checkpoint now loads with `torch.load(weights_only=True)`.
+- `step(closure=None)` was added, and the weight-normalization divide is guarded.
+- Fixed a stale docstring (`aux_wd`), documented the CIFAR SGD constants, removed a private plan link from the README, and removed `analyze`'s `_out` record hack, a dead join and the `rows_` name. `MUON_ARMS` now comes from `optim.VARIANTS`.
+- Added tests for each fix.
+
+Not changed (judgement calls): the training-loop skeleton repeated across tasks, the result-dict data clump, the val/test stage switch, and unused options (`drop_last`, `flip`, `holdout(seed)`).
+
+## Summary
+- **Spec:** 8 findings, all fixed or documented. The worst was the teacher in train mode.
+- **Standards:** 8 hard findings fixed, plus smells. The worst was a possible pod hang in `CpuBatches`.

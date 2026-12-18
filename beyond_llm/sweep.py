@@ -65,10 +65,9 @@ def run(task, ctx, args, key, stage, arm, lr, seed):
         print(f"options changed, re-running {path}")
     print(f"[{key}] {stage} {arm} lr={lr:.6g} seed={seed}", flush=True)
     result = task.run_trial(ctx, arm, lr, seed, stage)
-    record = dict(task=key, stage=stage, arm=arm, lr=lr, seed=seed, opts=ctx["opts"], commit=git_commit(),
-                  gpu=torch.cuda.get_device_name() if torch.cuda.is_available() else platform.processor(),
-                  **{k: (common.finite_or_none(v) if k in ("val", "test", "seconds") else v)
-                     for k, v in result.items()})
+    record = common.finite_tree(dict(
+        task=key, stage=stage, arm=arm, lr=lr, seed=seed, opts=ctx["opts"], commit=git_commit(),
+        gpu=torch.cuda.get_device_name() if torch.cuda.is_available() else platform.processor(), **result))
     common.write_json(path, record)
     metric = record["val"] if stage == "tune" else record["test"]
     print(f"  -> {task.METRIC} {metric} ({record['seconds']:.0f} s)", flush=True)
@@ -80,6 +79,13 @@ def score(task, value):
     if value is None:
         return -math.inf
     return value if task.HIGHER_IS_BETTER else -value
+
+
+def tune_means(task, args, key, arm, lr):
+    """Mean validation score (larger is better) of the finished tuning trials of one arm at one lr."""
+    vals = [score(task, common.read_json(trial_path(args.out, key, "tune", arm, lr, s))["val"])
+            for s in task.TUNE_SEEDS]
+    return sum(vals) / len(vals)
 
 
 def tune_arm(task, ctx, args, key, arm):
@@ -121,21 +127,29 @@ def main(argv=None):
     os.makedirs(args.data_dir, exist_ok=True)
     ctx = task.setup(args)
     key = task_key(task, ctx["opts"])
-    best = {}
+    best_path = os.path.join(args.out, key, "best_lr.json")
+    best = common.read_json(best_path) if os.path.exists(best_path) else {}
     for arm in args.arms:
-        best[arm] = args.lr if args.lr else (tune_arm(task, ctx, args, key, arm) if "tune" in args.stages else None)
-        if "heldout" in args.stages and best[arm] is not None:
+        if args.lr:
+            best[arm] = args.lr
+        elif "tune" in args.stages:
+            best[arm] = tune_arm(task, ctx, args, key, arm)
+        elif arm not in best:
+            parser.error(f"no tuned lr for {arm} in {best_path}; run the tune stage first or pass --lr")
+        if not args.lr:  # a fixed smoke-test lr is not a tuned lr
+            common.write_json(best_path, best)
+        if "heldout" in args.stages:
             for seed in task.HELDOUT_SEEDS:
                 run(task, ctx, args, key, "heldout", arm, best[arm], seed)
-    if "control" in args.stages and args.task == "distill" and "muon" in best:
-        heldout = {arm: [common.read_json(trial_path(args.out, key, "heldout", arm, best[arm], s))["test"]
-                         for s in task.HELDOUT_SEEDS] for arm in best if arm != "baseline"}
-        variants = {a: sum(score(task, v) for v in vs) / len(vs) for a, vs in heldout.items() if a != "muon"}
-        arms = ["muon"] + ([max(variants, key=variants.get)] if variants else [])
-        for arm in arms:
+    if "control" in args.stages and args.task == "distill":
+        # Muon and the Muon variant with the best validation score at its tuned lr (never chosen on test)
+        variants = [a for a in common.MUON_ARMS if a != "muon" and a in best]
+        if "muon" not in best or not variants:
+            parser.error("the control stage needs tuned lrs for muon and at least one variant")
+        chosen = max(variants, key=lambda a: tune_means(task, args, key, a, best[a]))
+        for arm in ("muon", chosen):
             for seed in task.HELDOUT_SEEDS:
                 run(task, ctx, args, key, "control", arm, best[arm], seed)
-    common.write_json(os.path.join(args.out, key, "best_lr.json"), best)
     print(json.dumps(dict(task=key, best_lr=best)), flush=True)
 
 
