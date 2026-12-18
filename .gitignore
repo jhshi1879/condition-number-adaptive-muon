@@ -5,3 +5,4 @@ data/fineweb10B/
 logs/
 __pycache__/
 *.py[cod]
+data/beyond_llm/
