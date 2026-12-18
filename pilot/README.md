@@ -67,8 +67,15 @@ Chebyshev power sigma -> sigma**(1 - alpha). These are copied from
 `alpha_sweep/train_gpt2_cond_muon.py`, and a test checks they match. It now goes
 through the same momentum, QKV split, renormalization and sqrt(max) scale as
 Muon. The adaptive speedrun (3.70 vs Muon's 3.28) lacked that scale, so this is
-its first fair comparison. Each trial records the mean adaptive alpha.
+its first fair comparison. Each trial records `mean_alpha`: the unweighted mean
+over all steps and blocks, where each QKV block counts separately.
+
+To reuse an earlier run's alpha=1 grid, copy its `grid/alpha-1-*` folders into
+the new output directory first. The driver skips trials that already have a
+completed `result.json`:
 
 ```sh
+mkdir -p pilot/results/adaptive/grid
+cp -r pilot/results/run1/grid/alpha-1-* pilot/results/adaptive/grid/   # optional reuse
 python pilot/run_pilot.py --output-dir pilot/results/adaptive --alphas 1 adaptive
 ```

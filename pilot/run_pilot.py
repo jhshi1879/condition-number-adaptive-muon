@@ -51,6 +51,7 @@ def alpha_label(alpha):
 
 
 def parse_alpha(text):
+    # Mirrors spectral_muon.parse_alpha without importing torch into the driver.
     if text == "adaptive":
         return text
     value = float(text)
@@ -204,7 +205,7 @@ def render_report(summary):
     config = summary["config"]
     base, cand = (alpha_label(a) for a in config["alphas"])
     lines = [
-        "# Muon vs linear spectral interpolation: LR-tuned pilot", "",
+        "# Muon vs spectral-transform candidate: LR-tuned pilot", "",
         f"Baseline alpha={base} (Muon, step renormalized to RMS 1), candidate alpha={cand}; {config['steps']} steps, "
         f"{config['backend']} backend, Muon sqrt(max(rows, cols)) update scale.", "",
         "## Grid (mean final validation loss over grid seeds)", "",
@@ -225,8 +226,9 @@ def render_report(summary):
                      f"95% CI [{p['lower']:.4f}, {p['upper']:.4f}], n={p['n']}")
     for alpha, values in summary.get("mean_alpha", {}).items():
         if any(v is not None for v in values):
-            lines.append(f"- alpha={alpha}: mean adaptive alpha per trial "
-                         + ", ".join(fmt_loss(v) for v in values))
+            lines.append(f"- alpha={alpha}: mean adaptive alpha per confirm trial "
+                         "(unweighted over steps and blocks) "
+                         + ", ".join("n/a" if v is None else f"{v:.4f}" for v in values))
     for warning in summary.get("warnings", []):
         lines.append(f"- warning: {warning}")
     lines += ["", f"**Decision:** {summary['decision']}", ""]

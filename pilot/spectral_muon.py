@@ -65,7 +65,7 @@ def parse_alpha(text):
 def polynomial_fractional_power(x, gram, exponent, degree=32, spectral_floor=0.01):
     """Approximate x (gram + spectral_floor**2 I)**((exponent - 1) / 2).
 
-    Copied unchanged from alpha_sweep/train_gpt2_cond_muon.py.
+    Numerically identical to alpha_sweep/train_gpt2_cond_muon.py (formatting only).
     """
     nodes = torch.arange(degree + 1, device=x.device, dtype=x.dtype)
     theta = math.pi * (nodes + 0.5) / (degree + 1)
