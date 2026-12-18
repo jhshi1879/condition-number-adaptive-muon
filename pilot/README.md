@@ -57,3 +57,18 @@ The driver resumes if it is rerun with the same `--output-dir`. Results are
 written to `summary.json` and `report.md` in that directory.
 
 Local tests (CPU): `python -m unittest tests.test_pilot -v`.
+
+## Adaptive-alpha re-test
+
+`--alpha adaptive` (trainer) and `--alphas 1 adaptive` (driver) run the original
+condition-number-adaptive transform: the moment-based kappa estimate,
+alpha = 1 - log(kappa0)/log(kappa) when kappa > kappa0 = 10, and the degree-32
+Chebyshev power sigma -> sigma**(1 - alpha). These are copied from
+`alpha_sweep/train_gpt2_cond_muon.py`, and a test checks they match. It now goes
+through the same momentum, QKV split, renormalization and sqrt(max) scale as
+Muon. The adaptive speedrun (3.70 vs Muon's 3.28) lacked that scale, so this is
+its first fair comparison. Each trial records the mean adaptive alpha.
+
+```sh
+python pilot/run_pilot.py --output-dir pilot/results/adaptive --alphas 1 adaptive
+```
