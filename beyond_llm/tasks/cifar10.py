@@ -159,7 +159,9 @@ def run_trial(ctx, arm, lr, seed, stage):
             idx = perm[i * bs:(i + 1) * bs]
             x = common.random_crop_flip(train_x[idx], 32, pad=2)
             out = model(x, whiten_bias_grad=step < whiten_steps)
-            loss = F.cross_entropy(out, train_y[idx], label_smoothing=0.2, reduction="sum")
+            # Loss in fp32: torch 2.8's fp16 cross-entropy returns inf on this summed loss (~2.6e3) in epoch 3
+            # although the logits are finite and small, which ended every 8-epoch run as "diverged".
+            loss = F.cross_entropy(out.float(), train_y[idx], label_smoothing=0.2, reduction="sum")
             if not torch.isfinite(loss):
                 diverged = True
                 break
