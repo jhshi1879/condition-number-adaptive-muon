@@ -69,6 +69,19 @@ class TaskSmokeTests(unittest.TestCase):
         self.assertEqual(sum(p.numel() for p in task.resnet32x4().parameters()), 7433860)
         self.assertEqual(sum(p.numel() for p in task.resnet8x4().parameters()), 1233540)  # equal to mdistiller (checked against its resnet.py)
 
+    def test_load_teacher_accepts_numpy_scalars_like_the_mdistiller_checkpoint(self):
+        import numpy as np
+        task = importlib.import_module("beyond_llm.tasks.distill")
+        model = task.resnet32x4()
+        state = {"module." + k: v for k, v in model.state_dict().items()}
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "t.pth")
+            # the real file is in the legacy format, which torch 2.8 (the pods) loads with weights_only=True
+            torch.save({"epoch": 240, "model": state, "best_acc": np.float64(79.42)}, path)
+            loaded = task.load_teacher(path)
+        for k, v in model.state_dict().items():
+            self.assertTrue(torch.equal(loaded.state_dict()[k], v))
+
     def test_regression_all_arms(self):
         task = importlib.import_module("beyond_llm.tasks.regression")
         x, y = torch.randn(512, 90), torch.randn(512) * 10 + 2000

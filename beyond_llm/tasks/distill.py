@@ -21,6 +21,7 @@ import os
 import tarfile
 import urllib.request
 
+import numpy as np
 import torch
 import torch.nn.functional as F
 from torch import nn
@@ -125,7 +126,13 @@ def prepare(data_dir):
 
 
 def load_teacher(path):
-    ckpt = torch.load(path, map_location="cpu", weights_only=True)
+    # The mdistiller checkpoint (legacy format) also pickles numpy scalars from its optimizer state;
+    # allowlist only those numpy types, keeping weights_only=True.
+    np_core = getattr(np, "_core", None) or np.core
+    scalar = np_core.multiarray.scalar
+    safe = [scalar, (scalar, "numpy.core.multiarray.scalar"), np.dtype, type(np.dtype(np.float64))]
+    with torch.serialization.safe_globals(safe):
+        ckpt = torch.load(path, map_location="cpu", weights_only=True)
     state = ckpt.get("model", ckpt)
     state = {k.replace("module.", "", 1): v for k, v in state.items()}
     model = resnet32x4()
