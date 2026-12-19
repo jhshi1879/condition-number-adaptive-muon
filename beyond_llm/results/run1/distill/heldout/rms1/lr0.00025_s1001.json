@@ -1,0 +1,51 @@
+{
+ "task": "distill",
+ "stage": "heldout",
+ "arm": "rms1",
+ "lr": 0.00025,
+ "seed": 1001,
+ "opts": {
+  "epochs": 60,
+  "batch_size": 128,
+  "aux_lr": 0.1,
+  "weight_decay": 0.0005,
+  "temperature": 4.0,
+  "ce_weight": 0.1,
+  "kd_weight": 0.9,
+  "max_train": null
+ },
+ "commit": "1d4c999",
+ "gpu": "NVIDIA GeForce RTX 5090",
+ "val": 0.7428,
+ "test": 0.7353,
+ "curve": [
+  {
+   "epoch": 10,
+   "val": 0.5534
+  },
+  {
+   "epoch": 20,
+   "val": 0.5958
+  },
+  {
+   "epoch": 30,
+   "val": 0.615
+  },
+  {
+   "epoch": 40,
+   "val": 0.7222
+  },
+  {
+   "epoch": 50,
+   "val": 0.7416
+  },
+  {
+   "epoch": 60,
+   "val": 0.7428
+  }
+ ],
+ "seconds": 1403.245527267456,
+ "diverged": false,
+ "diag": {},
+ "teacher_test_accuracy": 0.7943
+}

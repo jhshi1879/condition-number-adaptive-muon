@@ -1,0 +1,151 @@
+{
+ "task": "distill",
+ "stage": "heldout",
+ "arm": "muon",
+ "lr": 0.00025,
+ "seed": 1000,
+ "opts": {
+  "epochs": 60,
+  "batch_size": 128,
+  "aux_lr": 0.1,
+  "weight_decay": 0.0005,
+  "temperature": 4.0,
+  "ce_weight": 0.1,
+  "kd_weight": 0.9,
+  "max_train": null
+ },
+ "commit": "0471f81",
+ "gpu": "NVIDIA GeForce RTX 5090",
+ "val": 0.744,
+ "test": 0.7365,
+ "curve": [
+  {
+   "epoch": 10,
+   "val": 0.5774
+  },
+  {
+   "epoch": 20,
+   "val": 0.5986
+  },
+  {
+   "epoch": 30,
+   "val": 0.6222
+  },
+  {
+   "epoch": 40,
+   "val": 0.7242
+  },
+  {
+   "epoch": 50,
+   "val": 0.7396
+  },
+  {
+   "epoch": 60,
+   "val": 0.744
+  }
+ ],
+ "seconds": 787.2448494434357,
+ "diverged": false,
+ "diag": {
+  "layer1.0.conv1.weight": {
+   "shape": [
+    64,
+    32,
+    3,
+    3
+   ],
+   "median_kappa": 38.23890550927814,
+   "mean_alpha": null,
+   "refreshes": 843
+  },
+  "layer1.0.conv2.weight": {
+   "shape": [
+    64,
+    64,
+    3,
+    3
+   ],
+   "median_kappa": 11.439539716216924,
+   "mean_alpha": null,
+   "refreshes": 843
+  },
+  "layer1.0.downsample.0.weight": {
+   "shape": [
+    64,
+    32,
+    1,
+    1
+   ],
+   "median_kappa": 104.39515477656703,
+   "mean_alpha": null,
+   "refreshes": 843
+  },
+  "layer2.0.conv1.weight": {
+   "shape": [
+    128,
+    64,
+    3,
+    3
+   ],
+   "median_kappa": 13.467122156202905,
+   "mean_alpha": null,
+   "refreshes": 843
+  },
+  "layer2.0.conv2.weight": {
+   "shape": [
+    128,
+    128,
+    3,
+    3
+   ],
+   "median_kappa": 6.507974265519387,
+   "mean_alpha": null,
+   "refreshes": 843
+  },
+  "layer2.0.downsample.0.weight": {
+   "shape": [
+    128,
+    64,
+    1,
+    1
+   ],
+   "median_kappa": 13.647696845163496,
+   "mean_alpha": null,
+   "refreshes": 843
+  },
+  "layer3.0.conv1.weight": {
+   "shape": [
+    256,
+    128,
+    3,
+    3
+   ],
+   "median_kappa": 9.307260762023908,
+   "mean_alpha": null,
+   "refreshes": 843
+  },
+  "layer3.0.conv2.weight": {
+   "shape": [
+    256,
+    256,
+    3,
+    3
+   ],
+   "median_kappa": 9.984098161761379,
+   "mean_alpha": null,
+   "refreshes": 843
+  },
+  "layer3.0.downsample.0.weight": {
+   "shape": [
+    256,
+    128,
+    1,
+    1
+   ],
+   "median_kappa": 15.792804693297997,
+   "mean_alpha": null,
+   "refreshes": 843
+  }
+ },
+ "teacher_test_accuracy": 0.7943
+}
