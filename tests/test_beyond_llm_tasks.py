@@ -7,6 +7,7 @@ import types
 import unittest
 from unittest import mock
 
+import numpy as np
 import torch
 
 from tests.test_adaptive_diag import ROOT
@@ -70,17 +71,24 @@ class TaskSmokeTests(unittest.TestCase):
         self.assertEqual(sum(p.numel() for p in task.resnet8x4().parameters()), 1233540)  # equal to mdistiller (checked against its resnet.py)
 
     def test_load_teacher_accepts_numpy_scalars_like_the_mdistiller_checkpoint(self):
-        import numpy as np
         task = importlib.import_module("beyond_llm.tasks.distill")
         model = task.resnet32x4()
         state = {"module." + k: v for k, v in model.state_dict().items()}
         with tempfile.TemporaryDirectory() as tmp:
             path = os.path.join(tmp, "t.pth")
-            # the real file is in the legacy format, which torch 2.8 (the pods) loads with weights_only=True
-            torch.save({"epoch": 240, "model": state, "best_acc": np.float64(79.42)}, path)
-            loaded = task.load_teacher(path)
+            # Zip format: recent torch refuses legacy-format files under weights_only. The real (legacy) file was
+            # checked on the pods (torch 2.8, numpy 2.1): it loads and reports accuracy 79.42.
+            torch.save({"epoch": 240, "model": state, "accuracy": torch.tensor(79.42),
+                        "optimizer": {"state": {0: {"step": np.float64(1.0)}}}}, path)
+            loaded = task.load_teacher(path).state_dict()
         for k, v in model.state_dict().items():
-            self.assertTrue(torch.equal(loaded.state_dict()[k], v))
+            self.assertTrue(torch.equal(loaded[k], v))
+        state.pop("module.fc.bias")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "t.pth")
+            torch.save({"model": state}, path)
+            with self.assertRaises(RuntimeError):  # strict: a missing key is an error
+                task.load_teacher(path)
 
     def test_regression_all_arms(self):
         task = importlib.import_module("beyond_llm.tasks.regression")

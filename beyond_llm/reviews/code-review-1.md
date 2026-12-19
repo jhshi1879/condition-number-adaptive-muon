@@ -30,3 +30,22 @@ Not changed (judgement calls): the training-loop skeleton repeated across tasks,
 ## Summary
 - **Spec:** 8 findings, all fixed or documented. The worst was the teacher in train mode.
 - **Standards:** 8 hard findings fixed, plus smells. The worst was a possible pod hang in `CpuBatches`.
+
+## Review 2: distill teacher load fix (commits 7803abb and the follow-up, fixed point 25da66d)
+
+Found by the pod smoke test: torch 2.8 refused the mdistiller checkpoint under weights_only=True because it
+pickles numpy scalars. Fix: allowlist only those numpy types.
+
+### Standards
+- No hard violations.
+- Judgement calls fixed: unexplained allowlist (now `_teacher_numpy_globals` with a docstring), numpy import moved
+  to the top of the test file, misleading test comment reworded, `state_dict()` hoisted out of the loop.
+
+### Spec
+- Strict loading and eval mode kept; strict loading now tested (a missing key raises).
+- Test dict now mirrors the real keys (epoch, model, accuracy, optimizer).
+- Kept the bare numpy._core scalar entry: needed for checkpoints saved under numpy 2 (the unit test's own file).
+- The test uses the zip format (local torch 2.16 refuses legacy files under weights_only); the real legacy file
+  is verified on the pod (torch 2.8, numpy 2.1.2): loads, accuracy 79.42.
+
+Findings: Standards 0 hard / 5 judgement (all fixed); Spec 0 missing / 2 weak-coverage (fixed or documented).

@@ -125,13 +125,16 @@ def prepare(data_dir):
     return path, teacher
 
 
+def _teacher_numpy_globals():
+    """The numpy types the mdistiller teacher checkpoint pickles (in its optimizer state), allowlisted so the
+    file loads with weights_only=True: numpy scalars under their legacy numpy.core path (which numpy 2
+    moved to numpy._core) and under their own path, np.dtype, and the float64 dtype class (Float64DType)."""
+    scalar = (getattr(np, "_core", None) or np.core).multiarray.scalar
+    return [scalar, (scalar, "numpy.core.multiarray.scalar"), np.dtype, type(np.dtype(np.float64))]
+
+
 def load_teacher(path):
-    # The mdistiller checkpoint (legacy format) also pickles numpy scalars from its optimizer state;
-    # allowlist only those numpy types, keeping weights_only=True.
-    np_core = getattr(np, "_core", None) or np.core
-    scalar = np_core.multiarray.scalar
-    safe = [scalar, (scalar, "numpy.core.multiarray.scalar"), np.dtype, type(np.dtype(np.float64))]
-    with torch.serialization.safe_globals(safe):
+    with torch.serialization.safe_globals(_teacher_numpy_globals()):
         ckpt = torch.load(path, map_location="cpu", weights_only=True)
     state = ckpt.get("model", ckpt)
     state = {k.replace("module.", "", 1): v for k, v in state.items()}
