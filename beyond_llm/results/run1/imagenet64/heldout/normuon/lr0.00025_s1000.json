@@ -1,0 +1,89 @@
+{
+ "task": "imagenet64",
+ "stage": "heldout",
+ "arm": "normuon",
+ "lr": 0.00025,
+ "seed": 1000,
+ "opts": {
+  "epochs": 16,
+  "batch_size": 512,
+  "warmup_epochs": 2,
+  "aux_lr": 0.4,
+  "weight_decay": 5e-05,
+  "compile": true,
+  "max_train": null
+ },
+ "commit": "0471f81",
+ "gpu": "NVIDIA GeForce RTX 5090",
+ "val": 0.5864,
+ "test": 0.5499,
+ "curve": [
+  {
+   "epoch": 1,
+   "val": 0.2394
+  },
+  {
+   "epoch": 2,
+   "val": 0.2731
+  },
+  {
+   "epoch": 3,
+   "val": 0.3207
+  },
+  {
+   "epoch": 4,
+   "val": 0.3372
+  },
+  {
+   "epoch": 5,
+   "val": 0.3571
+  },
+  {
+   "epoch": 6,
+   "val": 0.3736
+  },
+  {
+   "epoch": 7,
+   "val": 0.3887
+  },
+  {
+   "epoch": 8,
+   "val": 0.4128
+  },
+  {
+   "epoch": 9,
+   "val": 0.4428
+  },
+  {
+   "epoch": 10,
+   "val": 0.4713
+  },
+  {
+   "epoch": 11,
+   "val": 0.5046
+  },
+  {
+   "epoch": 12,
+   "val": 0.5277
+  },
+  {
+   "epoch": 13,
+   "val": 0.5577
+  },
+  {
+   "epoch": 14,
+   "val": 0.5771
+  },
+  {
+   "epoch": 15,
+   "val": 0.5823
+  },
+  {
+   "epoch": 16,
+   "val": 0.5864
+  }
+ ],
+ "seconds": 2348.7485699653625,
+ "diverged": false,
+ "diag": {}
+}

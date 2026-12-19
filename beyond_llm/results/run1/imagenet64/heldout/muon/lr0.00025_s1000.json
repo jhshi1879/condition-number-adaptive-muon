@@ -1,0 +1,310 @@
+{
+ "task": "imagenet64",
+ "stage": "heldout",
+ "arm": "muon",
+ "lr": 0.00025,
+ "seed": 1000,
+ "opts": {
+  "epochs": 16,
+  "batch_size": 512,
+  "warmup_epochs": 2,
+  "aux_lr": 0.4,
+  "weight_decay": 5e-05,
+  "compile": true,
+  "max_train": null
+ },
+ "commit": "0471f81",
+ "gpu": "NVIDIA GeForce RTX 5090",
+ "val": 0.5845,
+ "test": 0.55118,
+ "curve": [
+  {
+   "epoch": 1,
+   "val": 0.2389
+  },
+  {
+   "epoch": 2,
+   "val": 0.2859
+  },
+  {
+   "epoch": 3,
+   "val": 0.3269
+  },
+  {
+   "epoch": 4,
+   "val": 0.3576
+  },
+  {
+   "epoch": 5,
+   "val": 0.3628
+  },
+  {
+   "epoch": 6,
+   "val": 0.3849
+  },
+  {
+   "epoch": 7,
+   "val": 0.4055
+  },
+  {
+   "epoch": 8,
+   "val": 0.424
+  },
+  {
+   "epoch": 9,
+   "val": 0.4465
+  },
+  {
+   "epoch": 10,
+   "val": 0.4841
+  },
+  {
+   "epoch": 11,
+   "val": 0.5111
+  },
+  {
+   "epoch": 12,
+   "val": 0.5353
+  },
+  {
+   "epoch": 13,
+   "val": 0.5569
+  },
+  {
+   "epoch": 14,
+   "val": 0.5758
+  },
+  {
+   "epoch": 15,
+   "val": 0.5842
+  },
+  {
+   "epoch": 16,
+   "val": 0.5845
+  }
+ ],
+ "seconds": 2262.152999639511,
+ "diverged": false,
+ "diag": {
+  "conv1.3.weight": {
+   "shape": [
+    64,
+    32,
+    3,
+    3
+   ],
+   "median_kappa": 25.982554392897566,
+   "mean_alpha": null,
+   "refreshes": 1589
+  },
+  "layer1.0.conv1.weight": {
+   "shape": [
+    64,
+    64,
+    3,
+    3
+   ],
+   "median_kappa": 9.480491187914813,
+   "mean_alpha": null,
+   "refreshes": 1589
+  },
+  "layer1.0.conv2.weight": {
+   "shape": [
+    64,
+    64,
+    3,
+    3
+   ],
+   "median_kappa": 7.236080584472867,
+   "mean_alpha": null,
+   "refreshes": 1589
+  },
+  "layer1.1.conv1.weight": {
+   "shape": [
+    64,
+    64,
+    3,
+    3
+   ],
+   "median_kappa": 8.694933029402375,
+   "mean_alpha": null,
+   "refreshes": 1589
+  },
+  "layer1.1.conv2.weight": {
+   "shape": [
+    64,
+    64,
+    3,
+    3
+   ],
+   "median_kappa": 7.844771994719531,
+   "mean_alpha": null,
+   "refreshes": 1589
+  },
+  "layer2.0.conv1.weight": {
+   "shape": [
+    128,
+    64,
+    3,
+    3
+   ],
+   "median_kappa": 10.128359114080286,
+   "mean_alpha": null,
+   "refreshes": 1589
+  },
+  "layer2.0.conv2.weight": {
+   "shape": [
+    128,
+    128,
+    3,
+    3
+   ],
+   "median_kappa": 6.149303933855627,
+   "mean_alpha": null,
+   "refreshes": 1589
+  },
+  "layer2.0.downsample.0.weight": {
+   "shape": [
+    128,
+    64,
+    1,
+    1
+   ],
+   "median_kappa": 11.939901167738228,
+   "mean_alpha": null,
+   "refreshes": 1589
+  },
+  "layer2.1.conv1.weight": {
+   "shape": [
+    128,
+    128,
+    3,
+    3
+   ],
+   "median_kappa": 7.205065633784477,
+   "mean_alpha": null,
+   "refreshes": 1589
+  },
+  "layer2.1.conv2.weight": {
+   "shape": [
+    128,
+    128,
+    3,
+    3
+   ],
+   "median_kappa": 7.533300153651493,
+   "mean_alpha": null,
+   "refreshes": 1589
+  },
+  "layer3.0.conv1.weight": {
+   "shape": [
+    256,
+    128,
+    3,
+    3
+   ],
+   "median_kappa": 8.514249048710825,
+   "mean_alpha": null,
+   "refreshes": 1589
+  },
+  "layer3.0.conv2.weight": {
+   "shape": [
+    256,
+    256,
+    3,
+    3
+   ],
+   "median_kappa": 5.556582532760569,
+   "mean_alpha": null,
+   "refreshes": 1589
+  },
+  "layer3.0.downsample.0.weight": {
+   "shape": [
+    256,
+    128,
+    1,
+    1
+   ],
+   "median_kappa": 11.260912612210566,
+   "mean_alpha": null,
+   "refreshes": 1589
+  },
+  "layer3.1.conv1.weight": {
+   "shape": [
+    256,
+    256,
+    3,
+    3
+   ],
+   "median_kappa": 6.512503745435639,
+   "mean_alpha": null,
+   "refreshes": 1589
+  },
+  "layer3.1.conv2.weight": {
+   "shape": [
+    256,
+    256,
+    3,
+    3
+   ],
+   "median_kappa": 6.390154612314966,
+   "mean_alpha": null,
+   "refreshes": 1589
+  },
+  "layer4.0.conv1.weight": {
+   "shape": [
+    512,
+    256,
+    3,
+    3
+   ],
+   "median_kappa": 8.15153374300395,
+   "mean_alpha": null,
+   "refreshes": 1589
+  },
+  "layer4.0.conv2.weight": {
+   "shape": [
+    512,
+    512,
+    3,
+    3
+   ],
+   "median_kappa": 5.5144333826173,
+   "mean_alpha": null,
+   "refreshes": 1589
+  },
+  "layer4.0.downsample.0.weight": {
+   "shape": [
+    512,
+    256,
+    1,
+    1
+   ],
+   "median_kappa": 10.761120445058836,
+   "mean_alpha": null,
+   "refreshes": 1589
+  },
+  "layer4.1.conv1.weight": {
+   "shape": [
+    512,
+    512,
+    3,
+    3
+   ],
+   "median_kappa": 7.968803050335539,
+   "mean_alpha": null,
+   "refreshes": 1589
+  },
+  "layer4.1.conv2.weight": {
+   "shape": [
+    512,
+    512,
+    3,
+    3
+   ],
+   "median_kappa": 7.478661812559069,
+   "mean_alpha": null,
+   "refreshes": 1589
+  }
+ }
+}
