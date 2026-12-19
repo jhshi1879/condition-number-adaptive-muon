@@ -49,6 +49,8 @@ def trial_path(out, key, stage, arm, lr, seed):
 
 
 def git_commit():
+    if os.environ.get("BEYOND_COMMIT"):  # pods get the code as a tarball, without .git
+        return os.environ["BEYOND_COMMIT"]
     try:
         return subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True,
                               check=True).stdout.strip()
