@@ -49,3 +49,21 @@ pickles numpy scalars. Fix: allowlist only those numpy types.
   is verified on the pod (torch 2.8, numpy 2.1.2): loads, accuracy 79.42.
 
 Findings: Standards 0 hard / 5 judgement (all fixed); Spec 0 missing / 2 weak-coverage (fixed or documented).
+
+## Review 3: CIFAR-10 fp32 loss (commit c1f3740 and follow-up)
+
+The first full sweep marked every CIFAR-10 trial (all arms, baseline too) as diverged in epoch 3: the fp16
+cross-entropy returned inf with finite logits (max |logit| ~6; the fp32 loss was ~2.6e3). Fix: loss in fp32.
+
+### Standards
+- No hard violations. Judgement calls fixed: the comment blamed overflow of the summed loss (impossible
+  below 65504); the cause is the label-smoothing sum inside the fp16 kernel. Now a documented `train_loss` helper.
+- Other tasks use bf16 autocast, where cross-entropy runs in fp32, so they are not affected.
+
+### Spec
+- Model stays fp16; gradients pass through `.float()`; NaN/inf logits still give a non-finite loss.
+- Evaluation computes no loss, so it is unaffected.
+- Test added: fp16 loss is inf on clamped logits, `train_loss` is finite, a NaN logit is still caught.
+
+Findings: Standards 0 hard / 2 judgement (fixed); Spec 0 missing / 1 partial (test, added).
+All CIFAR-10 results produced before this fix were discarded and rerun.

@@ -112,6 +112,13 @@ def setup(args):
                 test=data["test"], opts={**DEFAULTS, **args.task_opts})
 
 
+def train_loss(out, labels):
+    """Summed label-smoothed cross-entropy, computed in fp32. In fp16 the label-smoothing term (a sum of
+    log-probabilities over batch x classes) overflows to inf with finite, small logits, which ended every
+    8-epoch run as "diverged". Non-finite logits still give a non-finite loss."""
+    return F.cross_entropy(out.float(), labels, label_smoothing=0.2, reduction="sum")
+
+
 def run_trial(ctx, arm, lr, seed, stage):
     common.set_seed(seed)
     dev = common.device()
@@ -159,9 +166,7 @@ def run_trial(ctx, arm, lr, seed, stage):
             idx = perm[i * bs:(i + 1) * bs]
             x = common.random_crop_flip(train_x[idx], 32, pad=2)
             out = model(x, whiten_bias_grad=step < whiten_steps)
-            # Loss in fp32: torch 2.8's fp16 cross-entropy returns inf on this summed loss (~2.6e3) in epoch 3
-            # although the logits are finite and small, which ended every 8-epoch run as "diverged".
-            loss = F.cross_entropy(out.float(), train_y[idx], label_smoothing=0.2, reduction="sum")
+            loss = train_loss(out, train_y[idx])
             if not torch.isfinite(loss):
                 diverged = True
                 break

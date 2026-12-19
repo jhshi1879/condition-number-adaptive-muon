@@ -31,6 +31,17 @@ def check_record(test, rec, stage):
 
 
 class TaskSmokeTests(unittest.TestCase):
+    def test_cifar10_train_loss_is_finite_where_fp16_overflows_and_catches_nan(self):
+        task = importlib.import_module("beyond_llm.tasks.cifar10")
+        g = torch.Generator().manual_seed(0)
+        out = (torch.randn(2000, 10, generator=g) * 3).clamp(-6, 6).half()
+        y = torch.randint(0, 10, (2000,), generator=g)
+        fp16 = torch.nn.functional.cross_entropy(out, y, label_smoothing=0.2, reduction="sum")
+        self.assertFalse(torch.isfinite(fp16))  # the failure seen on the pods
+        self.assertTrue(torch.isfinite(task.train_loss(out, y)))
+        out[0, 0] = float("nan")
+        self.assertFalse(torch.isfinite(task.train_loss(out, y)))  # real divergence is still detected
+
     def test_cifar10_all_arms(self):
         task = importlib.import_module("beyond_llm.tasks.cifar10")
         ctx = dict(train=images(64, 32, 10), val=images(32, 32, 10), test=images(32, 32, 10),
