@@ -1,0 +1,8 @@
+{
+ "baseline": 0.002,
+ "muon": 0.24,
+ "rms1": 0.24,
+ "interp": 0.12,
+ "adaptive": 0.12,
+ "normuon": 0.24
+}

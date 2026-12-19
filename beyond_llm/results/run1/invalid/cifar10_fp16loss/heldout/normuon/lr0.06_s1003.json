@@ -1,0 +1,24 @@
+{
+ "task": "cifar10",
+ "stage": "heldout",
+ "arm": "normuon",
+ "lr": 0.06,
+ "seed": 1003,
+ "opts": {
+  "epochs": 8,
+  "batch_size": 2000
+ },
+ "commit": "0471f81",
+ "gpu": "NVIDIA GeForce RTX 5090",
+ "val": null,
+ "test": null,
+ "curve": [
+  {
+   "epoch": 1,
+   "val": 0.5952
+  }
+ ],
+ "seconds": 1.9645180702209473,
+ "diverged": true,
+ "diag": {}
+}

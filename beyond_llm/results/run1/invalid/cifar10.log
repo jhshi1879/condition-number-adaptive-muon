@@ -1,0 +1,205 @@
+[cifar10] tune baseline lr=0.00025 seed=0
+  -> accuracy None (4 s)
+[cifar10] tune baseline lr=0.00025 seed=1
+  -> accuracy None (4 s)
+[cifar10] tune baseline lr=0.0005 seed=0
+  -> accuracy None (3 s)
+[cifar10] tune baseline lr=0.0005 seed=1
+  -> accuracy None (4 s)
+[cifar10] tune baseline lr=0.001 seed=0
+  -> accuracy None (4 s)
+[cifar10] tune baseline lr=0.001 seed=1
+  -> accuracy None (4 s)
+[cifar10] tune baseline lr=0.002 seed=0
+  -> accuracy None (6 s)
+[cifar10] tune baseline lr=0.002 seed=1
+  -> accuracy None (5 s)
+[cifar10] tune baseline lr=0.004 seed=0
+  -> accuracy None (7 s)
+[cifar10] tune baseline lr=0.004 seed=1
+  -> accuracy None (7 s)
+[cifar10] tune baseline lr=0.000125 seed=0
+  -> accuracy None (5 s)
+[cifar10] tune baseline lr=0.000125 seed=1
+  -> accuracy None (5 s)
+[cifar10] heldout baseline lr=0.00025 seed=1000
+  -> accuracy None (4 s)
+[cifar10] heldout baseline lr=0.00025 seed=1001
+  -> accuracy None (3 s)
+[cifar10] heldout baseline lr=0.00025 seed=1002
+  -> accuracy None (5 s)
+[cifar10] heldout baseline lr=0.00025 seed=1003
+  -> accuracy None (4 s)
+[cifar10] heldout baseline lr=0.00025 seed=1004
+  -> accuracy None (3 s)
+[cifar10] tune muon lr=0.06 seed=0
+  -> accuracy None (3 s)
+[cifar10] tune muon lr=0.06 seed=1
+  -> accuracy None (2 s)
+[cifar10] tune muon lr=0.12 seed=0
+  -> accuracy None (1 s)
+[cifar10] tune muon lr=0.12 seed=1
+  -> accuracy None (2 s)
+[cifar10] tune muon lr=0.24 seed=0
+  -> accuracy None (2 s)
+[cifar10] tune muon lr=0.24 seed=1
+  -> accuracy None (3 s)
+[cifar10] tune muon lr=0.48 seed=0
+  -> accuracy None (4 s)
+[cifar10] tune muon lr=0.48 seed=1
+  -> accuracy None (5 s)
+[cifar10] tune muon lr=0.96 seed=0
+  -> accuracy None (8 s)
+[cifar10] tune muon lr=0.96 seed=1
+  -> accuracy None (8 s)
+[cifar10] tune muon lr=0.03 seed=0
+  -> accuracy None (3 s)
+[cifar10] tune muon lr=0.03 seed=1
+  -> accuracy None (3 s)
+[cifar10] heldout muon lr=0.06 seed=1000
+  -> accuracy None (2 s)
+[cifar10] heldout muon lr=0.06 seed=1001
+  -> accuracy None (2 s)
+[cifar10] heldout muon lr=0.06 seed=1002
+  -> accuracy None (2 s)
+[cifar10] heldout muon lr=0.06 seed=1003
+  -> accuracy None (2 s)
+[cifar10] heldout muon lr=0.06 seed=1004
+  -> accuracy None (2 s)
+[cifar10] tune rms1 lr=0.06 seed=0
+  -> accuracy None (2 s)
+[cifar10] tune rms1 lr=0.06 seed=1
+  -> accuracy None (2 s)
+[cifar10] tune rms1 lr=0.12 seed=0
+  -> accuracy None (2 s)
+[cifar10] tune rms1 lr=0.12 seed=1
+  -> accuracy None (2 s)
+[cifar10] tune rms1 lr=0.24 seed=0
+  -> accuracy None (3 s)
+[cifar10] tune rms1 lr=0.24 seed=1
+  -> accuracy None (3 s)
+[cifar10] tune rms1 lr=0.48 seed=0
+  -> accuracy None (7 s)
+[cifar10] tune rms1 lr=0.48 seed=1
+  -> accuracy None (7 s)
+[cifar10] tune rms1 lr=0.96 seed=0
+  -> accuracy None (9 s)
+[cifar10] tune rms1 lr=0.96 seed=1
+  -> accuracy None (10 s)
+[cifar10] tune rms1 lr=0.03 seed=0
+  -> accuracy None (3 s)
+[cifar10] tune rms1 lr=0.03 seed=1
+  -> accuracy None (3 s)
+[cifar10] heldout rms1 lr=0.06 seed=1000
+  -> accuracy None (2 s)
+[cifar10] heldout rms1 lr=0.06 seed=1001
+  -> accuracy None (2 s)
+[cifar10] heldout rms1 lr=0.06 seed=1002
+  -> accuracy None (2 s)
+[cifar10] heldout rms1 lr=0.06 seed=1003
+  -> accuracy None (2 s)
+[cifar10] heldout rms1 lr=0.06 seed=1004
+  -> accuracy None (2 s)
+[cifar10] tune interp lr=0.06 seed=0
+  -> accuracy None (2 s)
+[cifar10] tune interp lr=0.06 seed=1
+  -> accuracy None (2 s)
+[cifar10] tune interp lr=0.12 seed=0
+  -> accuracy None (3 s)
+[cifar10] tune interp lr=0.12 seed=1
+  -> accuracy None (3 s)
+[cifar10] tune interp lr=0.24 seed=0
+  -> accuracy None (5 s)
+[cifar10] tune interp lr=0.24 seed=1
+  -> accuracy None (5 s)
+[cifar10] tune interp lr=0.48 seed=0
+  -> accuracy None (9 s)
+[cifar10] tune interp lr=0.48 seed=1
+  -> accuracy None (9 s)
+[cifar10] tune interp lr=0.96 seed=0
+  -> accuracy None (13 s)
+[cifar10] tune interp lr=0.96 seed=1
+  -> accuracy None (13 s)
+[cifar10] tune interp lr=0.03 seed=0
+  -> accuracy None (3 s)
+[cifar10] tune interp lr=0.03 seed=1
+  -> accuracy None (3 s)
+[cifar10] heldout interp lr=0.06 seed=1000
+  -> accuracy None (2 s)
+[cifar10] heldout interp lr=0.06 seed=1001
+  -> accuracy None (3 s)
+[cifar10] heldout interp lr=0.06 seed=1002
+  -> accuracy None (3 s)
+[cifar10] heldout interp lr=0.06 seed=1003
+  -> accuracy None (2 s)
+[cifar10] heldout interp lr=0.06 seed=1004
+  -> accuracy None (2 s)
+[cifar10] tune adaptive lr=0.06 seed=0
+  -> accuracy None (7 s)
+[cifar10] tune adaptive lr=0.06 seed=1
+  -> accuracy None (7 s)
+[cifar10] tune adaptive lr=0.12 seed=0
+  -> accuracy None (10 s)
+[cifar10] tune adaptive lr=0.12 seed=1
+  -> accuracy None (10 s)
+[cifar10] tune adaptive lr=0.24 seed=0
+  -> accuracy None (17 s)
+[cifar10] tune adaptive lr=0.24 seed=1
+  -> accuracy None (16 s)
+[cifar10] tune adaptive lr=0.48 seed=0
+  -> accuracy None (18 s)
+[cifar10] tune adaptive lr=0.48 seed=1
+  -> accuracy None (19 s)
+[cifar10] tune adaptive lr=0.96 seed=0
+  -> accuracy None (23 s)
+[cifar10] tune adaptive lr=0.96 seed=1
+  -> accuracy None (24 s)
+[cifar10] tune adaptive lr=0.03 seed=0
+  -> accuracy None (8 s)
+[cifar10] tune adaptive lr=0.03 seed=1
+  -> accuracy None (8 s)
+[cifar10] heldout adaptive lr=0.06 seed=1000
+  -> accuracy None (7 s)
+[cifar10] heldout adaptive lr=0.06 seed=1001
+  -> accuracy None (6 s)
+[cifar10] heldout adaptive lr=0.06 seed=1002
+  -> accuracy None (7 s)
+[cifar10] heldout adaptive lr=0.06 seed=1003
+  -> accuracy None (7 s)
+[cifar10] heldout adaptive lr=0.06 seed=1004
+  -> accuracy None (7 s)
+[cifar10] tune normuon lr=0.06 seed=0
+  -> accuracy None (2 s)
+[cifar10] tune normuon lr=0.06 seed=1
+  -> accuracy None (2 s)
+[cifar10] tune normuon lr=0.12 seed=0
+  -> accuracy None (2 s)
+[cifar10] tune normuon lr=0.12 seed=1
+  -> accuracy None (2 s)
+[cifar10] tune normuon lr=0.24 seed=0
+  -> accuracy None (3 s)
+[cifar10] tune normuon lr=0.24 seed=1
+  -> accuracy None (3 s)
+[cifar10] tune normuon lr=0.48 seed=0
+  -> accuracy None (6 s)
+[cifar10] tune normuon lr=0.48 seed=1
+  -> accuracy None (6 s)
+[cifar10] tune normuon lr=0.96 seed=0
+  -> accuracy None (9 s)
+[cifar10] tune normuon lr=0.96 seed=1
+  -> accuracy None (9 s)
+[cifar10] tune normuon lr=0.03 seed=0
+  -> accuracy None (3 s)
+[cifar10] tune normuon lr=0.03 seed=1
+  -> accuracy None (2 s)
+[cifar10] heldout normuon lr=0.06 seed=1000
+  -> accuracy None (2 s)
+[cifar10] heldout normuon lr=0.06 seed=1001
+  -> accuracy None (2 s)
+[cifar10] heldout normuon lr=0.06 seed=1002
+  -> accuracy None (2 s)
+[cifar10] heldout normuon lr=0.06 seed=1003
+  -> accuracy None (2 s)
+[cifar10] heldout normuon lr=0.06 seed=1004
+  -> accuracy None (2 s)
+{"task": "cifar10", "best_lr": {"baseline": 0.00025, "muon": 0.06, "rms1": 0.06, "interp": 0.06, "adaptive": 0.06, "normuon": 0.06}}

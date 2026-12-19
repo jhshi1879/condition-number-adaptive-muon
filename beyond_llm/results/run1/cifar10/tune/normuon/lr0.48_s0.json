@@ -1,0 +1,52 @@
+{
+ "task": "cifar10",
+ "stage": "tune",
+ "arm": "normuon",
+ "lr": 0.48,
+ "seed": 0,
+ "opts": {
+  "epochs": 8,
+  "batch_size": 2000
+ },
+ "commit": "1d4c999",
+ "gpu": "NVIDIA GeForce RTX 5090",
+ "val": 0.9226,
+ "test": null,
+ "curve": [
+  {
+   "epoch": 1,
+   "val": 0.3502
+  },
+  {
+   "epoch": 2,
+   "val": 0.3288
+  },
+  {
+   "epoch": 3,
+   "val": 0.5296
+  },
+  {
+   "epoch": 4,
+   "val": 0.7138
+  },
+  {
+   "epoch": 5,
+   "val": 0.7622
+  },
+  {
+   "epoch": 6,
+   "val": 0.8082
+  },
+  {
+   "epoch": 7,
+   "val": 0.8944
+  },
+  {
+   "epoch": 8,
+   "val": 0.9226
+  }
+ ],
+ "seconds": 12.327620267868042,
+ "diverged": false,
+ "diag": {}
+}

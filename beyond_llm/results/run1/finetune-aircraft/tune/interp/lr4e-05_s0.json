@@ -1,0 +1,45 @@
+{
+ "task": "finetune-aircraft",
+ "stage": "tune",
+ "arm": "interp",
+ "lr": 4e-05,
+ "seed": 0,
+ "opts": {
+  "dataset": "aircraft",
+  "model": "vit_base_patch16_224.augreg_in21k",
+  "batch_size": 64,
+  "micro_batch": null,
+  "epochs": 20,
+  "warmup_frac": 0.1,
+  "crop": 224,
+  "aux_lr": 3e-05,
+  "head_lr": 0.001,
+  "eval_every": 5,
+  "max_train": null
+ },
+ "commit": "1d4c999",
+ "gpu": "NVIDIA GeForce RTX 5090",
+ "val": 0.6723672367236724,
+ "test": null,
+ "curve": [
+  {
+   "epoch": 5,
+   "val": 0.5898589858985899
+  },
+  {
+   "epoch": 10,
+   "val": 0.6261626162616262
+  },
+  {
+   "epoch": 15,
+   "val": 0.6513651365136514
+  },
+  {
+   "epoch": 20,
+   "val": 0.6723672367236724
+  }
+ ],
+ "seconds": 454.20884108543396,
+ "diverged": false,
+ "diag": {}
+}
