@@ -2,5 +2,6 @@
  "baseline": 0.0005,
  "muon": 6.25e-05,
  "interp": 3.125e-05,
- "normuon": 0.000125
+ "normuon": 0.000125,
+ "rms1": 6.25e-05
 }

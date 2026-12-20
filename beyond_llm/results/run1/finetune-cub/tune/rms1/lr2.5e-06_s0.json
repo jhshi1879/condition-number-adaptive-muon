@@ -1,0 +1,45 @@
+{
+ "task": "finetune-cub",
+ "stage": "tune",
+ "arm": "rms1",
+ "lr": 2.5e-06,
+ "seed": 0,
+ "opts": {
+  "dataset": "cub",
+  "model": "vit_base_patch16_224.augreg_in21k",
+  "batch_size": 64,
+  "micro_batch": null,
+  "epochs": 20,
+  "warmup_frac": 0.1,
+  "crop": 224,
+  "aux_lr": 3e-05,
+  "head_lr": 0.001,
+  "eval_every": 5,
+  "max_train": null
+ },
+ "commit": "31f8976",
+ "gpu": "NVIDIA GeForce RTX 5090",
+ "val": 0.8931552587646077,
+ "test": null,
+ "curve": [
+  {
+   "epoch": 5,
+   "val": 0.8731218697829716
+  },
+  {
+   "epoch": 10,
+   "val": 0.8714524207011686
+  },
+  {
+   "epoch": 15,
+   "val": 0.8898163606010017
+  },
+  {
+   "epoch": 20,
+   "val": 0.8931552587646077
+  }
+ ],
+ "seconds": 159.44615411758423,
+ "diverged": false,
+ "diag": {}
+}

@@ -1,0 +1,51 @@
+{
+ "task": "lora-resisc45",
+ "stage": "heldout",
+ "arm": "rms1",
+ "lr": 3.125e-05,
+ "seed": 1002,
+ "opts": {
+  "dataset": "resisc45",
+  "model": "vit_large_patch16_224.augreg_in21k",
+  "rank": 8,
+  "lora_alpha": 16,
+  "batch_size": 64,
+  "micro_batch": 32,
+  "epochs": 50,
+  "warmup_frac": 0.1,
+  "crop": null,
+  "head_lr": 0.001,
+  "eval_every": 10,
+  "eval_batch": 256,
+  "max_train": null
+ },
+ "commit": "31f8976",
+ "gpu": "NVIDIA GeForce RTX 5090",
+ "val": null,
+ "test": 0.8877777777777778,
+ "curve": [
+  {
+   "epoch": 10,
+   "test": 0.8473015873015873
+  },
+  {
+   "epoch": 20,
+   "test": 0.8820634920634921
+  },
+  {
+   "epoch": 30,
+   "test": 0.8844444444444445
+  },
+  {
+   "epoch": 40,
+   "test": 0.8876190476190476
+  },
+  {
+   "epoch": 50,
+   "test": 0.8877777777777778
+  }
+ ],
+ "seconds": 227.68640303611755,
+ "diverged": false,
+ "diag": {}
+}
