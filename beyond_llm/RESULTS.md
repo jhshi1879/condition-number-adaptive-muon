@@ -6,7 +6,7 @@
 
 - `rms1` tied on every task.
 - `interp` (α = 0.25) lost on CIFAR-10, CUB and regression.
-- `normuon` tied on six tasks and lost on three.
+- `normuon` tied on six tasks (counting ImageNet, see the footnote) and lost on three.
 - `adaptive` lost on all three tasks it ran, so it was screened out of the large tasks.
 
 Muon itself is not uniformly best: AdamW beat it on Aircraft fine-tuning, LoRA Clevr-count and regression.
@@ -20,7 +20,7 @@ The Muon column is Muon's mean test accuracy (%), or RMSE in years for regressio
 | task (baseline) | n | Muon | baseline | rms1 | interp | NorMuon | adaptive |
 |---|---:|---:|---|---|---|---|---|
 | CIFAR-10, airbench, 8 ep (SGD) | 5 | 92.6 | −3.4 [−4.4, −2.5] ▼ | −0.1 [−0.2, +0.1] | −0.7 [−1.0, −0.4] ▼ | −0.0 [−0.4, +0.3] | −1.7 [−2.1, −1.4] ▼ |
-| ImageNet 64², ResNet-18, 16 ep (SGD) | 2 | 55.0 | −0.6 [−3.2, +2.1] | −0.0 [−0.9, +0.9] | −0.2 [−1.9, +1.4] | −0.1 [−0.1, −0.1] ▼* | — |
+| ImageNet 64², ResNet-18, 16 ep (SGD) | 2 | 55.0 | −0.6 [−3.2, +2.1] | −0.0 [−0.9, +0.9] | −0.2 [−1.9, +1.4] | −0.1 [−0.1, −0.1] † | — |
 | ViT-B/16 full FT, CUB-200 (AdamW) | 3 | 89.6 | −0.2 [−0.6, +0.2] | +0.0 [−0.6, +0.6] | −3.0 [−3.3, −2.6] ▼ | −0.3 [−0.5, −0.1] ▼ | — |
 | ViT-B/16 full FT, Aircraft (AdamW) | 3 | 78.9 | +2.4 [+1.5, +3.4] ▲ | +0.0 [−0.7, +0.8] | +0.3 [−1.6, +2.3] | +0.2 [−2.1, +2.5] | — |
 | ViT-L/16 LoRA, VTAB CIFAR-100 (AdamW) | 3 | 74.0 | −2.5 [−5.5, +0.4] | −1.8 [−9.4, +5.7] | +2.1 [−1.2, +5.4] | +1.1 [−3.0, +5.3] | — |
@@ -29,7 +29,7 @@ The Muon column is Muon's mean test accuracy (%), or RMSE in years for regressio
 | KD ResNet32×4→8×4, CIFAR-100 (SGD) | 3 | 73.1 | −1.0 [−2.3, +0.2] | +0.3 [−1.5, +2.1] | +0.2 [−1.3, +1.7] | −0.1 [−1.4, +1.2] | −1.3 [−2.4, −0.3] ▼ |
 | MLP regression, YearPredictionMSD (AdamW) | 5 | 10.09 | +0.90 [+0.87, +0.94] ▲ | +0.05 [−0.02, +0.12] | −0.08 [−0.12, −0.03] ▼ | −0.07 [−0.12, −0.01] ▼ | −0.11 [−0.15, −0.08] ▼ |
 
-\* Degenerate interval: both ImageNet seeds gave the same difference (−0.128 points), so the standard deviation is 0. With n = 2, this is not evidence of a loss.
+† Degenerate interval: both ImageNet seeds gave the same difference (−0.128 points), so the standard deviation is 0. With n = 2 this is not evidence of a loss, and it is counted as a tie.
 
 ## What was run
 
@@ -78,7 +78,7 @@ The Muon column is Muon's mean test accuracy (%), or RMSE in years for regressio
   - ViT-B: 20 epochs
   - distillation: 60 epochs instead of 240
 - Run times (`s/run` in report.md) are not comparable across arms. Tasks shared a GPU, and the rms1 fine-tuning and LoRA runs ran alone on a different pod.
-- The one possible lead is partial whitening on LoRA adapters: +2.1 and +3.5 points, with intervals that include zero. It would need more seeds to count.
+- The one possible lead is partial whitening on LoRA adapters, with its largest estimates there: +2.1 and +3.5 points. Elsewhere its estimates are near zero or negative, and no interval excludes zero. It would need more seeds to count.
 
 ## Commits (branch `beyond-llm`)
 

@@ -454,6 +454,7 @@ steps and about 34\% less logged time in the paired launch.
 \input{paper_starved.tex}
 
 \input{paper_rebuild.tex}
+
 \input{paper_beyond.tex}
 
 \section{Limitations and reproducibility}
@@ -492,7 +493,7 @@ learning rates, mostly by enlarging the step. Rebuilding the adaptive optimizer 
 $+0.435$ [$+0.390$, $+0.479$] to LR-tuned Muon at 500 steps, so the gap is attributable to the idea as implemented.
 The same holds beyond language modelling: across nine image-classification, fine-tuning,
 distillation and regression tasks, no variant beat LR-tuned Muon. The adaptive optimizer
-lost on all three tasks it ran, and partial whitening's only positive estimates (LoRA
+lost on all three tasks it ran, and partial whitening's largest positive estimates (LoRA
 fine-tuning) are not significant.
 We therefore do not recommend scaling any of
 these transforms, and we claim no optimizer advantage over Muon or AdamW.
@@ -537,8 +538,7 @@ arXiv:2606.12921, 2026. \url{https://arxiv.org/abs/2606.12921}.
 Fractional Spectral Powers}. arXiv:2606.13867, 2026.
 \url{https://arxiv.org/abs/2606.13867}.
 \bibitem{normuon} Z. Li et al. \emph{NorMuon: Making Muon more efficient and
-scalable}. arXiv:2510.05491, 2025.
-
+scalable}. arXiv:2510.05491, 2025. \url{https://arxiv.org/abs/2510.05491}.
 \bibitem{musec} Z. Liu, M. Wang, and L. Luo. \emph{Musec: MomentUm
 SpEctral Clipping for Stable Muon-type Training}. arXiv:2609.11655, 2026.
 \url{https://arxiv.org/abs/2609.11655}.

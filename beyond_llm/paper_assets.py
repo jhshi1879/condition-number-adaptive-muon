@@ -38,7 +38,10 @@ def fmt_gain(g, scale):
         return "---", ""
     m, lo, hi = (scale * g[k] for k in ("mean", "lower", "upper"))
     d = 1 if scale == 100 else 2
-    mark = "^{\\blacktriangle}" if g["n"] > 1 and lo > 0 else "^{\\triangledown}" if g["n"] > 1 and hi < 0 else ""
+    if g["n"] > 1 and lo == hi:
+        mark = "^{\\dagger}"  # degenerate interval (identical paired differences): no verdict
+    else:
+        mark = "^{\\blacktriangle}" if g["n"] > 1 and lo > 0 else "^{\\triangledown}" if g["n"] > 1 and hi < 0 else ""
     mean = f"${m:+.{d}f}{mark}$"
     return mean, f"{{\\scriptsize [${lo:+.{d}f}, {hi:+.{d}f}$]}}"
 
@@ -74,7 +77,7 @@ def figure(summary):
         ax.set_xticklabels([lab.replace("$\\alpha{=}0.25$", "").replace("$\\alpha$", "α") for _, lab, _ in VARIANTS],
                            fontsize=8)
         ax.set_title(label.replace("$64^2$", "64²").replace("$\\to$", "→"), fontsize=9)
-        ax.set_ylabel("gain vs Muon (pp)" if scale == 100 else "gain vs Muon (years RMSE)", fontsize=8)
+        ax.set_ylabel("gain vs Muon (pp)" if scale == 100 else "RMSE reduction vs Muon (years)", fontsize=8)
         ax.tick_params(axis="y", labelsize=8)
     fig.suptitle("Variant minus LR-tuned Muon on held-out seeds (positive = better), 95% paired intervals", fontsize=10)
     fig.tight_layout()

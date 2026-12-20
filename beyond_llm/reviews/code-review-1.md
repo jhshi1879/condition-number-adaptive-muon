@@ -67,3 +67,25 @@ cross-entropy returned inf with finite logits (max |logit| ~6; the fp32 loss was
 
 Findings: Standards 0 hard / 2 judgement (fixed); Spec 0 missing / 1 partial (test, added).
 All CIFAR-10 results produced before this fix were discarded and rerun.
+
+## Review 4: write-up (report Section 8, notebook section, RESULTS.md, bundle; commit 0da7d48 and follow-up)
+
+### Standards
+- Hard (fixed): NorMuon bibitem lacked its URL; missing blank line between \input lines; "arm-task" hyphen
+  (now en dash); notebook_text.json lacked a final newline.
+- Judgement (fixed): sentences starting with a lowercase arm name; unclear regression y-label; notebook ▲/▼
+  rule lacked the n > 1 guard and did not flag degenerate intervals.
+- Judgement (kept): build_notebook_section.py duplicates the per-section pattern of starved/ and rebuild/
+  by design; paper_assets.py's `scale` switch and label .replace() calls are small and local.
+
+### Spec
+- All numbers, 12 commit hashes, grid-edge list and "every trial on an RTX 5090" verified against
+  summary.json, logs and git. Archived notebook cells byte-identical.
+- Fixed: "only positive estimates (LoRA)" was wrong (interp is slightly positive on Aircraft, distillation,
+  RESISC45): now "largest positive estimates", lead softened. NorMuon count now explains the degenerate
+  ImageNet interval (marked † and counted as a tie in tables and text). adaptive's regression result now
+  "0.11 years worse". Notebook conclusion now lists all incidents and the short budgets.
+- Cost: about $51 (actual), versus the earlier ~$47 estimate.
+
+Findings: Standards 4 hard / 5 judgement (hard all fixed); Spec 1 missing (push, done with this commit) /
+4 wrong or partial statements (all fixed).

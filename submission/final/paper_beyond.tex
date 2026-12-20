@@ -39,7 +39,7 @@ A seed fixes initialization, data order and augmentation, so every comparison is
 seed-paired difference with a two-sided 95\% $t$-interval. To save compute,
 baseline, Muon, interp and NorMuon ran everywhere, while adaptive and rms1 were
 first screened on CIFAR-10 and regression and run on the large tasks only if they
-tied or beat Muon there. rms1 tied on both and went on; adaptive lost on both
+tied or beat Muon there. rms1 tied on both and went on; the adaptive optimizer lost on both
 (and later on distillation) and was not run on the large tasks.
 
 \begin{table}[H]
@@ -47,8 +47,8 @@ tied or beat Muon there. rms1 tied on both and went on; adaptive lost on both
 \caption{Held-out test results. Muon column: Muon's mean test accuracy (\%) or
 RMSE (years); $n$: held-out seeds. Other columns: arm minus Muon, signed so
 positive is better (percentage points; years of RMSE for regression), with the 95\%
-paired interval below. $\blacktriangle$: interval above zero; $\triangledown$: interval below zero.
-The ImageNet NorMuon interval is degenerate: both seeds gave the same difference.}
+paired interval below. $\blacktriangle$: interval above zero; $\triangledown$: interval below zero;
+$\dagger$: degenerate interval (both ImageNet seeds gave the same difference), counted as a tie.}
 \label{tab:beyond}
 \resizebox{\linewidth}{!}{\input{beyond_table.tex}}
 \end{table}
@@ -57,7 +57,7 @@ The ImageNet NorMuon interval is degenerate: both seeds gave the same difference
 \centering
 \includegraphics[width=0.95\linewidth]{followup_figures/beyond_gains.png}
 \caption{Gain over LR-tuned Muon for each variant and task (Table~\ref{tab:beyond}).
-adaptive was screened out after the cheap tasks.}
+The adaptive optimizer was screened out after the cheap tasks.}
 \label{fig:beyond}
 \end{figure}
 
@@ -65,20 +65,22 @@ adaptive was screened out after the cheap tasks.}
 (Table~\ref{tab:beyond}, Figure~\ref{fig:beyond}). \emph{rms1} tied Muon on all
 nine tasks, as expected if a constant change in update scale is absorbed by the
 tuned learning rate. \emph{interp} lost on CIFAR-10 ($-0.7$ points), CUB
-($-3.0$) and regression; its only positive estimates are on two LoRA tasks
-(CIFAR-100 $+2.1$, Clevr-count $+3.5$), and neither interval excludes zero with
-three seeds. \emph{NorMuon} tied on six tasks and lost on CUB ($-0.3$),
-regression and Clevr-count ($-7.7$). \emph{adaptive} lost on all three tasks it
-ran (CIFAR-10 $-1.7$, distillation $-1.3$, regression $+0.11$ years RMSE).
+($-3.0$) and regression, and tied elsewhere; its largest positive estimates are on
+two LoRA tasks (CIFAR-100 $+2.1$, Clevr-count $+3.5$), and neither interval excludes
+zero with three seeds. \emph{NorMuon} lost on CUB ($-0.3$), regression and
+Clevr-count ($-7.7$) and tied on the other six tasks (counting ImageNet, whose two
+seeds gave identical differences of $-0.13$). The \emph{adaptive} optimizer lost on all three tasks it
+ran (CIFAR-10 $-1.7$, distillation $-1.3$, regression 0.11 years worse RMSE).
 Muon itself is not uniformly best: it beat SGD on CIFAR-10 and AdamW on LoRA
 RESISC45, but AdamW beat it on Aircraft ($+2.4$), LoRA Clevr-count ($+7.2$) and
 regression (9.18 vs.\ 10.09 years). On the other tasks the baseline tied.
 
-\paragraph{Where might a variation work better?} The data offer one weak lead.
-Partial whitening's only positive estimates are in LoRA, where the updated
-matrices are rank-8 adapters; the same transform loses in full fine-tuning and
-training from scratch. With three seeds and intervals that include zero, this
-is a hypothesis for a larger test, not a finding.
+\paragraph{Where might a variation work better?} The data offer at most a weak lead.
+Partial whitening's largest positive estimates are in LoRA, where the updated
+matrices are rank-8 adapters, while it lost on CIFAR-10, CUB and regression.
+Its estimates elsewhere (Aircraft $+0.3$, distillation $+0.2$, RESISC45 $+0.1$)
+are near zero, and with three seeds no interval excludes zero, so this is a
+hypothesis for a larger test, not a finding.
 
 \paragraph{Incidents and limitations.} The first full sweep marked every
 CIFAR-10 trial as diverged because the fp16 label-smoothed cross-entropy
@@ -89,7 +91,7 @@ needed a numpy allowlist to load under \texttt{weights\_only=True}
 GPU and were replaced by one Secure-cloud 5090. A third GPU failed late in the
 run; its unfinished rms1 trial had silently fallen back to the CPU and was rerun
 on a new pod, which now checks for a GPU before each task. Every reported
-trial ran on an RTX 5090. Six arm-task pairs ended with the best learning rate still at the
+trial ran on an RTX 5090. Six arm--task pairs ended with the best learning rate still at the
 edge of the extended grid (Muon and rms1 on RESISC45, NorMuon on CUB,
 interp on Clevr-count, adaptive on distillation, AdamW on regression). The large
 tasks used one tuning seed, ImageNet has only two held-out seeds, and all budgets

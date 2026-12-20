@@ -53,10 +53,14 @@ def cells():
              "            cell.append('')\n"
              "            continue\n"
              "        g = s['vs_muon'].get(arm)  # gain vs Muon, signed so positive is better\n"
-             "        mark = '' if g is None else ' ▲' if g['lower'] > 0 else ' ▼' if g['upper'] < 0 else ''\n"
+             "        if g is None or g['n'] < 2 or g['lower'] == g['upper']:  # no verdict (degenerate interval)\n"
+             "            mark = '' if g is None or g['lower'] != g['upper'] else ' †'\n"
+             "        else:\n"
+             "            mark = ' ▲' if g['lower'] > 0 else ' ▼' if g['upper'] < 0 else ''\n"
              "        cell.append(f\"{h['mean']:.4f}{mark}\")\n"
              "    rows.append(f\"| {task} | {s['metric']} | \" + ' | '.join(cell) + ' |')\n"
-             "display(Markdown('\\n'.join(rows) + '\\n\\n▲/▼: 95% paired interval vs. Muon entirely better/worse.'))\n"
+             "display(Markdown('\\n'.join(rows) + '\\n\\n▲/▼: 95% paired interval vs. Muon entirely better/worse. '\n"
+             "                 '†: degenerate interval (both seeds gave the same difference), no verdict.'))\n"
              "display(Image(filename=str(REPO / 'submission' / 'final' / 'followup_figures' / 'beyond_gains.png')))"),
         md(text["details"]),
         code("display(Markdown(report.split('\\n', 1)[1]))"),
