@@ -77,4 +77,4 @@ Data goes to `$BEYOND_DATA` (default `data/beyond_llm`) on first use. Smoke-test
 
 ## Results
 
-Pending.
+No variant beat LR-tuned Muon on any of the nine tasks. See [RESULTS.md](RESULTS.md) for the table, what was run, the incidents and fixes, and the caveats. See [results/run1/report.md](results/run1/report.md) for per-task details.

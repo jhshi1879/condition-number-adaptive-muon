@@ -46,6 +46,9 @@ enlarging the step; at tuned rates Muon won at low rates, late in training and i
 Rebuilt so that $\alpha=1$ is exactly Muon, with an exact condition number and
 transform, the adaptive optimizer still lost to LR-tuned Muon by 0.435
 (95\% CI [0.390, 0.479]) at 500 steps on the 124M model.
+On nine non-LLM tasks (image classification from scratch, full and LoRA
+fine-tuning of vision transformers, distillation and regression), no Muon
+variant beat LR-tuned Muon; the adaptive optimizer lost on every task it ran.
 \end{abstract}
 
 \section{Overview}
@@ -62,6 +65,8 @@ interpolation ($\alpha=0.25$), the one fixed transform retested with that
 scale; the power transforms were not retested. Partial whitening offers no
 starved-step niche (Section~\ref{sec:starved}), and an adaptive optimizer rebuilt on
 Muon's own update path still loses to tuned Muon (Section~\ref{sec:rebuild}).
+Outside language modelling, on nine vision, distillation and regression tasks,
+no variant beats tuned Muon either (Section~\ref{sec:beyond}).
 
 \section{Summary}
 We revisit an adaptive optimizer pilot and existing fixed-transform screening
@@ -76,6 +81,7 @@ check, exact-SVD validation of the estimator and polynomial, per-layer
 $\widehat\kappa$/$\alpha$ logging and a matched-warmdown rerun, plus a starved-step
 test of partial whitening (Section~\ref{sec:starved}). Section~\ref{sec:rebuild} rebuilds the
 adaptive optimizer on Muon's update path and compares it with LR-tuned Muon.
+Section~\ref{sec:beyond} compares Muon and four variants on nine non-LLM tasks.
 The appendices present the saved plots, results, and analysis extracted from
 the process notebook, including exploratory comparisons and negative results.
 
@@ -448,6 +454,7 @@ steps and about 34\% less logged time in the paired launch.
 \input{paper_starved.tex}
 
 \input{paper_rebuild.tex}
+\input{paper_beyond.tex}
 
 \section{Limitations and reproducibility}
 Candidates were selected in exploratory sweeps and assessed on new seeds
@@ -483,6 +490,10 @@ LR-tuned Muon beat it by 0.052, and partial whitening helped only at starved
 learning rates, mostly by enlarging the step. Rebuilding the adaptive optimizer on Muon's own update path
 (so that $\alpha=1$ is Muon, with an exact condition number and transform) left a gap of
 $+0.435$ [$+0.390$, $+0.479$] to LR-tuned Muon at 500 steps, so the gap is attributable to the idea as implemented.
+The same holds beyond language modelling: across nine image-classification, fine-tuning,
+distillation and regression tasks, no variant beat LR-tuned Muon. The adaptive optimizer
+lost on all three tasks it ran, and partial whitening's only positive estimates (LoRA
+fine-tuning) are not significant.
 We therefore do not recommend scaling any of
 these transforms, and we claim no optimizer advantage over Muon or AdamW.
 
@@ -496,8 +507,9 @@ submission package.  Results came from saved notebook outputs; no archived
 notebook cells were executed during preparation.  Claude Code (Anthropic)
 wrote and reviewed the follow-up code and ran the follow-up experiments on
 Runpod GPUs. It also wrote the analysis scripts and drafted
-Section~\ref{sec:followup} and Appendix~\ref{app:followup}. The new notebook
-section only reads saved results.
+Section~\ref{sec:followup} and Appendix~\ref{app:followup}. It also built and ran
+the non-LLM benchmarks of Section~\ref{sec:beyond}. The new notebook
+sections only read saved results.
 
 \begingroup
 \small
@@ -524,6 +536,9 @@ arXiv:2606.12921, 2026. \url{https://arxiv.org/abs/2606.12921}.
 \bibitem{muon-p} Y. Dong and W. Sawin. \emph{Muon$^p$: Muon with
 Fractional Spectral Powers}. arXiv:2606.13867, 2026.
 \url{https://arxiv.org/abs/2606.13867}.
+\bibitem{normuon} Z. Li et al. \emph{NorMuon: Making Muon more efficient and
+scalable}. arXiv:2510.05491, 2025.
+
 \bibitem{musec} Z. Liu, M. Wang, and L. Luo. \emph{Musec: MomentUm
 SpEctral Clipping for Stable Muon-type Training}. arXiv:2609.11655, 2026.
 \url{https://arxiv.org/abs/2609.11655}.
