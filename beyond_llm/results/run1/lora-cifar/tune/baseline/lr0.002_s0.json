@@ -1,0 +1,51 @@
+{
+ "task": "lora-cifar",
+ "stage": "tune",
+ "arm": "baseline",
+ "lr": 0.002,
+ "seed": 0,
+ "opts": {
+  "dataset": "cifar",
+  "model": "vit_large_patch16_224.augreg_in21k",
+  "rank": 8,
+  "lora_alpha": 16,
+  "batch_size": 64,
+  "micro_batch": 32,
+  "epochs": 50,
+  "warmup_frac": 0.1,
+  "crop": null,
+  "head_lr": 0.001,
+  "eval_every": 10,
+  "eval_batch": 256,
+  "max_train": null
+ },
+ "commit": "1d4c999",
+ "gpu": "NVIDIA GeForce RTX 5090",
+ "val": 0.745,
+ "test": null,
+ "curve": [
+  {
+   "epoch": 10,
+   "val": 0.67
+  },
+  {
+   "epoch": 20,
+   "val": 0.725
+  },
+  {
+   "epoch": 30,
+   "val": 0.74
+  },
+  {
+   "epoch": 40,
+   "val": 0.74
+  },
+  {
+   "epoch": 50,
+   "val": 0.745
+  }
+ ],
+ "seconds": 332.43529438972473,
+ "diverged": false,
+ "diag": {}
+}

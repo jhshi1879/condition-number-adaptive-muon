@@ -1,0 +1,51 @@
+{
+ "task": "lora-clevr_count",
+ "stage": "heldout",
+ "arm": "interp",
+ "lr": 3.125e-05,
+ "seed": 1002,
+ "opts": {
+  "dataset": "clevr_count",
+  "model": "vit_large_patch16_224.augreg_in21k",
+  "rank": 8,
+  "lora_alpha": 16,
+  "batch_size": 64,
+  "micro_batch": 32,
+  "epochs": 50,
+  "warmup_frac": 0.1,
+  "crop": null,
+  "head_lr": 0.001,
+  "eval_every": 10,
+  "eval_batch": 256,
+  "max_train": null
+ },
+ "commit": "1d4c999",
+ "gpu": "NVIDIA GeForce RTX 5090",
+ "val": null,
+ "test": 0.6752666666666667,
+ "curve": [
+  {
+   "epoch": 10,
+   "test": 0.6088
+  },
+  {
+   "epoch": 20,
+   "test": 0.6234
+  },
+  {
+   "epoch": 30,
+   "test": 0.6591333333333333
+  },
+  {
+   "epoch": 40,
+   "test": 0.6667333333333333
+  },
+  {
+   "epoch": 50,
+   "test": 0.6752666666666667
+  }
+ ],
+ "seconds": 691.9925537109375,
+ "diverged": false,
+ "diag": {}
+}
