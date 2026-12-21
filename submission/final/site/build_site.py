@@ -10,6 +10,7 @@ Usage: python submission/final/site/build_site.py
 """
 import html
 import json
+import posixpath
 import re
 import subprocess
 from pathlib import Path
@@ -25,8 +26,26 @@ NAV = [
     ("analysis_training_runs_final.pdf", "Notebook (PDF)"),
     (REPO, "Repository"),
 ]
-HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
+HEADING = re.compile(r"^(#{1,6})\s+(.*?)(?:\s+#+)?\s*$")
 ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+DEPLOYED = {"index.html", "notebook.html", "paper.pdf", "analysis_training_runs_final.pdf",
+            "analysis_training_runs_final.ipynb", "SUMMARY.md", "README.txt"}  # see pages.yml
+HREF = re.compile(r'(href|src)="([^"#:][^":]*?)"')
+SCRIPT = re.compile(r"<script\b.*?</script>|<button\b.*?</button>", re.S | re.I)
+
+
+def fix_links(text, base):
+    """Point relative links to files the site does not publish at the repository on GitHub.
+
+    base is the repository folder the links are relative to.
+    """
+    def repl(m):
+        attr, target = m.groups()
+        if target in DEPLOYED or target.startswith("data"):
+            return m.group(0)
+        path = posixpath.normpath(posixpath.join(base, target))
+        return f'{attr}="{REPO}/tree/main/{path}"'
+    return HREF.sub(repl, text)
 
 
 def markdown_to_html(chunks):
@@ -90,7 +109,8 @@ def render_outputs(outputs, md_queue):
                 png = join_text(data["image/png"]).replace("\n", "")
                 parts.append(f'<figure class="out"><img alt="notebook output" src="data:image/png;base64,{png}"></figure>')
             elif "text/html" in data:
-                parts.append(f'<div class="out html">{join_text(data["text/html"])}</div>')
+                # drop notebook-host widgets (scripts, buttons) that cannot work on a static page
+                parts.append(f'<div class="out html">{SCRIPT.sub("", join_text(data["text/html"]))}</div>')
             elif "text/markdown" in data:
                 md_queue.append(join_text(data["text/markdown"]))
                 parts.append(("md", len(md_queue) - 1))
@@ -144,7 +164,9 @@ def titles_to_html(root):
     return {id(n): re.sub(r"^<p>|</p>\s*$", "", r.strip()) for n, r in zip(nodes, rendered)}
 
 
-def page(current, title, lead_html, article_html, toc_html, note):
+def page(current, title, lead_html, article_html, toc_html, note, link_base):
+    article_html = fix_links(article_html, link_base)
+    lead_html = fix_links(lead_html, link_base)
     nav = "".join(
         f'<a class="{"on" if href == current else ""}" href="{href}">{label}</a>' for href, label in NAV)
     return f"""<!DOCTYPE html>
@@ -195,7 +217,7 @@ def build_summary():
     article, toc = render_tree(root, titles_to_html(root), {"top"})
     lead_html = f'<div class="lead">{"".join(lead)}</div>'
     note = "Summary of the final submission"
-    (FINAL / "index.html").write_text(page("index.html", title, lead_html, article, toc, note))
+    (FINAL / "index.html").write_text(page("index.html", title, lead_html, article, toc, note, "submission/final"))
 
 
 def build_notebook():
@@ -235,9 +257,10 @@ def build_notebook():
     title_text = re.sub(r"<[^>]+>", "", markdown_to_html([title])[0]).strip()
     root = build_tree(items[1:])
     article, toc = render_tree(root, titles_to_html(root), {"top"})
+    # the notebook's links were written relative to the repository root, where it used to live
     note = ("Read-only rendering of <code>analysis_training_runs_final.ipynb</code> with its saved outputs. "
             "Code cells are collapsed; click to show them.")
-    (FINAL / "notebook.html").write_text(page("notebook.html", title_text, "", article, toc, note))
+    (FINAL / "notebook.html").write_text(page("notebook.html", title_text, "", article, toc, note, ""))
 
 
 if __name__ == "__main__":
