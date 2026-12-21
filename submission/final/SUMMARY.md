@@ -7,9 +7,11 @@ and leaves out the figures and the archived notebook outputs. The numbers are co
 [analysis_training_runs_final.ipynb](analysis_training_runs_final.ipynb) (process notebook),
 which hold the full detail. [README.txt](README.txt) describes every file.
 
-GitHub's web viewer does not display `analysis_training_runs_final.pdf` (3.9 MB): it shows
-"Unable to render code block". The file itself is a valid 104-page PDF. Download it with the
-Raw / Download button, or read the `.ipynb`, which GitHub does render.
+The same material is published as a website with a contents sidebar and collapsible sections:
+<https://jhshi1879.github.io/condition-number-adaptive-muon/> (this summary), `notebook.html`
+(the notebook with its saved outputs) and both PDFs. GitHub's file viewer does not display
+`analysis_training_runs_final.pdf` (3.9 MB), though the file is a valid 104-page PDF; open it from
+the website or download it.
 
 ## Question and short answer
 

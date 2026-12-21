@@ -3,8 +3,14 @@ Final submission files
 
 SUMMARY.md is a short, text-only companion that GitHub displays directly: the
 question, every experiment with its main numbers, and where the code and commits are.
-GitHub's viewer cannot display analysis_training_runs_final.pdf (3.9 MB); the file is
-valid, so download it, or read the .ipynb.
+
+Website (GitHub Pages): https://jhshi1879.github.io/condition-number-adaptive-muon/
+index.html (SUMMARY.md) and notebook.html (the notebook with saved outputs, code
+collapsed) are built by site/build_site.py (style in site/style.css; needs pandoc) and
+published with both PDFs by ../../.github/workflows/pages.yml on every push to main.
+Rebuild them whenever SUMMARY.md or the notebook changes. GitHub's file viewer cannot
+display analysis_training_runs_final.pdf (3.9 MB); the file is valid, so open it from
+the website or download it.
 
 paper.pdf is the main report with curated appendices containing the saved
 notebook plots, results, and analysis, including negative findings. The
