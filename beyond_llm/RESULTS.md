@@ -11,7 +11,7 @@
 
 Muon itself is not uniformly best: AdamW beat it on Aircraft fine-tuning, LoRA Clevr-count and regression.
 
-Full per-task tables (per-seed test values, LR grids, KD control, spectra): [results/run1/report.md](results/run1/report.md). Machine-readable: [results/run1/summary.json](results/run1/summary.json). Figure: [../submission/final/followup_figures/beyond_gains.png](../submission/final/followup_figures/beyond_gains.png). Report: Section 8 of `submission/final/paper.pdf`. Notebook: section "Muon variants beyond LLM training" of `submission/final/analysis_training_runs_final.ipynb`.
+Full per-task tables (per-seed test values, LR grids, KD control, spectra): [results/run1/report.md](results/run1/report.md). Machine-readable: [results/run1/summary.json](results/run1/summary.json). Figure: [../submission/final/followup_figures/beyond_gains.png](../submission/final/followup_figures/beyond_gains.png). Report: Section 8 of `submission/final/paper.pdf` (Section 8.1 gives each task's formal definition: data, model, loss, matrix vs. auxiliary parameters, metric). Notebook: section "Muon variants beyond LLM training" of `submission/final/analysis_training_runs_final.ipynb`.
 
 ## Held-out test results
 

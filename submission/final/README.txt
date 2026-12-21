@@ -26,7 +26,7 @@ the website or download it.
 
 paper.pdf is the main report with curated appendices containing the saved
 notebook plots, results, and analysis, including negative findings. The
-main text and references occupy 23 pages (appendices start on page 24),
+main text and references occupy 25 pages (appendices start on page 26),
 well over the instructor's eight-page report limit.
 paper.tex, paper_appendices.tex, the main-text PNG figures, and
 notebook_figures/ are its source materials. Compile from this directory with
@@ -113,7 +113,9 @@ usual SGD/AdamW baseline on nine non-LLM tasks: CIFAR-10 (airbench), ImageNet 64
 three VTAB-1k tasks, CIFAR-100 distillation and YearPredictionMSD regression. Learning
 rates were tuned on validation splits; held-out seeds were scored on the test sets with
 paired 95% intervals. Answer: no variant beat tuned Muon on any task; the adaptive
-optimizer lost on all three tasks it ran. Reported in paper.pdf, Section 8 (source
+optimizer lost on all three tasks it ran. Section 8.1 (anchor #sec:beyond-tasks) states
+each task formally: data, model, loss, which parameters each arm trains, and metric; the
+same formulation is in the notebook section and SUMMARY.md. Reported in paper.pdf, Section 8 (source
 paper_beyond.tex, table beyond_table.tex and figure followup_figures/beyond_gains.png,
 both made by ../../beyond_llm/paper_assets.py), and in the notebook section "Muon variants
 beyond LLM training (December 2026)", inserted after the rebuild section (source:

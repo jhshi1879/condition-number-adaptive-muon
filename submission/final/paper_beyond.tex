@@ -29,7 +29,8 @@ $64\times64$ with ResNet-18 (16 epochs); full fine-tuning of ViT-B/16
 CIFAR-100, RESISC45 and Clevr-count (50 epochs); knowledge distillation from
 mdistiller's ResNet32$\times$4 teacher to ResNet8$\times$4 on CIFAR-100 (60
 epochs); and an MLP on YearPredictionMSD regression (30 epochs, RMSE in years).
-CIFAR-10 serves only as a sanity check.
+CIFAR-10 serves only as a sanity check. Section~\ref{sec:beyond-tasks} states
+each task formally: data, model, loss, which parameters each arm trains, and metric.
 
 \paragraph{Protocol.} Every arm's learning rate was tuned on a validation split
 carved from the training data (grid in factors of 2, extended up to twice at an
@@ -97,3 +98,116 @@ interp on Clevr-count, adaptive on distillation, AdamW on regression). The large
 tasks used one tuning seed, ImageNet has only two held-out seeds, and all budgets
 are short compared with standard recipes. Run times are not comparable across arms, because
 tasks shared GPUs. The runs cost about \$51 on Runpod.
+
+\subsection{Task formulations}
+\label{sec:beyond-tasks}
+This subsection writes down what the code in \texttt{beyond\_llm/} trains and measures
+for each row of Table~\ref{tab:beyond}.
+
+\paragraph{Common form.} Each task has data $\mathcal{D}=\{(x_i,y_i)\}$, a model
+$f_\theta$ and a per-example loss $\ell$. The parameters split as $\theta=(\mathcal{W},\phi)$.
+$\mathcal{W}=\{W_1,\dots,W_L\}$ are the \emph{matrix parameters}, the only ones whose optimizer
+changes between arms; a convolution kernel of shape $(c_{\mathrm{out}},c_{\mathrm{in}},k,k)$ is
+treated as the matrix $c_{\mathrm{out}}\times c_{\mathrm{in}}k^2$. $\phi$ (embeddings, norms,
+biases, stems, heads) is trained by the task's fixed auxiliary optimizer, identical in every arm.
+Training minimizes the minibatch loss
+\[
+  \mathcal{L}(\theta)=\frac{1}{|\mathcal{B}|}\sum_{(x,y)\in\mathcal{B}}\ell\bigl(f_\theta(x),y\bigr)
+\]
+(CIFAR-10 sums over the batch instead of averaging, as airbench does). The baseline arm updates
+$\mathcal{W}$ with SGD-Nesterov or AdamW. A Muon-type arm keeps, for each $W\in\mathbb{R}^{m\times n}$
+with gradient $G_t$, a momentum $M_t=\mu M_{t-1}+G_t$, forms the Nesterov direction
+$\tilde G_t=G_t+\mu M_t$, and steps
+\[
+  W\leftarrow W-\eta_t\,s\,T(\tilde G_t),\qquad s=\sqrt{\max(m,n)},
+\]
+where $\eta_t$ is the tuned learning rate times the task's schedule (the schedule also multiplies the
+auxiliary learning rates). Let $O=\mathrm{NS}(\tilde G)$
+be the Newton--Schulz approximation of the polar factor $UV^\top$ of $\tilde G=U\Sigma V^\top$, and
+$\mathrm{rms}(X)=\sqrt{\min(m,n)}\,X/\lVert X\rVert_F$; $\sigma_{\max}$ is the largest singular value of
+$\tilde G$. The arms differ only in the transform $T$:
+\begin{itemize}
+\item Muon: $T(\tilde G)=O$.
+\item rms1: $T(\tilde G)=\mathrm{rms}(O)$.
+\item interp: $T(\tilde G)=\mathrm{rms}\bigl((1-\alpha)\,\tilde G/\lVert\tilde G\rVert_F+\alpha O\bigr)$ with $\alpha=0.25$.
+\item adaptive: $\kappa=\sigma_{95\%}/\sigma_{5\%}$ (quantiles of the exact singular values of
+  $\tilde G$, recomputed every 25 steps), $\alpha=\mathrm{clip}_{[0,1]}\bigl(1-\ln\kappa_0/\ln\kappa\bigr)$
+  for $\kappa>\kappa_0=10$ and $\alpha=0$ otherwise, and
+  $T(\tilde G)=c\,\bigl(\tilde G\tilde G^\top/\sigma_{\max}^2\bigr)^{(1-\alpha)/2}O$, with $c$ chosen so that
+  $\lVert T\rVert_F=\lVert O\rVert_F$. For $O=UV^\top$ this is $c\,U(\Sigma/\sigma_{\max})^{1-\alpha}V^\top$,
+  so $\alpha=1$ is Muon (written for $m\le n$; otherwise $\tilde G^\top\tilde G$ acts from the right).
+\item NorMuon: $v_i\leftarrow\beta_2v_i+(1-\beta_2)\frac1n\sum_jO_{ij}^2$ with $\beta_2=0.95$, and
+  $T(\tilde G)=\mathrm{rms}\bigl(O_{ij}/(\sqrt{v_i}+\epsilon)\bigr)$ with $\epsilon=10^{-8}$.
+\end{itemize}
+Unless a task says otherwise, $\mu=0.95$ and NS uses 5 steps; SGD baselines use Nesterov momentum 0.9 and
+AdamW uses $(\beta_1,\beta_2)=(0.9,0.999)$. Where $W_{qkv}$ is split into three blocks (ViT-B/16), rms1,
+interp and $s$ act on each block, while NorMuon normalizes the rows of the stacked $3d\times d$ update and
+rescales it to Frobenius norm $\sqrt{3d}$. On networks where every matrix parameter
+feeds a BatchNorm, the Muon-type arms first rescale each kernel to Frobenius norm $\sqrt{m}$ (this does
+not change the function). For classification the reported metric is top-1 test accuracy
+$\frac{1}{N}\sum_i\mathbf{1}[\arg\max_k f_\theta(x_i)_k=y_i]$ in percent, so higher is better.
+
+\paragraph{CIFAR-10 (airbench94).} $x\in\mathbb{R}^{3\times32\times32}$, $y\in\{1,\dots,10\}$;
+45{,}000 training and 5{,}000 validation images, scored on the 10{,}000 test images. $f_\theta$ is the
+airbench94 network: a frozen $2\times2$ patch-whitening convolution (24 channels, initialized from
+the data), three groups of two $3\times3$ convolutions (widths 64, 256, 256) with max-pooling,
+BatchNorm and GELU, and a linear head. $\mathcal{W}$: the six $3\times3$ convolution kernels.
+$\phi$: the whitening bias (trained for the first 3 epochs), BatchNorm biases and the head, with
+SGD-Nesterov (momentum 0.85). $\ell$: cross-entropy with label smoothing 0.2.
+Muon-type arms use airbench's settings: $\mu=0.6$, 3 NS steps, $s=1$, kernels renormalized.
+Baseline: SGD-Nesterov (momentum 0.85, weight decay). Batch 2{,}000, 8 epochs, linear decay to 0,
+random crop (pad 2) and flip; no test-time augmentation.
+
+\paragraph{ImageNet $64\times64$.} $y\in\{1,\dots,1000\}$; the training set minus 10{,}000 held-out
+images for tuning, scored on the official 50{,}000-image validation set. $f_\theta$: ResNet-18 with a
+CIFAR-style stem (conv $3\to32$, BN, ReLU, conv $32\to64$ stride 2, no max-pool).
+$\mathcal{W}$: every convolution except the stem's first. $\phi$: that convolution, all BatchNorm
+parameters and the classifier, with SGD-Nesterov (lr 0.4, weight decay $5\times10^{-5}$ on weights).
+$\ell$: cross-entropy with label smoothing 0.1. Baseline: SGD-Nesterov with weight decay
+$5\times10^{-5}$. Batch 512, 16 epochs, 2 warmup epochs then cosine, random crop (pad 4) and flip.
+
+\paragraph{ViT-B/16 full fine-tuning (CUB-200, Aircraft).} $x\in\mathbb{R}^{3\times224\times224}$;
+$y$ is one of 200 bird species or 100 aircraft variants. $f_\theta$ is ViT-B/16 initialized from
+ImageNet-21k weights with a new linear head. $\mathcal{W}$: the $W_{qkv}$, $W_{\mathrm{proj}}$,
+$W_{\mathrm{fc1}}$, $W_{\mathrm{fc2}}$ weights of all 12 blocks; for the Muon-type arms
+$W_{qkv}\in\mathbb{R}^{3d\times d}$ ($d=768$) is treated as the three $d\times d$ blocks $W_q$, $W_k$, $W_v$.
+$\phi$: the head (AdamW, lr $10^{-3}$) and the patch and position embeddings, class token, norms and
+biases (AdamW, lr $3\times10^{-5}$). $\ell$: cross-entropy. Baseline: AdamW, no weight decay.
+Batch 64, 20 epochs, 10\% warmup then cosine, random 224 crop and flip for training, center crop for
+evaluation. Held-out seeds train on train (CUB) or train+val (Aircraft) and are scored on the
+official test set; tuning trains on 90\% of train and scores the other 10\% (CUB) or trains on train
+and scores val (Aircraft).
+
+\paragraph{ViT-L/16 LoRA (VTAB-1k CIFAR-100, RESISC45, Clevr-count).} Each task has 800 training and
+200 validation images at $224\times224$ (held-out seeds train on all 1{,}000) and is scored on its full
+test set; $y$ has 100, 45 or 8 classes. The ImageNet-21k ViT-L/16 backbone is frozen. Each
+$W_0\in\{W_{qkv},W_{\mathrm{proj}},W_{\mathrm{fc1}},W_{\mathrm{fc2}}\}$ in the 24 blocks becomes the map
+\[
+  x\mapsto W_0x+\tfrac{\alpha_{\mathrm{LoRA}}}{r}\,BAx,\qquad A\in\mathbb{R}^{r\times d_{\mathrm{in}}},\
+  B\in\mathbb{R}^{d_{\mathrm{out}}\times r},\ r=8,\ \alpha_{\mathrm{LoRA}}=16,
+\]
+with $A$ Kaiming-uniform and $B=0$ at the start. $\mathcal{W}$: all $A$ and $B$ factors, each an
+$r\times d_{\mathrm{in}}$ or $d_{\mathrm{out}}\times r$ matrix (not split). $\phi$: the new head (AdamW,
+lr $10^{-3}$). $\ell$: cross-entropy. Baseline: AdamW, no weight decay. Batch 64, 50 epochs, 10\% warmup
+then cosine, no augmentation.
+
+\paragraph{Knowledge distillation (CIFAR-100).} $y\in\{1,\dots,100\}$; 45{,}000/5{,}000 train/validation
+split, scored on the 10{,}000 test images. A fixed ResNet32$\times$4 teacher $g$ gives logits $g(x)$;
+the student $f_\theta$ is ResNet8$\times$4. With temperature $\tau=4$ and $p^{\tau}=\mathrm{softmax}(\cdot/\tau)$,
+\[
+  \ell=0.1\,\mathrm{CE}\bigl(f_\theta(x),y\bigr)+0.9\,\tau^2\,\mathrm{KL}\bigl(p^{\tau}(g(x))\,\big\Vert\,p^{\tau}(f_\theta(x))\bigr).
+\]
+$\mathcal{W}$: the student's convolutions except the stem. $\phi$: the stem, classifier and BatchNorm
+parameters, with SGD (momentum 0.9, lr 0.1, weight decay $5\times10^{-4}$ on weights). Baseline:
+SGD-Nesterov with weight decay $5\times10^{-4}$. Batch 128, 60 epochs, learning rate $\times0.1$ at 62.5\%,
+75\% and 87.5\% of training, random crop and flip.
+
+\paragraph{YearPredictionMSD regression.} $x\in\mathbb{R}^{90}$ (audio timbre features) and
+$y\in\mathbb{R}$ the release year; the standard split of 463{,}715 training and 51{,}630 test songs, with
+10\% of the training rows held out for tuning. $x$ and $y$ are standardized with training statistics
+($\hat x$, $\hat y=(y-\bar y)/s_y$). $f_\theta$ is the MLP
+$90\to512\to512\to512\to512\to1$ with ReLU. $\mathcal{W}$: the four weight matrices into the
+512-wide layers ($512\times90$ and three $512\times512$). $\phi$: the output row and all biases, with AdamW
+(lr $10^{-3}$). $\ell=(f_\theta(\hat x)-\hat y)^2$. Baseline: AdamW, no weight decay. Batch 2{,}048, 30 epochs,
+3\% warmup then cosine, fp32. The metric is test RMSE in years,
+$\sqrt{\frac1N\sum_i\bigl(s_yf_\theta(\hat x_i)+\bar y-y_i\bigr)^2}$, so lower is better.

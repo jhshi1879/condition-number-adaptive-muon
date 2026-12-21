@@ -123,7 +123,7 @@ and
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">\alpha=1</annotation></semantics></math>
 reproduces Muon</a></li><li><a href="#lr-tuned-comparison-124m-500-steps-150-step-warmdown">LR-tuned comparison (124M, 500 steps, 150-step warmdown)</a></li><li><a href="#which-alpha-does-the-exact-rule-pick">Which
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>α</mi><annotation encoding="application/x-tex">\alpha</annotation></semantics></math>
-does the exact rule pick?</a></li><li><a href="#rebuilt-adaptive-muon-december-2026-conclusion">Conclusion</a></li><li><a href="#muon-variants-beyond-llm-training-december-2026">Muon variants beyond LLM training (December 2026)</a><ul><li><a href="#held-out-results">Held-out results</a></li><li><a href="#per-task-details">Per-task details</a></li><li><a href="#muon-variants-beyond-llm-training-december-2026-conclusion">Conclusion</a></li></ul></li></ul></li><li><a href="#archived-analysis-and-saved-outputs">Archived analysis and saved outputs</a></li><li><a href="#linear-interpolation">Linear Interpolation</a><ul><li><a href="#setup">Setup</a></li><li><a href="#spectral-transformation">Spectral transformation</a></li><li><a href="#linear-interpolation-conclusion">Conclusion</a></li></ul></li><li><a href="#singular-value-clipping">Singular Value Clipping</a><ul><li><a href="#singular-value-clipping-setup">Setup</a></li><li><a href="#singular-value-clipping-spectral-transformation">Spectral transformation</a></li><li><a href="#singular-value-clipping-conclusion">Conclusion</a></li></ul></li><li><a href="#selective-transformation">Selective Transformation</a><ul><li><a href="#selective-transformation-setup">Setup</a></li><li><a href="#selective-transformation-spectral-transformation">Spectral transformation</a></li><li><a href="#selective-transformation-conclusion">Conclusion</a></li></ul></li><li><a href="#low-rank-orthogonalization">Low Rank Orthogonalization</a><ul><li><a href="#low-rank-orthogonalization-setup">Setup</a></li><li><a href="#low-rank-orthogonalization-spectral-transformation">Spectral transformation</a></li><li><a href="#low-rank-orthogonalization-conclusion">Conclusion</a></li><li><a href="#spectral-confirmation-reproducible-exploratory-analysis">Spectral confirmation: reproducible exploratory analysis</a></li><li><a href="#confirmation-design-and-statistical-method">Confirmation Design and Statistical Method</a></li><li><a href="#experiment-provenance">Experiment Provenance</a></li><li><a href="#interpretation-of-saved-effect-sizes">Interpretation of Saved Effect Sizes</a></li><li><a href="#fineweb-caveats-and-observed-timing">FineWeb caveats and observed timing</a></li><li><a href="#model-comparison-and-analysis">Model Comparison and Analysis</a><ul><li><a href="#data-caveats">Data caveats</a></li><li><a href="#matched-spectral-comparisons">Matched spectral comparisons</a></li><li><a href="#budget-dependence-and-limitations">Budget dependence and limitations</a></li><li><a href="#future-work">Future work</a></li></ul></li></ul></li><li><a href="#appendix-original-proposal-historical">Appendix: Original Proposal (Historical)</a><ul><li><a href="#research-question">Research Question</a></li><li><a href="#hypothesis">Hypothesis</a></li><li><a href="#testable-claim">Testable Claim</a><ul><li><a href="#independent-variables">Independent variables:</a></li><li><a href="#dependent-variables">Dependent variables:</a></li><li><a href="#proposed-control-historical-not-the-settings-of-all-completed-runs">Proposed control (historical; not the settings of all completed
+does the exact rule pick?</a></li><li><a href="#rebuilt-adaptive-muon-december-2026-conclusion">Conclusion</a></li><li><a href="#muon-variants-beyond-llm-training-december-2026">Muon variants beyond LLM training (December 2026)</a><ul><li><a href="#task-formulations">Task formulations</a></li><li><a href="#held-out-results">Held-out results</a></li><li><a href="#per-task-details">Per-task details</a></li><li><a href="#muon-variants-beyond-llm-training-december-2026-conclusion">Conclusion</a></li></ul></li></ul></li><li><a href="#archived-analysis-and-saved-outputs">Archived analysis and saved outputs</a></li><li><a href="#linear-interpolation">Linear Interpolation</a><ul><li><a href="#setup">Setup</a></li><li><a href="#spectral-transformation">Spectral transformation</a></li><li><a href="#linear-interpolation-conclusion">Conclusion</a></li></ul></li><li><a href="#singular-value-clipping">Singular Value Clipping</a><ul><li><a href="#singular-value-clipping-setup">Setup</a></li><li><a href="#singular-value-clipping-spectral-transformation">Spectral transformation</a></li><li><a href="#singular-value-clipping-conclusion">Conclusion</a></li></ul></li><li><a href="#selective-transformation">Selective Transformation</a><ul><li><a href="#selective-transformation-setup">Setup</a></li><li><a href="#selective-transformation-spectral-transformation">Spectral transformation</a></li><li><a href="#selective-transformation-conclusion">Conclusion</a></li></ul></li><li><a href="#low-rank-orthogonalization">Low Rank Orthogonalization</a><ul><li><a href="#low-rank-orthogonalization-setup">Setup</a></li><li><a href="#low-rank-orthogonalization-spectral-transformation">Spectral transformation</a></li><li><a href="#low-rank-orthogonalization-conclusion">Conclusion</a></li><li><a href="#spectral-confirmation-reproducible-exploratory-analysis">Spectral confirmation: reproducible exploratory analysis</a></li><li><a href="#confirmation-design-and-statistical-method">Confirmation Design and Statistical Method</a></li><li><a href="#experiment-provenance">Experiment Provenance</a></li><li><a href="#interpretation-of-saved-effect-sizes">Interpretation of Saved Effect Sizes</a></li><li><a href="#fineweb-caveats-and-observed-timing">FineWeb caveats and observed timing</a></li><li><a href="#model-comparison-and-analysis">Model Comparison and Analysis</a><ul><li><a href="#data-caveats">Data caveats</a></li><li><a href="#matched-spectral-comparisons">Matched spectral comparisons</a></li><li><a href="#budget-dependence-and-limitations">Budget dependence and limitations</a></li><li><a href="#future-work">Future work</a></li></ul></li></ul></li><li><a href="#appendix-original-proposal-historical">Appendix: Original Proposal (Historical)</a><ul><li><a href="#research-question">Research Question</a></li><li><a href="#hypothesis">Hypothesis</a></li><li><a href="#testable-claim">Testable Claim</a><ul><li><a href="#independent-variables">Independent variables:</a></li><li><a href="#dependent-variables">Dependent variables:</a></li><li><a href="#proposed-control-historical-not-the-settings-of-all-completed-runs">Proposed control (historical; not the settings of all completed
 runs):</a></li><li><a href="#ho-null-hypothesis">Ho: Null Hypothesis:</a></li><li><a href="#ha-alternative-hypothesis">Ha: Alternative Hypothesis:</a></li></ul></li><li><a href="#implementation-details-efficient-approximate-condition-number-estimation">Implementation Details — Efficient Approximate Condition-Number
 Estimation</a><ul><li><a href="#momentum-computation">1. Momentum computation</a></li><li><a href="#spectral-moment-extraction">2. Spectral-moment extraction</a></li><li><a href="#estimate-the-effective-condition-number">3. Estimate the effective condition number</a></li><li><a href="#adaptive-spectral-transformation">4. Adaptive spectral transformation</a></li><li><a href="#update-normalization">5. Update normalization</a></li><li><a href="#adaptation-and-validation">6. Adaptation and validation</a></li></ul></li><li><a href="#dataset-description-and-details">Dataset Description and Details</a><ul><li><a href="#eda-results">EDA Results:</a></li></ul></li><li><a href="#preliminary-experiments">Preliminary Experiments</a></li><li><a href="#proposed-next-steps-historical">Proposed Next Steps (Historical)</a></li><li><a href="#alternative-hypothesis">Alternative Hypothesis</a><ul><li><a href="#hypothesis-1-training-regime-dependence">Hypothesis 1 — Training-Regime Dependence</a></li><li><a href="#hypothesis-2-layer-dependent-spectral-orthogonalization">Hypothesis 2 — Layer-Dependent Spectral Orthogonalization</a></li><li><a href="#hypothesis-3-spectral-geometry-and-descent-efficiency">Hypothesis 3 — Spectral Geometry and Descent Efficiency</a></li></ul></li><li><a href="#references">References</a></li></ul></li></ul></aside>
 <main id="top">
@@ -1648,7 +1648,283 @@ RUN = REPO / &#x27;beyond_llm&#x27; / &#x27;results&#x27; / &#x27;run1&#x27;
 beyond = json.loads((RUN / &#x27;summary.json&#x27;).read_text())
 report = (RUN / &#x27;report.md&#x27;).read_text()
 print(&#x27;Loaded&#x27;, (RUN / &#x27;summary.json&#x27;).relative_to(REPO), &#x27;tasks:&#x27;, &#x27;, &#x27;.join(beyond))</pre></details><pre class="out">Loaded beyond_llm/results/run1/summary.json tasks: cifar10, distill, finetune-aircraft, finetune-cub, imagenet64, lora-cifar, lora-clevr_count, lora-resisc45, regression
-</pre></div><details class="sec lvl2" open id="held-out-results"><summary><h4>Held-out results</h4><a class="sec-link" href="#held-out-results" title="Copy link to this section" aria-label="Copy link to section: Held-out results">&#128279;</a></summary><div class="sec-body">
+</pre></div><details class="sec lvl2" open id="task-formulations"><summary><h4>Task formulations</h4><a class="sec-link" href="#task-formulations" title="Copy link to this section" aria-label="Copy link to section: Task formulations">&#128279;</a></summary><div class="sec-body">
+<p>This is what the code in <code>beyond_llm/</code> trains and measures
+for each task (report Section 8.1).</p>
+<p><strong>Common form.</strong> Each task has data
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>𝒟</mi><mo>=</mo><mo stretchy="false" form="prefix">{</mo><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>x</mi><mi>i</mi></msub><mo>,</mo><msub><mi>y</mi><mi>i</mi></msub><mo stretchy="true" form="postfix">)</mo></mrow><mo stretchy="false" form="postfix">}</mo></mrow><annotation encoding="application/x-tex">\mathcal{D}=\lbrace(x_i,y_i)\rbrace</annotation></semantics></math>,
+a model
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>f</mi><mi>θ</mi></msub><annotation encoding="application/x-tex">f_\theta</annotation></semantics></math>
+and a per-example loss
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mo>ℓ</mo><annotation encoding="application/x-tex">\ell</annotation></semantics></math>.
+The parameters split as
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>θ</mi><mo>=</mo><mrow><mo stretchy="true" form="prefix">(</mo><mi>𝒲</mi><mo>,</mo><mi>ϕ</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">\theta=(\mathcal{W},\phi)</annotation></semantics></math>.
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>𝒲</mi><annotation encoding="application/x-tex">\mathcal{W}</annotation></semantics></math>
+holds the <em>matrix parameters</em>, the only ones whose optimizer
+changes between arms; a convolution kernel of shape
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>c</mi><mrow><mi>o</mi><mi>u</mi><mi>t</mi></mrow></msub><mo>,</mo><msub><mi>c</mi><mrow><mi>i</mi><mi>n</mi></mrow></msub><mo>,</mo><mi>k</mi><mo>,</mo><mi>k</mi><mo stretchy="true" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">(c_{out},c_{in},k,k)</annotation></semantics></math>
+is treated as a
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>c</mi><mrow><mi>o</mi><mi>u</mi><mi>t</mi></mrow></msub><mo>×</mo><msub><mi>c</mi><mrow><mi>i</mi><mi>n</mi></mrow></msub><msup><mi>k</mi><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">c_{out}\times c_{in}k^2</annotation></semantics></math>
+matrix.
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>ϕ</mi><annotation encoding="application/x-tex">\phi</annotation></semantics></math>
+(embeddings, norms, biases, stems, heads) is trained by the task’s fixed
+auxiliary optimizer, the same in every arm. Training minimizes the
+minibatch loss</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>ℒ</mi><mrow><mo stretchy="true" form="prefix">(</mo><mi>θ</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><mfrac><mn>1</mn><mrow><mo stretchy="true" form="prefix">|</mo><mi>ℬ</mi><mo stretchy="true" form="postfix">|</mo></mrow></mfrac><munder><mo>∑</mo><mrow><mrow><mo stretchy="true" form="prefix">(</mo><mi>x</mi><mo>,</mo><mi>y</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>∈</mo><mi>ℬ</mi></mrow></munder><mo>ℓ</mo><mo minsize="1.2" maxsize="1.2" stretchy="false" form="prefix">(</mo><msub><mi>f</mi><mi>θ</mi></msub><mrow><mo stretchy="true" form="prefix">(</mo><mi>x</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>,</mo><mi>y</mi><mo minsize="1.2" maxsize="1.2" stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\mathcal{L}(\theta)=\frac{1}{|\mathcal{B}|}\sum_{(x,y)\in\mathcal{B}}\ell\big(f_\theta(x),y\big)</annotation></semantics></math></p>
+<p>(CIFAR-10 sums over the batch instead, as airbench does). The
+baseline arm updates
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>𝒲</mi><annotation encoding="application/x-tex">\mathcal{W}</annotation></semantics></math>
+with SGD-Nesterov or AdamW. A Muon-type arm keeps, for each
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>W</mi><mo>∈</mo><msup><mi>ℝ</mi><mrow><mi>m</mi><mo>×</mo><mi>n</mi></mrow></msup></mrow><annotation encoding="application/x-tex">W\in\mathbb{R}^{m\times n}</annotation></semantics></math>
+with gradient
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>G</mi><mi>t</mi></msub><annotation encoding="application/x-tex">G_t</annotation></semantics></math>,
+a momentum
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>M</mi><mi>t</mi></msub><mo>=</mo><mi>μ</mi><msub><mi>M</mi><mrow><mi>t</mi><mo>−</mo><mn>1</mn></mrow></msub><mo>+</mo><msub><mi>G</mi><mi>t</mi></msub></mrow><annotation encoding="application/x-tex">M_t=\mu M_{t-1}+G_t</annotation></semantics></math>,
+forms
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mover><mi>G</mi><mo accent="true">̃</mo></mover><mi>t</mi></msub><mo>=</mo><msub><mi>G</mi><mi>t</mi></msub><mo>+</mo><mi>μ</mi><msub><mi>M</mi><mi>t</mi></msub></mrow><annotation encoding="application/x-tex">\tilde G_t=G_t+\mu M_t</annotation></semantics></math>
+and steps</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>W</mi><mo>←</mo><mi>W</mi><mo>−</mo><msub><mi>η</mi><mi>t</mi></msub><mspace width="0.167em"></mspace><mi>s</mi><mspace width="0.167em"></mspace><mi>T</mi><mrow><mo stretchy="true" form="prefix">(</mo><msub><mover><mi>G</mi><mo accent="true">̃</mo></mover><mi>t</mi></msub><mo stretchy="true" form="postfix">)</mo></mrow><mo>,</mo><mspace width="2.0em"></mspace><mi>s</mi><mo>=</mo><msqrt><mrow><mo>max</mo><mrow><mo stretchy="true" form="prefix">(</mo><mi>m</mi><mo>,</mo><mi>n</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow></msqrt><mo>,</mo></mrow><annotation encoding="application/x-tex">W\leftarrow W-\eta_t\, s\, T(\tilde G_t),\qquad s=\sqrt{\max(m,n)},</annotation></semantics></math></p>
+<p>where
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>η</mi><mi>t</mi></msub><annotation encoding="application/x-tex">\eta_t</annotation></semantics></math>
+is the tuned learning rate times the task’s schedule (the schedule also
+multiplies the auxiliary learning rates). With
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>O</mi><mo>=</mo><mrow><mi mathvariant="normal">N</mi><mi mathvariant="normal">S</mi></mrow><mrow><mo stretchy="true" form="prefix">(</mo><mover><mi>G</mi><mo accent="true">̃</mo></mover><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">O=\mathrm{NS}(\tilde G)</annotation></semantics></math>
+the Newton–Schulz approximation of the polar factor
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>U</mi><msup><mi>V</mi><mi>⊤</mi></msup></mrow><annotation encoding="application/x-tex">UV^\top</annotation></semantics></math>
+of
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mover><mi>G</mi><mo accent="true">̃</mo></mover><mo>=</mo><mi>U</mi><mi>Σ</mi><msup><mi>V</mi><mi>⊤</mi></msup></mrow><annotation encoding="application/x-tex">\tilde G=U\Sigma V^\top</annotation></semantics></math>,
+and
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">r</mi><mi mathvariant="normal">m</mi><mi mathvariant="normal">s</mi></mrow><mrow><mo stretchy="true" form="prefix">(</mo><mi>X</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><msqrt><mrow><mo>min</mo><mrow><mo stretchy="true" form="prefix">(</mo><mi>m</mi><mo>,</mo><mi>n</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow></msqrt><mspace width="0.167em"></mspace><mi>X</mi><mi>/</mi><mo stretchy="false" form="prefix">∥</mo><mi>X</mi><msub><mo stretchy="false" form="postfix">∥</mo><mi>F</mi></msub></mrow><annotation encoding="application/x-tex">\mathrm{rms}(X)=\sqrt{\min(m,n)}\,X/\lVert X\rVert_F</annotation></semantics></math>,
+with
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>σ</mi><mo>max</mo></msub><annotation encoding="application/x-tex">\sigma_{\max}</annotation></semantics></math>
+the largest singular value of
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mover><mi>G</mi><mo accent="true">̃</mo></mover><annotation encoding="application/x-tex">\tilde G</annotation></semantics></math>,
+the arms differ only in the transform
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>T</mi><annotation encoding="application/x-tex">T</annotation></semantics></math>:</p>
+<ul>
+<li><strong>Muon:</strong>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>T</mi><mrow><mo stretchy="true" form="prefix">(</mo><mover><mi>G</mi><mo accent="true">̃</mo></mover><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><mi>O</mi></mrow><annotation encoding="application/x-tex">T(\tilde G)=O</annotation></semantics></math>.</li>
+<li><strong>rms1:</strong>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>T</mi><mrow><mo stretchy="true" form="prefix">(</mo><mover><mi>G</mi><mo accent="true">̃</mo></mover><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><mrow><mi mathvariant="normal">r</mi><mi mathvariant="normal">m</mi><mi mathvariant="normal">s</mi></mrow><mrow><mo stretchy="true" form="prefix">(</mo><mi>O</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">T(\tilde G)=\mathrm{rms}(O)</annotation></semantics></math>.</li>
+<li><strong>interp:</strong>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>T</mi><mrow><mo stretchy="true" form="prefix">(</mo><mover><mi>G</mi><mo accent="true">̃</mo></mover><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><mrow><mi mathvariant="normal">r</mi><mi mathvariant="normal">m</mi><mi mathvariant="normal">s</mi></mrow><mo minsize="1.2" maxsize="1.2" stretchy="false" form="prefix">(</mo><mrow><mo stretchy="true" form="prefix">(</mo><mn>1</mn><mo>−</mo><mi>α</mi><mo stretchy="true" form="postfix">)</mo></mrow><mover><mi>G</mi><mo accent="true">̃</mo></mover><mi>/</mi><mo stretchy="false" form="prefix">∥</mo><mover><mi>G</mi><mo accent="true">̃</mo></mover><msub><mo stretchy="false" form="postfix">∥</mo><mi>F</mi></msub><mo>+</mo><mi>α</mi><mi>O</mi><mo minsize="1.2" maxsize="1.2" stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">T(\tilde G)=\mathrm{rms}\big((1-\alpha)\tilde G/\lVert\tilde G\rVert_F+\alpha O\big)</annotation></semantics></math>
+with
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi><mo>=</mo><mn>0.25</mn></mrow><annotation encoding="application/x-tex">\alpha=0.25</annotation></semantics></math>.</li>
+<li><strong>adaptive:</strong>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>κ</mi><mo>=</mo><msub><mi>σ</mi><mrow><mn>95</mn><mi>%</mi></mrow></msub><mi>/</mi><msub><mi>σ</mi><mrow><mn>5</mn><mi>%</mi></mrow></msub></mrow><annotation encoding="application/x-tex">\kappa=\sigma_{95\%}/\sigma_{5\%}</annotation></semantics></math>
+from the exact singular values of
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mover><mi>G</mi><mo accent="true">̃</mo></mover><annotation encoding="application/x-tex">\tilde G</annotation></semantics></math>
+(recomputed every 25 steps);
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi><mo>=</mo><msub><mrow><mi mathvariant="normal">c</mi><mi mathvariant="normal">l</mi><mi mathvariant="normal">i</mi><mi mathvariant="normal">p</mi></mrow><mrow><mo stretchy="true" form="prefix">[</mo><mn>0</mn><mo>,</mo><mn>1</mn><mo stretchy="true" form="postfix">]</mo></mrow></msub><mrow><mo stretchy="true" form="prefix">(</mo><mn>1</mn><mo>−</mo><mo>ln</mo><msub><mi>κ</mi><mn>0</mn></msub><mi>/</mi><mo>ln</mo><mi>κ</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">\alpha=\mathrm{clip}_{[0,1]}(1-\ln\kappa_0/\ln\kappa)</annotation></semantics></math>
+for
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>κ</mi><mo>&gt;</mo><msub><mi>κ</mi><mn>0</mn></msub><mo>=</mo><mn>10</mn></mrow><annotation encoding="application/x-tex">\kappa&gt;\kappa_0=10</annotation></semantics></math>,
+else
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">\alpha=0</annotation></semantics></math>;
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>T</mi><mrow><mo stretchy="true" form="prefix">(</mo><mover><mi>G</mi><mo accent="true">̃</mo></mover><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><mi>c</mi><mspace width="0.167em"></mspace><msup><mrow><mo stretchy="true" form="prefix">(</mo><mover><mi>G</mi><mo accent="true">̃</mo></mover><msup><mover><mi>G</mi><mo accent="true">̃</mo></mover><mi>⊤</mi></msup><mi>/</mi><msubsup><mi>σ</mi><mo>max</mo><mn>2</mn></msubsup><mo stretchy="true" form="postfix">)</mo></mrow><mrow><mrow><mo stretchy="true" form="prefix">(</mo><mn>1</mn><mo>−</mo><mi>α</mi><mo stretchy="true" form="postfix">)</mo></mrow><mi>/</mi><mn>2</mn></mrow></msup><mi>O</mi></mrow><annotation encoding="application/x-tex">T(\tilde G)=c\,(\tilde G\tilde G^\top/\sigma_{\max}^2)^{(1-\alpha)/2}O</annotation></semantics></math>,
+with
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>c</mi><annotation encoding="application/x-tex">c</annotation></semantics></math>
+chosen so that
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">∥</mo><mi>T</mi><msub><mo stretchy="false" form="postfix">∥</mo><mi>F</mi></msub><mo>=</mo><mo stretchy="false" form="prefix">∥</mo><mi>O</mi><msub><mo stretchy="false" form="postfix">∥</mo><mi>F</mi></msub></mrow><annotation encoding="application/x-tex">\lVert T\rVert_F=\lVert O\rVert_F</annotation></semantics></math>.
+For
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>O</mi><mo>=</mo><mi>U</mi><msup><mi>V</mi><mi>⊤</mi></msup></mrow><annotation encoding="application/x-tex">O=UV^\top</annotation></semantics></math>
+this is
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>c</mi><mspace width="0.167em"></mspace><mi>U</mi><msup><mrow><mo stretchy="true" form="prefix">(</mo><mi>Σ</mi><mi>/</mi><msub><mi>σ</mi><mo>max</mo></msub><mo stretchy="true" form="postfix">)</mo></mrow><mrow><mn>1</mn><mo>−</mo><mi>α</mi></mrow></msup><msup><mi>V</mi><mi>⊤</mi></msup></mrow><annotation encoding="application/x-tex">c\,U(\Sigma/\sigma_{\max})^{1-\alpha}V^\top</annotation></semantics></math>,
+so
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">\alpha=1</annotation></semantics></math>
+is Muon (written for
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>m</mi><mo>≤</mo><mi>n</mi></mrow><annotation encoding="application/x-tex">m\le n</annotation></semantics></math>;
+otherwise
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mover><mi>G</mi><mo accent="true">̃</mo></mover><mi>⊤</mi></msup><mover><mi>G</mi><mo accent="true">̃</mo></mover></mrow><annotation encoding="application/x-tex">\tilde G^\top\tilde G</annotation></semantics></math>
+acts from the right).</li>
+<li><strong>NorMuon:</strong>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>v</mi><mi>i</mi></msub><mo>←</mo><msub><mi>β</mi><mn>2</mn></msub><msub><mi>v</mi><mi>i</mi></msub><mo>+</mo><mrow><mo stretchy="true" form="prefix">(</mo><mn>1</mn><mo>−</mo><msub><mi>β</mi><mn>2</mn></msub><mo stretchy="true" form="postfix">)</mo></mrow><mfrac><mn>1</mn><mi>n</mi></mfrac><msub><mo>∑</mo><mi>j</mi></msub><msubsup><mi>O</mi><mrow><mi>i</mi><mi>j</mi></mrow><mn>2</mn></msubsup></mrow><annotation encoding="application/x-tex">v_i\leftarrow\beta_2 v_i+(1-\beta_2)\frac1n\sum_j O_{ij}^2</annotation></semantics></math>
+with
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>β</mi><mn>2</mn></msub><mo>=</mo><mn>0.95</mn></mrow><annotation encoding="application/x-tex">\beta_2=0.95</annotation></semantics></math>,
+and
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>T</mi><mrow><mo stretchy="true" form="prefix">(</mo><mover><mi>G</mi><mo accent="true">̃</mo></mover><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><mrow><mi mathvariant="normal">r</mi><mi mathvariant="normal">m</mi><mi mathvariant="normal">s</mi></mrow><mo minsize="1.2" maxsize="1.2" stretchy="false" form="prefix">(</mo><msub><mi>O</mi><mrow><mi>i</mi><mi>j</mi></mrow></msub><mi>/</mi><mrow><mo stretchy="true" form="prefix">(</mo><msqrt><msub><mi>v</mi><mi>i</mi></msub></msqrt><mo>+</mo><mi>ϵ</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo minsize="1.2" maxsize="1.2" stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">T(\tilde G)=\mathrm{rms}\big(O_{ij}/(\sqrt{v_i}+\epsilon)\big)</annotation></semantics></math>
+with
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>ϵ</mi><mo>=</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>8</mn></mrow></msup></mrow><annotation encoding="application/x-tex">\epsilon=10^{-8}</annotation></semantics></math>.</li>
+</ul>
+<p>Unless a task says otherwise,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>μ</mi><mo>=</mo><mn>0.95</mn></mrow><annotation encoding="application/x-tex">\mu=0.95</annotation></semantics></math>
+and NS uses 5 steps; SGD baselines use Nesterov momentum 0.9 and AdamW
+uses
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>β</mi><mn>1</mn></msub><mo>,</mo><msub><mi>β</mi><mn>2</mn></msub><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><mrow><mo stretchy="true" form="prefix">(</mo><mn>0.9</mn><mo>,</mo><mn>0.999</mn><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">(\beta_1,\beta_2)=(0.9,0.999)</annotation></semantics></math>.
+Where
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>W</mi><mrow><mi>q</mi><mi>k</mi><mi>v</mi></mrow></msub><annotation encoding="application/x-tex">W_{qkv}</annotation></semantics></math>
+is split into three blocks (ViT-B/16), rms1, interp and
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>s</mi><annotation encoding="application/x-tex">s</annotation></semantics></math>
+act on each block, while NorMuon normalizes the rows of the stacked
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>3</mn><mi>d</mi><mo>×</mo><mi>d</mi></mrow><annotation encoding="application/x-tex">3d\times d</annotation></semantics></math>
+update and rescales it to Frobenius norm
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msqrt><mrow><mn>3</mn><mi>d</mi></mrow></msqrt><annotation encoding="application/x-tex">\sqrt{3d}</annotation></semantics></math>.
+On networks where every matrix parameter feeds a BatchNorm, the
+Muon-type arms first rescale each kernel to Frobenius norm
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msqrt><mi>m</mi></msqrt><annotation encoding="application/x-tex">\sqrt{m}</annotation></semantics></math>,
+which does not change the function. Classification reports top-1 test
+accuracy
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac><mn>1</mn><mi>N</mi></mfrac><msub><mo>∑</mo><mi>i</mi></msub><mn>𝟏</mn><mrow><mo stretchy="true" form="prefix">[</mo><mo>arg</mo><msub><mo>max</mo><mi>k</mi></msub><msub><mi>f</mi><mi>θ</mi></msub><msub><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>x</mi><mi>i</mi></msub><mo stretchy="true" form="postfix">)</mo></mrow><mi>k</mi></msub><mo>=</mo><msub><mi>y</mi><mi>i</mi></msub><mo stretchy="true" form="postfix">]</mo></mrow></mrow><annotation encoding="application/x-tex">\frac1N\sum_i\mathbf{1}[\arg\max_k f_\theta(x_i)_k=y_i]</annotation></semantics></math>
+in percent (higher is better).</p>
+<p><strong>CIFAR-10 (airbench94).</strong></p>
+<ul>
+<li><em>Data:</em>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>x</mi><mo>∈</mo><msup><mi>ℝ</mi><mrow><mn>3</mn><mo>×</mo><mn>32</mn><mo>×</mo><mn>32</mn></mrow></msup></mrow><annotation encoding="application/x-tex">x\in\mathbb{R}^{3\times32\times32}</annotation></semantics></math>,
+10 classes; 45k train / 5k val, 10k test</li>
+<li><em>Model:</em> airbench94: frozen
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2</mn><mo>×</mo><mn>2</mn></mrow><annotation encoding="application/x-tex">2\times2</annotation></semantics></math>
+whitening conv (24 channels), three groups of two
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>3</mn><mo>×</mo><mn>3</mn></mrow><annotation encoding="application/x-tex">3\times3</annotation></semantics></math>
+convs (64, 256, 256) with pool, BN, GELU; linear head</li>
+<li><em>Matrix parameters
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>𝒲</mi><annotation encoding="application/x-tex">\mathcal{W}</annotation></semantics></math>:</em>
+the six
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>3</mn><mo>×</mo><mn>3</mn></mrow><annotation encoding="application/x-tex">3\times3</annotation></semantics></math>
+kernels; Muon-type arms use
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>μ</mi><mo>=</mo><mn>0.6</mn></mrow><annotation encoding="application/x-tex">\mu=0.6</annotation></semantics></math>,
+3 NS steps,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>s</mi><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">s=1</annotation></semantics></math>,
+renormalized kernels</li>
+<li><em>Auxiliary
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>ϕ</mi><annotation encoding="application/x-tex">\phi</annotation></semantics></math>:</em>
+whitening bias (first 3 epochs), BN biases, head: SGD-Nesterov, momentum
+0.85</li>
+<li><em>Loss:</em> cross-entropy, label smoothing 0.2</li>
+<li><em>Recipe:</em> batch 2,000, 8 epochs, linear decay to 0, crop (pad
+2) + flip, no TTA; baseline SGD-Nesterov, momentum 0.85, weight
+decay</li>
+<li><em>Metric:</em> top-1 %</li>
+</ul>
+<p><strong>ImageNet 64×64.</strong></p>
+<ul>
+<li><em>Data:</em> 1000 classes; train minus 10k tuning images; official
+50k val as test</li>
+<li><em>Model:</em> ResNet-18, CIFAR-style stem (conv 3→32, BN, ReLU,
+conv 32→64 stride 2, no max-pool)</li>
+<li><em>Matrix parameters
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>𝒲</mi><annotation encoding="application/x-tex">\mathcal{W}</annotation></semantics></math>:</em>
+every conv except the stem’s first</li>
+<li><em>Auxiliary
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>ϕ</mi><annotation encoding="application/x-tex">\phi</annotation></semantics></math>:</em>
+that conv, all BN, classifier: SGD-Nesterov, lr 0.4, wd
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>5</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup></mrow><annotation encoding="application/x-tex">5\times10^{-5}</annotation></semantics></math></li>
+<li><em>Loss:</em> cross-entropy, label smoothing 0.1</li>
+<li><em>Recipe:</em> batch 512, 16 epochs, 2 warmup epochs + cosine,
+crop (pad 4) + flip; baseline SGD-Nesterov, wd
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>5</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup></mrow><annotation encoding="application/x-tex">5\times10^{-5}</annotation></semantics></math></li>
+<li><em>Metric:</em> top-1 %</li>
+</ul>
+<p><strong>ViT-B/16 fine-tune (CUB-200, Aircraft).</strong></p>
+<ul>
+<li><em>Data:</em>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>x</mi><mo>∈</mo><msup><mi>ℝ</mi><mrow><mn>3</mn><mo>×</mo><mn>224</mn><mo>×</mo><mn>224</mn></mrow></msup></mrow><annotation encoding="application/x-tex">x\in\mathbb{R}^{3\times224\times224}</annotation></semantics></math>;
+200 species / 100 variants; held-out seeds train on train (CUB) or
+train+val (Aircraft), official test; tuning uses a 90/10 split of train
+(CUB) or train/val (Aircraft)</li>
+<li><em>Model:</em> ViT-B/16 from ImageNet-21k weights + new head</li>
+<li><em>Matrix parameters
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>𝒲</mi><annotation encoding="application/x-tex">\mathcal{W}</annotation></semantics></math>:</em>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>W</mi><mrow><mi>q</mi><mi>k</mi><mi>v</mi></mrow></msub><annotation encoding="application/x-tex">W_{qkv}</annotation></semantics></math>,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>W</mi><mrow><mi>p</mi><mi>r</mi><mi>o</mi><mi>j</mi></mrow></msub><annotation encoding="application/x-tex">W_{proj}</annotation></semantics></math>,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>W</mi><mrow><mi>f</mi><mi>c</mi><mn>1</mn></mrow></msub><annotation encoding="application/x-tex">W_{fc1}</annotation></semantics></math>,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>W</mi><mrow><mi>f</mi><mi>c</mi><mn>2</mn></mrow></msub><annotation encoding="application/x-tex">W_{fc2}</annotation></semantics></math>
+of 12 blocks; Muon-type arms split
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>W</mi><mrow><mi>q</mi><mi>k</mi><mi>v</mi></mrow></msub><mo>∈</mo><msup><mi>ℝ</mi><mrow><mn>3</mn><mi>d</mi><mo>×</mo><mi>d</mi></mrow></msup></mrow><annotation encoding="application/x-tex">W_{qkv}\in\mathbb{R}^{3d\times d}</annotation></semantics></math>
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>d</mi><mo>=</mo><mn>768</mn></mrow><annotation encoding="application/x-tex">d=768</annotation></semantics></math>)
+into
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>W</mi><mi>q</mi></msub><mo>,</mo><msub><mi>W</mi><mi>k</mi></msub><mo>,</mo><msub><mi>W</mi><mi>v</mi></msub></mrow><annotation encoding="application/x-tex">W_q,W_k,W_v</annotation></semantics></math></li>
+<li><em>Auxiliary
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>ϕ</mi><annotation encoding="application/x-tex">\phi</annotation></semantics></math>:</em>
+head: AdamW
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>10</mn><mrow><mo>−</mo><mn>3</mn></mrow></msup><annotation encoding="application/x-tex">10^{-3}</annotation></semantics></math>;
+embeddings, class token, norms, biases: AdamW
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>3</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup></mrow><annotation encoding="application/x-tex">3\times10^{-5}</annotation></semantics></math></li>
+<li><em>Loss:</em> cross-entropy</li>
+<li><em>Recipe:</em> batch 64, 20 epochs, 10% warmup + cosine, random
+crop 224 + flip (center crop for evaluation); baseline AdamW, no wd</li>
+<li><em>Metric:</em> top-1 %</li>
+</ul>
+<p><strong>ViT-L/16 LoRA (VTAB-1k CIFAR-100, RESISC45,
+Clevr-count).</strong></p>
+<ul>
+<li><em>Data:</em> 800 train + 200 val (held-out seeds train on all
+1,000); full test set; 100 / 45 / 8 classes</li>
+<li><em>Model:</em> frozen ViT-L/16; each
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>W</mi><mn>0</mn></msub><mo>∈</mo><mo stretchy="false" form="prefix">{</mo><msub><mi>W</mi><mrow><mi>q</mi><mi>k</mi><mi>v</mi></mrow></msub><mo>,</mo><msub><mi>W</mi><mrow><mi>p</mi><mi>r</mi><mi>o</mi><mi>j</mi></mrow></msub><mo>,</mo><msub><mi>W</mi><mrow><mi>f</mi><mi>c</mi><mn>1</mn></mrow></msub><mo>,</mo><msub><mi>W</mi><mrow><mi>f</mi><mi>c</mi><mn>2</mn></mrow></msub><mo stretchy="false" form="postfix">}</mo></mrow><annotation encoding="application/x-tex">W_0\in\lbrace W_{qkv},W_{proj},W_{fc1},W_{fc2}\rbrace</annotation></semantics></math>
+in 24 blocks becomes
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>x</mi><mo>↦</mo><msub><mi>W</mi><mn>0</mn></msub><mi>x</mi><mo>+</mo><mfrac><mn>16</mn><mn>8</mn></mfrac><mi>B</mi><mi>A</mi><mi>x</mi></mrow><annotation encoding="application/x-tex">x\mapsto W_0x+\frac{16}{8}BAx</annotation></semantics></math>,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>A</mi><mo>∈</mo><msup><mi>ℝ</mi><mrow><mn>8</mn><mo>×</mo><msub><mi>d</mi><mrow><mi>i</mi><mi>n</mi></mrow></msub></mrow></msup></mrow><annotation encoding="application/x-tex">A\in\mathbb{R}^{8\times d_{in}}</annotation></semantics></math>
+(Kaiming-uniform),
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>B</mi><mo>∈</mo><msup><mi>ℝ</mi><mrow><msub><mi>d</mi><mrow><mi>o</mi><mi>u</mi><mi>t</mi></mrow></msub><mo>×</mo><mn>8</mn></mrow></msup></mrow><annotation encoding="application/x-tex">B\in\mathbb{R}^{d_{out}\times8}</annotation></semantics></math>
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">=0</annotation></semantics></math>
+at start)</li>
+<li><em>Matrix parameters
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>𝒲</mi><annotation encoding="application/x-tex">\mathcal{W}</annotation></semantics></math>:</em>
+all LoRA factors
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>A</mi><annotation encoding="application/x-tex">A</annotation></semantics></math>,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>B</mi><annotation encoding="application/x-tex">B</annotation></semantics></math>
+(not split)</li>
+<li><em>Auxiliary
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>ϕ</mi><annotation encoding="application/x-tex">\phi</annotation></semantics></math>:</em>
+new head: AdamW
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>10</mn><mrow><mo>−</mo><mn>3</mn></mrow></msup><annotation encoding="application/x-tex">10^{-3}</annotation></semantics></math></li>
+<li><em>Loss:</em> cross-entropy</li>
+<li><em>Recipe:</em> batch 64, 50 epochs, 10% warmup + cosine, no
+augmentation; baseline AdamW, no wd</li>
+<li><em>Metric:</em> top-1 %</li>
+</ul>
+<p><strong>Distillation (CIFAR-100).</strong></p>
+<ul>
+<li><em>Data:</em> 100 classes; 45k train / 5k val, 10k test</li>
+<li><em>Model:</em> student ResNet8×4; fixed teacher
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>g</mi><annotation encoding="application/x-tex">g</annotation></semantics></math>
+= ResNet32×4</li>
+<li><em>Matrix parameters
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>𝒲</mi><annotation encoding="application/x-tex">\mathcal{W}</annotation></semantics></math>:</em>
+student convs except the stem</li>
+<li><em>Auxiliary
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>ϕ</mi><annotation encoding="application/x-tex">\phi</annotation></semantics></math>:</em>
+stem, classifier, BN: SGD, momentum 0.9, lr 0.1, wd
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>5</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>4</mn></mrow></msup></mrow><annotation encoding="application/x-tex">5\times10^{-4}</annotation></semantics></math></li>
+<li><em>Loss:</em>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.1</mn><mspace width="0.167em"></mspace><mrow><mi mathvariant="normal">C</mi><mi mathvariant="normal">E</mi></mrow><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>f</mi><mi>θ</mi></msub><mrow><mo stretchy="true" form="prefix">(</mo><mi>x</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>,</mo><mi>y</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>+</mo><mn>0.9</mn><mspace width="0.167em"></mspace><msup><mi>τ</mi><mn>2</mn></msup><mspace width="0.167em"></mspace><mrow><mi mathvariant="normal">K</mi><mi mathvariant="normal">L</mi></mrow><mo minsize="1.2" maxsize="1.2" stretchy="false" form="prefix">(</mo><msup><mi>p</mi><mi>τ</mi></msup><mrow><mo stretchy="true" form="prefix">(</mo><mi>g</mi><mrow><mo stretchy="true" form="prefix">(</mo><mi>x</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo stretchy="true" form="postfix">)</mo></mrow><mspace width="0.167em"></mspace><mo stretchy="false" form="postfix">‖</mo><mspace width="0.167em"></mspace><msup><mi>p</mi><mi>τ</mi></msup><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>f</mi><mi>θ</mi></msub><mrow><mo stretchy="true" form="prefix">(</mo><mi>x</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo stretchy="true" form="postfix">)</mo></mrow><mo minsize="1.2" maxsize="1.2" stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">0.1\,\mathrm{CE}(f_\theta(x),y)+0.9\,\tau^2\,\mathrm{KL}\big(p^\tau(g(x))\,\Vert\,p^\tau(f_\theta(x))\big)</annotation></semantics></math>,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>p</mi><mi>τ</mi></msup><mo>=</mo><mrow><mi mathvariant="normal">s</mi><mi mathvariant="normal">o</mi><mi mathvariant="normal">f</mi><mi mathvariant="normal">t</mi><mi mathvariant="normal">m</mi><mi mathvariant="normal">a</mi><mi mathvariant="normal">x</mi></mrow><mrow><mo stretchy="true" form="prefix">(</mo><mo>⋅</mo><mi>/</mi><mi>τ</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">p^\tau=\mathrm{softmax}(\cdot/\tau)</annotation></semantics></math>,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>τ</mi><mo>=</mo><mn>4</mn></mrow><annotation encoding="application/x-tex">\tau=4</annotation></semantics></math></li>
+<li><em>Recipe:</em> batch 128, 60 epochs, lr ×0.1 at 62.5/75/87.5%,
+crop + flip; baseline SGD-Nesterov, wd
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>5</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>4</mn></mrow></msup></mrow><annotation encoding="application/x-tex">5\times10^{-4}</annotation></semantics></math></li>
+<li><em>Metric:</em> top-1 %</li>
+</ul>
+<p><strong>YearPredictionMSD regression.</strong></p>
+<ul>
+<li><em>Data:</em>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>x</mi><mo>∈</mo><msup><mi>ℝ</mi><mn>90</mn></msup></mrow><annotation encoding="application/x-tex">x\in\mathbb{R}^{90}</annotation></semantics></math>,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>y</mi><annotation encoding="application/x-tex">y</annotation></semantics></math>
+= release year; 463,715 train (10% held out for tuning) / 51,630 test;
+standardized
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mover><mi>x</mi><mo accent="true">̂</mo></mover><annotation encoding="application/x-tex">\hat x</annotation></semantics></math>,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mover><mi>y</mi><mo accent="true">̂</mo></mover><mo>=</mo><mrow><mo stretchy="true" form="prefix">(</mo><mi>y</mi><mo>−</mo><mover><mi>y</mi><mo accent="true">‾</mo></mover><mo stretchy="true" form="postfix">)</mo></mrow><mi>/</mi><msub><mi>s</mi><mi>y</mi></msub></mrow><annotation encoding="application/x-tex">\hat y=(y-\bar y)/s_y</annotation></semantics></math></li>
+<li><em>Model:</em> MLP
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>90</mn><mo>→</mo><mn>512</mn><mo>→</mo><mn>512</mn><mo>→</mo><mn>512</mn><mo>→</mo><mn>512</mn><mo>→</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">90\to512\to512\to512\to512\to1</annotation></semantics></math>,
+ReLU</li>
+<li><em>Matrix parameters
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>𝒲</mi><annotation encoding="application/x-tex">\mathcal{W}</annotation></semantics></math>:</em>
+the four weights into the 512-wide layers
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>512</mn><mo>×</mo><mn>90</mn></mrow><annotation encoding="application/x-tex">512\times90</annotation></semantics></math>,
+three
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>512</mn><mo>×</mo><mn>512</mn></mrow><annotation encoding="application/x-tex">512\times512</annotation></semantics></math>)</li>
+<li><em>Auxiliary
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>ϕ</mi><annotation encoding="application/x-tex">\phi</annotation></semantics></math>:</em>
+output row, all biases: AdamW
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mn>10</mn><mrow><mo>−</mo><mn>3</mn></mrow></msup><annotation encoding="application/x-tex">10^{-3}</annotation></semantics></math></li>
+<li><em>Loss:</em>
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>f</mi><mi>θ</mi></msub><mrow><mo stretchy="true" form="prefix">(</mo><mover><mi>x</mi><mo accent="true">̂</mo></mover><mo stretchy="true" form="postfix">)</mo></mrow><mo>−</mo><mover><mi>y</mi><mo accent="true">̂</mo></mover><mo stretchy="true" form="postfix">)</mo></mrow><mn>2</mn></msup><annotation encoding="application/x-tex">(f_\theta(\hat x)-\hat y)^2</annotation></semantics></math></li>
+<li><em>Recipe:</em> batch 2,048, 30 epochs, 3% warmup + cosine, fp32;
+baseline AdamW, no wd</li>
+<li><em>Metric:</em> test RMSE in years,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msqrt><mrow><mfrac><mn>1</mn><mi>N</mi></mfrac><msub><mo>∑</mo><mi>i</mi></msub><msup><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>s</mi><mi>y</mi></msub><msub><mi>f</mi><mi>θ</mi></msub><mrow><mo stretchy="true" form="prefix">(</mo><msub><mover><mi>x</mi><mo accent="true">̂</mo></mover><mi>i</mi></msub><mo stretchy="true" form="postfix">)</mo></mrow><mo>+</mo><mover><mi>y</mi><mo accent="true">‾</mo></mover><mo>−</mo><msub><mi>y</mi><mi>i</mi></msub><mo stretchy="true" form="postfix">)</mo></mrow><mn>2</mn></msup></mrow></msqrt><annotation encoding="application/x-tex">\sqrt{\frac1N\sum_i(s_y f_\theta(\hat x_i)+\bar y-y_i)^2}</annotation></semantics></math>
+(lower is better)</li>
+</ul>
+</div></details><details class="sec lvl2" open id="held-out-results"><summary><h4>Held-out results</h4><a class="sec-link" href="#held-out-results" title="Copy link to this section" aria-label="Copy link to section: Held-out results">&#128279;</a></summary><div class="sec-body">
 <p>The table gives the mean held-out test metric for each arm: accuracy,
 or RMSE in years for regression. ▲/▼ marks a 95% paired interval against
 Muon that lies entirely above or below zero. The figure (made by

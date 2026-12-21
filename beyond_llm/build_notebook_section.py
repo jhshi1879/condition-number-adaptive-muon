@@ -42,6 +42,7 @@ def cells():
              "beyond = json.loads((RUN / 'summary.json').read_text())\n"
              "report = (RUN / 'report.md').read_text()\n"
              "print('Loaded', (RUN / 'summary.json').relative_to(REPO), 'tasks:', ', '.join(beyond))"),
+        md(text["formulations"]),
         md(text["overview"]),
         code("ARMS = ['baseline', 'muon', 'rms1', 'interp', 'normuon', 'adaptive']\n"
              "rows = ['| task | metric | ' + ' | '.join(ARMS) + ' |', '|---|---|' + '---:|' * len(ARMS)]\n"
