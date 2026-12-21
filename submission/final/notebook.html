@@ -1638,8 +1638,8 @@ validation split of the training data. Fresh held-out seeds were then
 scored on the official test set. Each comparison is a seed-paired
 difference with a 95% t-interval. Baseline, Muon, interp and NorMuon ran
 on every task. adaptive and rms1 were screened on CIFAR-10 and
-regression first. rms1 tied Muon there and went on to the large tasks.
-adaptive lost and did not.</p>
+regression first and went on to the large tasks only if they tied or
+beat Muon there (the outcome is in the results below).</p>
 <div class="cell"><details class="code"><summary>Code [1]</summary><pre>import json
 from pathlib import Path
 from IPython.display import Image, Markdown, display
@@ -1925,9 +1925,11 @@ baseline AdamW, no wd</li>
 (lower is better)</li>
 </ul>
 </div></details><details class="sec lvl2" open id="held-out-results"><summary><h4>Held-out results</h4><a class="sec-link" href="#held-out-results" title="Copy link to this section" aria-label="Copy link to section: Held-out results">&#128279;</a></summary><div class="sec-body">
-<p>The table gives the mean held-out test metric for each arm: accuracy,
-or RMSE in years for regression. ▲/▼ marks a 95% paired interval against
-Muon that lies entirely above or below zero. The figure (made by
+<p>In the screen, rms1 tied Muon on CIFAR-10 and regression and went on
+to the large tasks; adaptive lost on both and did not. The table gives
+the mean held-out test metric for each arm: accuracy, or RMSE in years
+for regression. ▲/▼ marks a 95% paired interval against Muon that lies
+entirely above or below zero. The figure (made by
 <code>beyond_llm/paper_assets.py</code>, also used in the report) plots
 each variant’s gain over Muon with its interval, one panel per task.</p>
 <div class="cell"><details class="code"><summary>Code [2]</summary><pre>ARMS = [&#x27;baseline&#x27;, &#x27;muon&#x27;, &#x27;rms1&#x27;, &#x27;interp&#x27;, &#x27;normuon&#x27;, &#x27;adaptive&#x27;]

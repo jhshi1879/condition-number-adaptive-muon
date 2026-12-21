@@ -113,25 +113,7 @@ With the confounds removed, the gap belongs to the idea as implemented. With exa
 
 ### 6. Muon variants beyond LLM training (report Section 8)
 
-Each arm got its own lr tuned on a validation split, then held-out seeds were scored on the official test set.
-The table gives arm minus Muon, signed so that positive is better (accuracy points; years of RMSE
-for regression). ▲/▽ marks an interval above/below zero.
-
-| task (baseline) | Muon | baseline | rms1 | interp α=0.25 | NorMuon | adaptive |
-|---|---:|---:|---:|---:|---:|---:|
-| CIFAR-10, airbench, 8 ep (SGD) | 92.6 | −3.4▽ | −0.1 | −0.7▽ | −0.0 | −1.7▽ |
-| ImageNet 64², ResNet-18 (SGD) | 55.0 | −0.6 | −0.0 | −0.2 | −0.1 | — |
-| ViT-B/16 FT, CUB-200 (AdamW) | 89.6 | −0.2 | +0.0 | −3.0▽ | −0.3▽ | — |
-| ViT-B/16 FT, Aircraft (AdamW) | 78.9 | +2.4▲ | +0.0 | +0.3 | +0.2 | — |
-| ViT-L/16 LoRA, CIFAR-100 (AdamW) | 74.0 | −2.5 | −1.8 | +2.1 | +1.1 | — |
-| ViT-L/16 LoRA, RESISC45 (AdamW) | 88.8 | −2.6▽ | −0.4 | +0.1 | −0.7 | — |
-| ViT-L/16 LoRA, Clevr-count (AdamW) | 63.5 | +7.2▲ | −1.2 | +3.5 | −7.7▽ | — |
-| KD ResNet32×4→8×4, CIFAR-100 (SGD) | 73.1 | −1.0 | +0.3 | +0.2 | −0.1 | −1.3▽ |
-| MLP regression, YearPredictionMSD (AdamW) | 10.09 | +0.90▲ | +0.05 | −0.08▽ | −0.07▽ | −0.11▽ |
-
-No variant beat tuned Muon on any task. rms1 tied everywhere. Adaptive lost on all three tasks it
-ran and was screened out of the large tasks. Partial whitening's largest estimates are in LoRA, but no
-interval excludes zero with three seeds: that is a lead for a larger test, not a finding.
+LR-tuned Muon against four variants and each task's usual baseline on nine non-LLM tasks. The formal setup comes first, then the held-out results.
 
 #### Task formulations (report Section 8.1)
 
@@ -214,6 +196,28 @@ Unless a task says otherwise, $\mu=0.95$ and NS uses 5 steps; SGD baselines use 
 - *Loss:* $(f_\theta(\hat x)-\hat y)^2$
 - *Recipe:* batch 2,048, 30 epochs, 3% warmup + cosine, fp32; baseline AdamW, no wd
 - *Metric:* test RMSE in years, $\sqrt{\frac1N\sum_i(s_y f_\theta(\hat x_i)+\bar y-y_i)^2}$ (lower is better)
+
+#### Held-out results (report Section 8.2)
+
+Each arm got its own lr tuned on a validation split, then held-out seeds were scored on the official test set.
+The table gives arm minus Muon, signed so that positive is better (accuracy points; years of RMSE
+for regression). ▲/▽ marks an interval above/below zero.
+
+| task (baseline) | Muon | baseline | rms1 | interp α=0.25 | NorMuon | adaptive |
+|---|---:|---:|---:|---:|---:|---:|
+| CIFAR-10, airbench, 8 ep (SGD) | 92.6 | −3.4▽ | −0.1 | −0.7▽ | −0.0 | −1.7▽ |
+| ImageNet 64², ResNet-18 (SGD) | 55.0 | −0.6 | −0.0 | −0.2 | −0.1 | — |
+| ViT-B/16 FT, CUB-200 (AdamW) | 89.6 | −0.2 | +0.0 | −3.0▽ | −0.3▽ | — |
+| ViT-B/16 FT, Aircraft (AdamW) | 78.9 | +2.4▲ | +0.0 | +0.3 | +0.2 | — |
+| ViT-L/16 LoRA, CIFAR-100 (AdamW) | 74.0 | −2.5 | −1.8 | +2.1 | +1.1 | — |
+| ViT-L/16 LoRA, RESISC45 (AdamW) | 88.8 | −2.6▽ | −0.4 | +0.1 | −0.7 | — |
+| ViT-L/16 LoRA, Clevr-count (AdamW) | 63.5 | +7.2▲ | −1.2 | +3.5 | −7.7▽ | — |
+| KD ResNet32×4→8×4, CIFAR-100 (SGD) | 73.1 | −1.0 | +0.3 | +0.2 | −0.1 | −1.3▽ |
+| MLP regression, YearPredictionMSD (AdamW) | 10.09 | +0.90▲ | +0.05 | −0.08▽ | −0.07▽ | −0.11▽ |
+
+No variant beat tuned Muon on any task. rms1 tied everywhere. Adaptive lost on all three tasks it
+ran and was screened out of the large tasks. Partial whitening's largest estimates are in LoRA, but no
+interval excludes zero with three seeds: that is a lead for a larger test, not a finding.
 
 ## Limitations
 

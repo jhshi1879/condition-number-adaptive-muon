@@ -109,7 +109,7 @@ a.sec-link.copy-failed::after { content: " copy failed: link is in the address b
 <ul><li><a href="#top">(Top)</a></li><li><a href="#question-and-short-answer">Question and short answer</a></li><li><a href="#setup">Setup</a></li><li><a href="#results-in-the-order-they-were-run">Results, in the order they were run</a><ul><li><a href="#original-adaptive-pilot-124m-single-runs">1. Original adaptive pilot (124M, single runs)</a></li><li><a href="#fixed-transform-screening-and-paired-confirmation-6-layer-exact-svd">2. Fixed-transform screening and paired confirmation (6-layer, exact
 SVD)</a></li><li><a href="#follow-up-diagnostics-december-2026">3. Follow-up diagnostics (December 2026, report Section 6)</a></li><li><a href="#partial-whitening-at-starved-step-sizes-6-layer">4. Partial whitening at starved step sizes (6-layer, report Section
 6.7)</a></li><li><a href="#rebuilt-adaptive-muon-on-muon-s-update-path-124m">5. Rebuilt adaptive Muon on Muon’s update path (124M, report Section
-7)</a></li><li><a href="#muon-variants-beyond-llm-training">6. Muon variants beyond LLM training (report Section 8)</a><ul><li><a href="#task-formulations">Task formulations (report Section 8.1)</a></li></ul></li></ul></li><li><a href="#limitations">Limitations</a></li><li><a href="#where-things-are">Where things are</a></li></ul></aside>
+7)</a></li><li><a href="#muon-variants-beyond-llm-training">6. Muon variants beyond LLM training (report Section 8)</a><ul><li><a href="#task-formulations">Task formulations (report Section 8.1)</a></li><li><a href="#held-out-results">Held-out results (report Section 8.2)</a></li></ul></li></ul></li><li><a href="#limitations">Limitations</a></li><li><a href="#where-things-are">Where things are</a></li></ul></aside>
 <main id="top">
 <h1 class="title">Condition-number-adaptive Muon: summary of the final submission</h1>
 <div class="tagline">Summary of the final submission</div>
@@ -376,120 +376,9 @@ implemented. With exact κ the rule picks α ≈ 0.65 on attention blocks
 and drives MLP output blocks below 0.02. A single fixed α=0.75 run also
 lost (4.044).</p>
 </div></details><details class="sec lvl1" open id="muon-variants-beyond-llm-training"><summary><h3>6. Muon variants beyond LLM training (report Section 8)</h3><a class="sec-link" href="#muon-variants-beyond-llm-training" title="Copy link to this section" aria-label="Copy link to section: 6. Muon variants beyond LLM training (report Section 8)">&#128279;</a></summary><div class="sec-body">
-<p>Each arm got its own lr tuned on a validation split, then held-out
-seeds were scored on the official test set. The table gives arm minus
-Muon, signed so that positive is better (accuracy points; years of RMSE
-for regression). ▲/▽ marks an interval above/below zero.</p>
-<table>
-<colgroup>
-<col style="width: 11%" />
-<col style="width: 14%" />
-<col style="width: 14%" />
-<col style="width: 14%" />
-<col style="width: 14%" />
-<col style="width: 14%" />
-<col style="width: 14%" />
-</colgroup>
-<thead>
-<tr class="header">
-<th>task (baseline)</th>
-<th style="text-align: right;">Muon</th>
-<th style="text-align: right;">baseline</th>
-<th style="text-align: right;">rms1</th>
-<th style="text-align: right;">interp α=0.25</th>
-<th style="text-align: right;">NorMuon</th>
-<th style="text-align: right;">adaptive</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td>CIFAR-10, airbench, 8 ep (SGD)</td>
-<td style="text-align: right;">92.6</td>
-<td style="text-align: right;">−3.4▽</td>
-<td style="text-align: right;">−0.1</td>
-<td style="text-align: right;">−0.7▽</td>
-<td style="text-align: right;">−0.0</td>
-<td style="text-align: right;">−1.7▽</td>
-</tr>
-<tr class="even">
-<td>ImageNet 64², ResNet-18 (SGD)</td>
-<td style="text-align: right;">55.0</td>
-<td style="text-align: right;">−0.6</td>
-<td style="text-align: right;">−0.0</td>
-<td style="text-align: right;">−0.2</td>
-<td style="text-align: right;">−0.1</td>
-<td style="text-align: right;">—</td>
-</tr>
-<tr class="odd">
-<td>ViT-B/16 FT, CUB-200 (AdamW)</td>
-<td style="text-align: right;">89.6</td>
-<td style="text-align: right;">−0.2</td>
-<td style="text-align: right;">+0.0</td>
-<td style="text-align: right;">−3.0▽</td>
-<td style="text-align: right;">−0.3▽</td>
-<td style="text-align: right;">—</td>
-</tr>
-<tr class="even">
-<td>ViT-B/16 FT, Aircraft (AdamW)</td>
-<td style="text-align: right;">78.9</td>
-<td style="text-align: right;">+2.4▲</td>
-<td style="text-align: right;">+0.0</td>
-<td style="text-align: right;">+0.3</td>
-<td style="text-align: right;">+0.2</td>
-<td style="text-align: right;">—</td>
-</tr>
-<tr class="odd">
-<td>ViT-L/16 LoRA, CIFAR-100 (AdamW)</td>
-<td style="text-align: right;">74.0</td>
-<td style="text-align: right;">−2.5</td>
-<td style="text-align: right;">−1.8</td>
-<td style="text-align: right;">+2.1</td>
-<td style="text-align: right;">+1.1</td>
-<td style="text-align: right;">—</td>
-</tr>
-<tr class="even">
-<td>ViT-L/16 LoRA, RESISC45 (AdamW)</td>
-<td style="text-align: right;">88.8</td>
-<td style="text-align: right;">−2.6▽</td>
-<td style="text-align: right;">−0.4</td>
-<td style="text-align: right;">+0.1</td>
-<td style="text-align: right;">−0.7</td>
-<td style="text-align: right;">—</td>
-</tr>
-<tr class="odd">
-<td>ViT-L/16 LoRA, Clevr-count (AdamW)</td>
-<td style="text-align: right;">63.5</td>
-<td style="text-align: right;">+7.2▲</td>
-<td style="text-align: right;">−1.2</td>
-<td style="text-align: right;">+3.5</td>
-<td style="text-align: right;">−7.7▽</td>
-<td style="text-align: right;">—</td>
-</tr>
-<tr class="even">
-<td>KD ResNet32×4→8×4, CIFAR-100 (SGD)</td>
-<td style="text-align: right;">73.1</td>
-<td style="text-align: right;">−1.0</td>
-<td style="text-align: right;">+0.3</td>
-<td style="text-align: right;">+0.2</td>
-<td style="text-align: right;">−0.1</td>
-<td style="text-align: right;">−1.3▽</td>
-</tr>
-<tr class="odd">
-<td>MLP regression, YearPredictionMSD (AdamW)</td>
-<td style="text-align: right;">10.09</td>
-<td style="text-align: right;">+0.90▲</td>
-<td style="text-align: right;">+0.05</td>
-<td style="text-align: right;">−0.08▽</td>
-<td style="text-align: right;">−0.07▽</td>
-<td style="text-align: right;">−0.11▽</td>
-</tr>
-</tbody>
-</table>
-<p>No variant beat tuned Muon on any task. rms1 tied everywhere.
-Adaptive lost on all three tasks it ran and was screened out of the
-large tasks. Partial whitening’s largest estimates are in LoRA, but no
-interval excludes zero with three seeds: that is a lead for a larger
-test, not a finding.</p>
+<p>LR-tuned Muon against four variants and each task’s usual baseline on
+nine non-LLM tasks. The formal setup comes first, then the held-out
+results.</p>
 <details class="sec lvl2" open id="task-formulations"><summary><h4>Task formulations (report Section 8.1)</h4><a class="sec-link" href="#task-formulations" title="Copy link to this section" aria-label="Copy link to section: Task formulations (report Section 8.1)">&#128279;</a></summary><div class="sec-body">
 <p>What the code in <code>../../beyond_llm/</code> trains and measures
 for each task (the same text as the notebook’s “Task formulations” cell,
@@ -767,6 +656,121 @@ baseline AdamW, no wd</li>
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msqrt><mrow><mfrac><mn>1</mn><mi>N</mi></mfrac><msub><mo>∑</mo><mi>i</mi></msub><msup><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>s</mi><mi>y</mi></msub><msub><mi>f</mi><mi>θ</mi></msub><mrow><mo stretchy="true" form="prefix">(</mo><msub><mover><mi>x</mi><mo accent="true">̂</mo></mover><mi>i</mi></msub><mo stretchy="true" form="postfix">)</mo></mrow><mo>+</mo><mover><mi>y</mi><mo accent="true">‾</mo></mover><mo>−</mo><msub><mi>y</mi><mi>i</mi></msub><mo stretchy="true" form="postfix">)</mo></mrow><mn>2</mn></msup></mrow></msqrt><annotation encoding="application/x-tex">\sqrt{\frac1N\sum_i(s_y f_\theta(\hat x_i)+\bar y-y_i)^2}</annotation></semantics></math>
 (lower is better)</li>
 </ul>
+</div></details><details class="sec lvl2" open id="held-out-results"><summary><h4>Held-out results (report Section 8.2)</h4><a class="sec-link" href="#held-out-results" title="Copy link to this section" aria-label="Copy link to section: Held-out results (report Section 8.2)">&#128279;</a></summary><div class="sec-body">
+<p>Each arm got its own lr tuned on a validation split, then held-out
+seeds were scored on the official test set. The table gives arm minus
+Muon, signed so that positive is better (accuracy points; years of RMSE
+for regression). ▲/▽ marks an interval above/below zero.</p>
+<table>
+<colgroup>
+<col style="width: 11%" />
+<col style="width: 14%" />
+<col style="width: 14%" />
+<col style="width: 14%" />
+<col style="width: 14%" />
+<col style="width: 14%" />
+<col style="width: 14%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>task (baseline)</th>
+<th style="text-align: right;">Muon</th>
+<th style="text-align: right;">baseline</th>
+<th style="text-align: right;">rms1</th>
+<th style="text-align: right;">interp α=0.25</th>
+<th style="text-align: right;">NorMuon</th>
+<th style="text-align: right;">adaptive</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>CIFAR-10, airbench, 8 ep (SGD)</td>
+<td style="text-align: right;">92.6</td>
+<td style="text-align: right;">−3.4▽</td>
+<td style="text-align: right;">−0.1</td>
+<td style="text-align: right;">−0.7▽</td>
+<td style="text-align: right;">−0.0</td>
+<td style="text-align: right;">−1.7▽</td>
+</tr>
+<tr class="even">
+<td>ImageNet 64², ResNet-18 (SGD)</td>
+<td style="text-align: right;">55.0</td>
+<td style="text-align: right;">−0.6</td>
+<td style="text-align: right;">−0.0</td>
+<td style="text-align: right;">−0.2</td>
+<td style="text-align: right;">−0.1</td>
+<td style="text-align: right;">—</td>
+</tr>
+<tr class="odd">
+<td>ViT-B/16 FT, CUB-200 (AdamW)</td>
+<td style="text-align: right;">89.6</td>
+<td style="text-align: right;">−0.2</td>
+<td style="text-align: right;">+0.0</td>
+<td style="text-align: right;">−3.0▽</td>
+<td style="text-align: right;">−0.3▽</td>
+<td style="text-align: right;">—</td>
+</tr>
+<tr class="even">
+<td>ViT-B/16 FT, Aircraft (AdamW)</td>
+<td style="text-align: right;">78.9</td>
+<td style="text-align: right;">+2.4▲</td>
+<td style="text-align: right;">+0.0</td>
+<td style="text-align: right;">+0.3</td>
+<td style="text-align: right;">+0.2</td>
+<td style="text-align: right;">—</td>
+</tr>
+<tr class="odd">
+<td>ViT-L/16 LoRA, CIFAR-100 (AdamW)</td>
+<td style="text-align: right;">74.0</td>
+<td style="text-align: right;">−2.5</td>
+<td style="text-align: right;">−1.8</td>
+<td style="text-align: right;">+2.1</td>
+<td style="text-align: right;">+1.1</td>
+<td style="text-align: right;">—</td>
+</tr>
+<tr class="even">
+<td>ViT-L/16 LoRA, RESISC45 (AdamW)</td>
+<td style="text-align: right;">88.8</td>
+<td style="text-align: right;">−2.6▽</td>
+<td style="text-align: right;">−0.4</td>
+<td style="text-align: right;">+0.1</td>
+<td style="text-align: right;">−0.7</td>
+<td style="text-align: right;">—</td>
+</tr>
+<tr class="odd">
+<td>ViT-L/16 LoRA, Clevr-count (AdamW)</td>
+<td style="text-align: right;">63.5</td>
+<td style="text-align: right;">+7.2▲</td>
+<td style="text-align: right;">−1.2</td>
+<td style="text-align: right;">+3.5</td>
+<td style="text-align: right;">−7.7▽</td>
+<td style="text-align: right;">—</td>
+</tr>
+<tr class="even">
+<td>KD ResNet32×4→8×4, CIFAR-100 (SGD)</td>
+<td style="text-align: right;">73.1</td>
+<td style="text-align: right;">−1.0</td>
+<td style="text-align: right;">+0.3</td>
+<td style="text-align: right;">+0.2</td>
+<td style="text-align: right;">−0.1</td>
+<td style="text-align: right;">−1.3▽</td>
+</tr>
+<tr class="odd">
+<td>MLP regression, YearPredictionMSD (AdamW)</td>
+<td style="text-align: right;">10.09</td>
+<td style="text-align: right;">+0.90▲</td>
+<td style="text-align: right;">+0.05</td>
+<td style="text-align: right;">−0.08▽</td>
+<td style="text-align: right;">−0.07▽</td>
+<td style="text-align: right;">−0.11▽</td>
+</tr>
+</tbody>
+</table>
+<p>No variant beat tuned Muon on any task. rms1 tied everywhere.
+Adaptive lost on all three tasks it ran and was screened out of the
+large tasks. Partial whitening’s largest estimates are in LoRA, but no
+interval excludes zero with three seeds: that is a lead for a larger
+test, not a finding.</p>
 </div></details></div></details></div></details><details class="sec lvl0" open id="limitations"><summary><h2>Limitations</h2><a class="sec-link" href="#limitations" title="Copy link to this section" aria-label="Copy link to section: Limitations">&#128279;</a></summary><div class="sec-body">
 <p>The pilot runs are short (500 steps) on small models. Seeds vary
 initialization; in the GPT pilots the data order is fixed. The 124M
