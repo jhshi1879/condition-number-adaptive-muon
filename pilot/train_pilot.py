@@ -141,8 +141,12 @@ class Hyperparameters:
 def build_parser():
     defaults = Hyperparameters()
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--alpha", type=float, default=1.0,
-                        help="linear interpolation weight on NewtonSchulz(M); 1 is Muon (renormalized to RMS 1; exact under --backend svd)")
+    parser.add_argument("--alpha", type=spectral_muon.parse_alpha, default=1.0,
+                        help="linear interpolation weight on NewtonSchulz(M), or 'adaptive' for the "
+                             "condition-number-adaptive power transform; 1 is Muon "
+                             "(renormalized to RMS 1; exact under --backend svd)")
+    parser.add_argument("--kappa0", type=float, default=10.0,
+                        help="target condition number for --alpha adaptive")
     parser.add_argument("--matrix-lr", type=float, default=defaults.matrix_lr)
     parser.add_argument("--backend", choices=sorted(spectral_muon.zeropower_backends), default="newtonschulz5")
     parser.add_argument("--seed", type=int, required=True)
@@ -170,8 +174,8 @@ def build_parser():
 
 
 def validate(parser, options):
-    if not math.isfinite(options.alpha) or options.alpha < 0:
-        parser.error("alpha must be finite and nonnegative")
+    if options.kappa0 <= 1:
+        parser.error("kappa0 must be greater than 1")
     if not (math.isfinite(options.matrix_lr) and options.matrix_lr > 0):
         parser.error("matrix lr must be positive")
     if options.num_iterations <= 0 or options.device_batch_size <= 0:
@@ -251,7 +255,7 @@ def main():
                                    betas=(0.9, 0.95), weight_decay=args.weight_decay, fused=True)
     optimizer2 = SpectralMuon(raw_model.transformer.h.parameters(), lr=args.matrix_lr,
                               momentum=0.95, alpha=options.alpha, backend=options.backend,
-                              scale=options.scale)
+                              scale=options.scale, kappa0=options.kappa0)
     optimizers = [optimizer1, optimizer2]
     transform = dict(alpha=options.alpha, scale=options.scale, switch_step=options.switch_step,
                      late_alpha=options.late_alpha, late_scale=options.late_scale,
@@ -274,7 +278,7 @@ def main():
         with logfile.open("w") as f:
             f.write("=" * 100 + "\n" + code + "=" * 100 + "\n")
             f.write(f"Running pytorch {torch.version.__version__} CUDA {torch.version.cuda}\n")
-            f.write(json.dumps(dict(alpha=options.alpha, seed=options.seed,
+            f.write(json.dumps(dict(alpha=options.alpha, kappa0=options.kappa0, seed=options.seed,
                                     backend=options.backend, transform=transform,
                                     hyperparameters=vars(args))) + "\n")
 
@@ -284,10 +288,16 @@ def main():
             with logfile.open("a") as f:
                 f.write(line + "\n")
 
+    alpha_history = []  # mean adaptive alpha over blocks, per step
+
+    def mean_alpha():
+        return sum(alpha_history) / len(alpha_history) if alpha_history else None
+
     def record(status, step, final_val_loss=None, step_avg_ms=None, val_curve=None):
         if master_process and options.result_file is not None:
             write_json(options.result_file, dict(
-                status=status, alpha=options.alpha, matrix_lr=args.matrix_lr, seed=options.seed,
+                status=status, alpha=options.alpha, kappa0=options.kappa0,
+                matrix_lr=args.matrix_lr, seed=options.seed, mean_alpha=mean_alpha(),
                 backend=options.backend, step=step, final_val_loss=final_val_loss,
                 step_avg_ms=step_avg_ms, val_tokens=args.val_tokens, val_curve=val_curve,
                 transform=transform,
@@ -353,9 +363,13 @@ def main():
             opt.step()
             sched.step()
         model.zero_grad(set_to_none=True)
+        alpha_note = ""
+        if optimizer2.last_alphas:
+            alpha_history.append(torch.stack(optimizer2.last_alphas).mean().item())
+            alpha_note = f" mean_alpha:{alpha_history[-1]:.4f}"
         approx = training_time_ms + 1000 * (time.time() - t0)
         log(f"step:{step+1}/{args.num_iterations} train_loss:{train_loss.item():.4f} "
-            f"train_time:{approx:.0f}ms step_avg:{approx/timed_steps:.2f}ms")
+            f"train_time:{approx:.0f}ms step_avg:{approx/timed_steps:.2f}ms{alpha_note}")
 
     step_avg = training_time_ms / max(args.num_iterations - 10, 1)
     log(f"peak memory: {torch.cuda.max_memory_allocated() // 1024 // 1024} MiB")

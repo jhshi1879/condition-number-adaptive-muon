@@ -46,6 +46,20 @@ def finite_or_none(value):
     return value
 
 
+def alpha_label(alpha):
+    return alpha if isinstance(alpha, str) else f"{alpha:g}"
+
+
+def parse_alpha(text):
+    # Mirrors spectral_muon.parse_alpha without importing torch into the driver.
+    if text == "adaptive":
+        return text
+    value = float(text)
+    if not math.isfinite(value) or value < 0:
+        raise argparse.ArgumentTypeError("alpha must be finite and nonnegative, or 'adaptive'")
+    return value
+
+
 def write_json(path, payload):
     path = Path(path)
     temporary = path.with_suffix(path.suffix + ".tmp")
@@ -54,7 +68,7 @@ def write_json(path, payload):
 
 
 def trial_dir(root, stage, alpha, lr, seed):
-    return Path(root) / stage / f"alpha-{alpha:g}-lr-{lr:g}-seed-{seed}"
+    return Path(root) / stage / f"alpha-{alpha_label(alpha)}-lr-{lr:g}-seed-{seed}"
 
 
 def run_trial(root, stage, alpha, lr, seed, options):
@@ -71,7 +85,7 @@ def run_trial(root, stage, alpha, lr, seed, options):
         "--num-iterations", str(options.steps), "--backend", options.backend,
         "--output-dir", str(directory), "--result-file", str(result_path),
     ]
-    print(f"[{stage}] alpha={alpha:g} lr={lr:g} seed={seed}", flush=True)
+    print(f"[{stage}] alpha={alpha_label(alpha)} lr={lr:g} seed={seed}", flush=True)
     with (directory / "console.log").open("w") as console:
         completed = subprocess.run(command, stdout=console, stderr=subprocess.STDOUT)
     if not result_path.is_file():
@@ -158,22 +172,23 @@ def run_pilot(options, run=None):
                                      options.max_extensions, run)
         grid[alpha] = {f"{lr:g}": dict(mean=mean_loss(rows), losses=[loss_of(r) for r in rows])
                        for lr, rows in sorted(table.items())}
-        summary["grid"] = {f"{a:g}": g for a, g in grid.items()}
-        summary["best_lr"] = {f"{a:g}": lr for a, lr in best.items()}
+        summary["grid"] = {alpha_label(a): g for a, g in grid.items()}
+        summary["best_lr"] = {alpha_label(a): lr for a, lr in best.items()}
         write_json(root / "summary.json", summary)
     for alpha in options.alphas:
         lrs = sorted(float(lr) for lr in grid[alpha])
         if best[alpha] in (lrs[0], lrs[-1]):
             summary.setdefault("warnings", []).append(
-                f"alpha={alpha:g}: best lr {best[alpha]:g} is still at the grid edge")
+                f"alpha={alpha_label(alpha)}: best lr {best[alpha]:g} is still at the grid edge")
     confirm = {alpha: [run("confirm", alpha, best[alpha], seed) for seed in options.confirm_seeds]
                for alpha in options.alphas}
     paired = paired_summary(confirm[baseline_alpha], confirm[candidate_alpha])
-    speed = {f"{a:g}": statistics.mean(r["step_avg_ms"] for r in rows if r.get("step_avg_ms"))
+    speed = {alpha_label(a): statistics.mean(r["step_avg_ms"] for r in rows if r.get("step_avg_ms"))
              if any(r.get("step_avg_ms") for r in rows) else None
              for a, rows in confirm.items()}
     summary.update(
-        confirm={f"{a:g}": [loss_of(r) for r in rows] for a, rows in confirm.items()},
+        confirm={alpha_label(a): [loss_of(r) for r in rows] for a, rows in confirm.items()},
+        mean_alpha={alpha_label(a): [r.get("mean_alpha") for r in rows] for a, rows in confirm.items()},
         paired_confirm=paired, step_avg_ms=speed, decision=decide(paired), status="completed",
     )
     write_json(root / "summary.json", summary)
@@ -188,9 +203,9 @@ def fmt_loss(value):
 
 def render_report(summary):
     config = summary["config"]
-    base, cand = (f"{a:g}" for a in config["alphas"])
+    base, cand = (alpha_label(a) for a in config["alphas"])
     lines = [
-        "# Muon vs linear spectral interpolation: LR-tuned pilot", "",
+        "# Muon vs spectral-transform candidate: LR-tuned pilot", "",
         f"Baseline alpha={base} (Muon, step renormalized to RMS 1), candidate alpha={cand}; {config['steps']} steps, "
         f"{config['backend']} backend, Muon sqrt(max(rows, cols)) update scale.", "",
         "## Grid (mean final validation loss over grid seeds)", "",
@@ -209,6 +224,11 @@ def render_report(summary):
     if p["mean"] is not None and p["lower"] is not None:
         lines.append(f"- paired difference (candidate - baseline): mean {p['mean']:.4f}, "
                      f"95% CI [{p['lower']:.4f}, {p['upper']:.4f}], n={p['n']}")
+    for alpha, values in summary.get("mean_alpha", {}).items():
+        if any(v is not None for v in values):
+            lines.append(f"- alpha={alpha}: mean adaptive alpha per confirm trial "
+                         "(unweighted over steps and blocks) "
+                         + ", ".join("n/a" if v is None else f"{v:.4f}" for v in values))
     for warning in summary.get("warnings", []):
         lines.append(f"- warning: {warning}")
     lines += ["", f"**Decision:** {summary['decision']}", ""]
@@ -218,7 +238,7 @@ def render_report(summary):
 def build_parser():
     parser = argparse.ArgumentParser(description="LR-tuned Muon vs linear-interpolation pilot")
     parser.add_argument("--output-dir", type=Path, required=True)
-    parser.add_argument("--alphas", type=float, nargs=2, default=[1.0, 0.25],
+    parser.add_argument("--alphas", type=parse_alpha, nargs=2, default=[1.0, 0.25],
                         metavar=("BASELINE", "CANDIDATE"))
     parser.add_argument("--lrs", type=float, nargs="+", default=[0.00018, 0.00036, 0.00072])
     parser.add_argument("--grid-seeds", type=int, nargs="+", default=[0, 1, 2])

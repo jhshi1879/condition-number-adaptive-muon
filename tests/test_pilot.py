@@ -71,6 +71,65 @@ class SpectralUpdateTests(unittest.TestCase):
         self.assertEqual(spectral_update(G, 0.25, spectral_muon.zeropower_via_svd, None).abs().sum(), 0)
 
 
+def original_adaptive_transform():
+    """moment_fractional_power from alpha_sweep/train_gpt2_cond_muon.py."""
+    source = (ROOT / "alpha_sweep" / "train_gpt2_cond_muon.py").read_text()
+    names = {"polynomial_fractional_power", "moment_fractional_power"}
+    body = [n for n in ast.parse(source).body
+            if isinstance(n, ast.FunctionDef) and n.name in names]
+    namespace = dict(torch=torch, math=math)
+    exec(compile(ast.Module(body=body, type_ignores=[]), "train_gpt2_cond_muon.py", "exec"), namespace)
+    return namespace["moment_fractional_power"]
+
+
+class AdaptiveTests(unittest.TestCase):
+    def test_matches_original_adaptive_transform_up_to_renormalization(self):
+        original = original_adaptive_transform()
+        torch.manual_seed(3)
+        low_rank = torch.randn(24, 3) @ torch.randn(3, 16) + 0.01 * torch.randn(24, 16)
+        for G in (torch.randn(16, 16), torch.randn(32, 8), torch.randn(8, 32), low_rank):
+            with self.subTest(shape=tuple(G.shape)):
+                expected, expected_alpha = original(G, 10.0, 1e-7)
+                expected = expected * (math.sqrt(min(G.shape)) / expected.norm())
+                actual, alpha = spectral_muon.adaptive_update(G, 10.0)
+                torch.testing.assert_close(actual, expected, rtol=1e-4, atol=1e-5)
+                torch.testing.assert_close(alpha, expected_alpha)
+                self.assertAlmostEqual(actual.norm().item(), math.sqrt(min(G.shape)), places=4)
+
+    def test_ill_conditioned_block_gets_positive_alpha(self):
+        torch.manual_seed(4)
+        U, _ = torch.linalg.qr(torch.randn(32, 32))
+        V, _ = torch.linalg.qr(torch.randn(32, 32))
+        spectrum = torch.full((32,), 0.1)
+        spectrum[0] = 10.0  # one dominant direction: moment ratio ~32
+        G = (U * spectrum) @ V.T
+        _, alpha = spectral_muon.adaptive_update(G, 10.0)
+        self.assertGreater(alpha.item(), 0.0)
+        _, alpha_flat = spectral_muon.adaptive_update(U @ V.T, 10.0)
+        self.assertEqual(alpha_flat.item(), 0.0)
+
+    def test_optimizer_adaptive_has_unit_rms_and_records_alphas(self):
+        torch.manual_seed(5)
+        for shape in ((16, 16), (24, 8)):
+            with self.subTest(shape=shape):
+                p = torch.nn.Parameter(torch.randn(*shape, dtype=torch.float64))
+                start = p.detach().clone()
+                p.grad = torch.randn(*shape, dtype=torch.float64)
+                opt = SpectralMuon([p], lr=0.01, alpha="adaptive")
+                opt.step()
+                update = (p.detach() - start) / -0.01
+                self.assertAlmostEqual(update.pow(2).mean().sqrt().item(), 1.0, places=6)
+                self.assertEqual(len(opt.last_alphas), 3 if shape == (24, 8) else 1)
+
+    def test_parse_alpha(self):
+        self.assertEqual(spectral_muon.parse_alpha("adaptive"), "adaptive")
+        self.assertEqual(spectral_muon.parse_alpha("0.25"), 0.25)
+        with self.assertRaises(ValueError):
+            spectral_muon.parse_alpha("-1")
+        with self.assertRaises(ValueError):
+            SpectralMuon([torch.nn.Parameter(torch.zeros(2, 2))], lr=0.1, alpha="adaptive", kappa0=1.0)
+
+
 class OptimizerScaleTests(unittest.TestCase):
     def run_one_step(self, optimizer_cls, shape, **kwargs):
         torch.manual_seed(1)
@@ -198,6 +257,27 @@ class PilotDriverTests(unittest.TestCase):
         json.loads(text, parse_constant=lambda c: self.fail(f"non-strict JSON constant {c}"))
         self.assertEqual(summary["decision"], "inconclusive")
         self.assertIn("diverged", report)
+
+    def test_adaptive_candidate_end_to_end_and_reuses_alpha_one_dirs(self):
+        def run(stage, alpha, lr, seed):
+            result = fake_result(5.0 + abs(math.log2(lr / 0.00072)) * 0.1 + (0.02 if alpha == "adaptive" else 0))
+            result["mean_alpha"] = 0.4 if alpha == "adaptive" else None
+            return result
+
+        with tempfile.TemporaryDirectory() as tmp:
+            options = run_pilot.build_parser().parse_args(
+                ["--output-dir", tmp, "--alphas", "1", "adaptive"])
+            with contextlib.redirect_stdout(io.StringIO()):
+                summary = run_pilot.run_pilot(options, run=run)
+            report = (Path(tmp) / "report.md").read_text()
+        self.assertEqual(options.alphas, [1.0, "adaptive"])
+        self.assertIn("adaptive", summary["best_lr"])
+        self.assertTrue(summary["decision"].startswith("stop"))
+        self.assertIn("mean adaptive alpha", report)
+        self.assertEqual(run_pilot.trial_dir("r", "grid", 1.0, 0.00072, 0).name,
+                         "alpha-1-lr-0.00072-seed-0")
+        self.assertEqual(run_pilot.trial_dir("r", "grid", "adaptive", 0.00072, 0).name,
+                         "alpha-adaptive-lr-0.00072-seed-0")
 
     def test_cli_rejects_overlapping_seeds(self):
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
