@@ -1,6 +1,11 @@
 Final submission files
 ======================
 
+SUMMARY.md is a short, text-only companion that GitHub displays directly: the
+question, every experiment with its main numbers, and where the code and commits are.
+GitHub's viewer cannot display analysis_training_runs_final.pdf (3.9 MB); the file is
+valid, so download it, or read the .ipynb.
+
 paper.pdf is the main report with curated appendices containing the saved
 notebook plots, results, and analysis, including negative findings. The
 main text and references occupy 23 pages (appendices start on page 24),

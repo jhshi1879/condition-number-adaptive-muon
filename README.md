@@ -4,6 +4,8 @@ Experiment scripts based on the [modded-nanogpt Muon record](https://github.com/
 
 `train_gpt2_cond_muon.py` implements the condition-number-adaptive optimizer; `train_gpt2.py` and `train_gpt2_adamw.py` are comparison trainers. See [study_notes.md](study_notes.md) for the algorithm and limitations.
 
+A short summary of the whole project and its results is in [submission/final/SUMMARY.md](submission/final/SUMMARY.md); the full report is `submission/final/paper.pdf`.
+
 ## Reusable alpha-sweep workflow
 
 See [alpha_sweep.md](alpha_sweep.md) for the experiment skill, historical results,
