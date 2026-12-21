@@ -1,5 +1,5 @@
 # Publish the final submission (summary page, notebook page and PDFs) to GitHub Pages.
-# The HTML pages are rebuilt here from SUMMARY.md and the notebook (the committed copies
+# The HTML pages are rebuilt here from paper.tex (+ paper.aux), SUMMARY.md and the notebook (the committed copies
 # are for browsing the repo), so the site never goes stale.
 # Requires Settings > Pages > Source: GitHub Actions.
 name: Publish submission site
@@ -35,7 +35,7 @@ jobs:
         run: |
           mkdir _site
           cd submission/final
-          cp index.html notebook.html paper.pdf analysis_training_runs_final.pdf \
+          cp index.html summary.html notebook.html paper.pdf analysis_training_runs_final.pdf \
              analysis_training_runs_final.ipynb SUMMARY.md README.txt ../../_site/
           touch ../../_site/.nojekyll
       - uses: actions/configure-pages@v5

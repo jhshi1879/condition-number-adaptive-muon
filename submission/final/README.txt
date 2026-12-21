@@ -5,11 +5,12 @@ SUMMARY.md is a short, text-only companion that GitHub displays directly: the
 question, every experiment with its main numbers, and where the code and commits are.
 
 Website (GitHub Pages): https://jhshi1879.github.io/condition-number-adaptive-muon/
-index.html (SUMMARY.md) and notebook.html (the notebook with saved outputs, code
-collapsed) are built by site/build_site.py (style in site/style.css; needs pandoc) and
+index.html (the full report: all of paper.pdf with the same wording, numbering from
+paper.aux), summary.html (SUMMARY.md) and notebook.html (the notebook with saved
+outputs, code collapsed) are built by site/build_site.py (style in site/style.css; needs pandoc) and
 published with both PDFs by ../../.github/workflows/pages.yml on every push to main
 (the workflow rebuilds the pages itself). Rebuild the committed copies whenever
-SUMMARY.md or the notebook changes: from the repository root, run
+paper.tex (after pdflatex), SUMMARY.md or the notebook changes: from the repository root, run
 python submission/final/site/build_site.py. One-time setup: Settings > Pages >
 Source: GitHub Actions. GitHub's file viewer cannot
 display analysis_training_runs_final.pdf (3.9 MB); the file is valid, so open it from

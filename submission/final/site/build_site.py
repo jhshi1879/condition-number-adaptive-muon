@@ -1,13 +1,17 @@
 """Build the static web pages for the final submission (GitHub Pages).
 
-Writes two self-contained pages into submission/final/:
-  index.html     - SUMMARY.md as an encyclopedia-style article
+Writes three self-contained pages into submission/final/:
+  index.html     - the full report (paper.tex with every input and appendix), same wording
+                   as paper.pdf; numbers for sections, figures, tables, cross-references
+                   and citations come from paper.aux, so run pdflatex first
+  summary.html   - SUMMARY.md
   notebook.html  - analysis_training_runs_final.ipynb, read-only, with saved outputs
 
-Both pages get a sticky table of contents and collapsible sections; code cells are
+All pages get a sticky table of contents and collapsible sections; code cells are
 collapsed by default. No notebook cell is executed. Requires pandoc on PATH.
 Usage: python submission/final/site/build_site.py
 """
+import base64
 import html
 import json
 import posixpath
@@ -20,7 +24,8 @@ CSS = (Path(__file__).resolve().parent / "style.css").read_text()
 TITLE = "Condition-number-adaptive Muon"
 REPO = "https://github.com/jhshi1879/condition-number-adaptive-muon"
 NAV = [
-    ("index.html", "Summary"),
+    ("index.html", "Report"),
+    ("summary.html", "Summary"),
     ("notebook.html", "Notebook"),
     ("paper.pdf", "Report (PDF)"),
     ("analysis_training_runs_final.pdf", "Notebook (PDF)"),
@@ -28,7 +33,7 @@ NAV = [
 ]
 HEADING = re.compile(r"^(#{1,6})\s+(.*?)(?:\s+#+)?\s*$")
 ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
-DEPLOYED = {"index.html", "notebook.html", "paper.pdf", "analysis_training_runs_final.pdf",
+DEPLOYED = {"index.html", "summary.html", "notebook.html", "paper.pdf", "analysis_training_runs_final.pdf",
             "analysis_training_runs_final.ipynb", "SUMMARY.md", "README.txt"}  # see pages.yml
 HREF = re.compile(r'(href|src)="([^"#:][^":]*?)"')
 SCRIPT = re.compile(r"<script\b.*?</script>|<button\b.*?</button>", re.S | re.I)
@@ -128,7 +133,8 @@ def build_tree(items):
             level = item[1]
             while stack[-1]["level"] >= level:
                 stack.pop()
-            node = {"level": level, "title": item[2], "body": [], "children": []}
+            node = {"level": level, "title": item[2], "body": [], "children": [],
+                    "id": item[3] if len(item) > 3 else None}
             stack[-1]["children"].append(node)
             stack.append(node)
         else:
@@ -136,14 +142,19 @@ def build_tree(items):
     return root
 
 
-def render_tree(node, titles_html, used, depth=0):
+def render_tree(node, titles_html, used, depth=0, plain_titles=False):
     """Render sections as nested <details>; returns (html, toc_html)."""
     body = "".join(node["body"])
     html_parts, toc_parts = [body], []
     for child in node["children"]:
         title_html = titles_html[id(child)]
-        anchor = slug(child["title"], used)
-        inner, inner_toc = render_tree(child, titles_html, used, depth + 1)
+        if child.get("id") and child["id"] not in used:
+            anchor = child["id"]
+            used.add(anchor)
+        else:
+            plain = re.sub(r'<span class="secno">[^<]*</span>', "", child["title"]) if plain_titles else child["title"]
+            anchor = slug(plain, used)
+        inner, inner_toc = render_tree(child, titles_html, used, depth + 1, plain_titles)
         tag = f"h{min(depth + 2, 6)}"
         html_parts.append(
             f'<details class="sec lvl{depth}" open id="{anchor}"><summary><{tag}>{title_html}</{tag}></summary>'
@@ -217,7 +228,7 @@ def build_summary():
     article, toc = render_tree(root, titles_to_html(root), {"top"})
     lead_html = f'<div class="lead">{"".join(lead)}</div>'
     note = "Summary of the final submission"
-    (FINAL / "index.html").write_text(page("index.html", title, lead_html, article, toc, note, "submission/final"))
+    (FINAL / "summary.html").write_text(page("summary.html", title, lead_html, article, toc, note, "submission/final"))
 
 
 def build_notebook():
@@ -263,8 +274,119 @@ def build_notebook():
     (FINAL / "notebook.html").write_text(page("notebook.html", title_text, "", article, toc, note, ""))
 
 
+# ---------------------------------------------------------------- full report
+
+def inline_inputs(path):
+    text = path.read_text()
+    text = re.sub(r"(?m)^%.*$", "", text)
+    return re.sub(r"\\input\{([^}]+)\}",
+                  lambda m: inline_inputs(path.parent / (m.group(1) if m.group(1).endswith(".tex")
+                                                         else m.group(1) + ".tex")), text)
+
+
+def aux_data():
+    aux = (FINAL / "paper.aux").read_text()
+    labels = {m.group(1): m.group(2) for m in re.finditer(r"\\newlabel\{([^}]+)\}\{\{([^}]*)\}", aux)}
+    cites = dict(re.findall(r"\\bibcite\{([^}]+)\}\{([^}]+)\}", aux))
+    toc = re.findall(r"\\contentsline \{(section|subsection)\}\{\\numberline \{([^}]*)\}", aux)
+    figures = re.findall(r"\\contentsline \{figure\}\{\\numberline \{([^}]*)\}", aux)
+    tables = re.findall(r"\\contentsline \{table\}\{\\numberline \{([^}]*)\}", aux)
+    return labels, cites, toc, figures, tables
+
+
+def report_latex():
+    tex = inline_inputs(FINAL / "paper.tex")
+    # the appendix figure macro: make each saved plot a captioned figure pandoc understands
+    tex = re.sub(r"\\newcommand\{\\savedplot\}\[3\]\[[^]]*\]\{%.*?\n\}\n", "", tex, flags=re.S)
+    # pandoc drops \resizebox and its contents; keep the tabular it wraps
+    tex = re.sub(r"\\resizebox\{[^}]*\}\{!\}\{%?\s*(\\begin\{tabular\}.*?\\end\{tabular\})\s*\}",
+                 lambda m: m.group(1), tex, flags=re.S)
+    # pandoc cannot parse @{} inside a \multicolumn column spec
+    tex = re.sub(r"(\\multicolumn\{\d+\}\{)@\{\}", r"\1", tex)
+    tex = re.sub(r"\\savedplot(?:\[[^]]*\])?\{([^}]+)\}\{((?:[^{}]|\{[^{}]*\})*)\}",
+                 r"\\begin{figure}\\includegraphics{notebook_figures/\1}\\caption{\2}\\end{figure}", tex)
+    tex = tex.replace(r"\begin{thebibliography}{99}", r"\section*{References}\begin{enumerate}")
+    tex = tex.replace(r"\end{thebibliography}", r"\end{enumerate}")
+    tex = re.sub(r"\\bibitem\{([^}]+)\}", r"\\item \\hypertarget{ref-\1}{}", tex)
+    return tex
+
+
+def embed_images(text):
+    def repl(m):
+        path = FINAL / m.group(1)
+        data = base64.b64encode(path.read_bytes()).decode()
+        return f'<img src="data:image/png;base64,{data}"'
+    return re.sub(r'<img\s+src="([^"]+\.png)"', repl, text)
+
+
+def build_report():
+    labels, cites, toc, figures, tables = aux_data()
+    out = subprocess.run(["pandoc", "--from", "latex", "--to", "html5", "--mathml", "--standalone"],
+                         input=report_latex(), capture_output=True, text=True, check=True,
+                         cwd=FINAL).stdout
+    body = out[out.index("<body>") + 6: out.rindex("</body>")]
+
+    # cross-references and citations, numbered as in paper.pdf
+    def ref(m):
+        label = m.group(1)
+        return f'<a href="#{label}">{labels.get(label, "??")}</a>'
+    body = re.sub(r'<a\s+href="#([^"]+)"\s+data-reference-type="ref"\s+data-reference="[^"]+">.*?</a>',
+                  ref, body, flags=re.S)
+
+    def cite(m):
+        keys = m.group(1).split()
+        return "[" + ", ".join(f'<a href="#ref-{k}">{cites.get(k, "?")}</a>' for k in keys) + "]"
+    body = re.sub(r'<span\s+class="citation"\s+data-cites="([^"]+)">.*?</span>', cite, body, flags=re.S)
+    body = re.sub(r'<span id="ref-([^"]+)"></span>', r'<span id="ref-\1" class="anchor"></span>', body)
+
+    # figure and table numbers
+    fig_iter, tab_iter = iter(figures), iter(tables)
+    body = re.sub(r"<figcaption>", lambda m: f"<figcaption><b>Figure {next(fig_iter)}:</b> ", body)
+    body = re.sub(r"<caption>", lambda m: f"<caption><b>Table {next(tab_iter)}:</b> ", body)
+    assert next(fig_iter, None) is None and next(tab_iter, None) is None, "figure/table count differs from paper.aux"
+    body = embed_images(body)
+
+    # title block -> lead; headings -> numbered collapsible sections
+    head_end = body.index("</header>") + len("</header>")
+    header, rest = body[:head_end], body[head_end:]
+    title = re.sub(r"<[^>]+>", " ", re.search(r'<h1 class="title">(.*?)</h1>', header, re.S).group(1))
+    title = re.sub(r"\s+", " ", title).strip()
+    lead = re.sub(r'<h1 class="title">.*?</h1>', "", header, flags=re.S)
+    lead = lead.replace('<header id="title-block-header">', '<div class="lead">').replace("</header>", "</div>")
+    assert "data-reference" not in body and 'class="citation"' not in body, "unresolved reference or citation"
+
+    toc_iter = iter(toc)
+    items, titles_html, pos = [], {}, 0
+    for m in re.finditer(r'<h([123])((?:\s+[a-z-]+="[^"]*")*)>(.*?)</h\1>', rest, re.S):
+        if rest[pos:m.start()].strip():
+            items.append(("html", rest[pos:m.start()]))
+        level, attrs, text = int(m.group(1)), m.group(2), " ".join(m.group(3).split())
+        if 'class="unnumbered"' not in attrs:
+            kind, number = next(toc_iter)
+            assert (kind == "section") == (level == 1), (kind, level, text)
+            text = f'<span class="secno">{number}</span> {text}'
+        anchor = re.search(r'id="([^"]+)"', attrs)
+        items.append(("heading", level, text, anchor.group(1) if anchor else None))
+        pos = m.end()
+    items.append(("html", rest[pos:]))
+    assert next(toc_iter, None) is None, "section count differs from paper.aux"
+    root = build_tree(items)
+    stack = [root]
+    while stack:
+        n = stack.pop()
+        for c in n["children"]:
+            titles_html[id(c)] = c["title"]
+        stack.extend(n["children"])
+    article, toc_html = render_tree(root, titles_html, {"top"}, plain_titles=True)
+    note = ("Full text of the final report (<a href=\"paper.pdf\">paper.pdf</a>) with the same wording, "
+            "figures, tables and references; only the layout differs.")
+    (FINAL / "index.html").write_text(page("index.html", title, lead, article, toc_html, note,
+                                           "submission/final"))
+
+
 if __name__ == "__main__":
+    build_report()
     build_summary()
     build_notebook()
-    for name in ("index.html", "notebook.html"):
+    for name in ("index.html", "summary.html", "notebook.html"):
         print(name, (FINAL / name).stat().st_size, "bytes")
