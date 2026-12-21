@@ -1,15 +1,17 @@
 % Follow-up diagnostics (December 2026). Numbers come from
-% diagnostics/results/summary.json and pilot/results/run1/summary.json.
+% diagnostics/results/summary.json, pilot/results/run1/summary.json and
+% pilot/results/adaptive/summary.json.
 \section{Follow-up Diagnostics (December 2026)}
 \label{sec:followup}
-After the instructor's review we ran five new experiments (the LR-tuned pilot and Experiments 1--4), plus the
+After the instructor's review we ran six new experiments (two LR-tuned pilots and Experiments 1--4), plus the
 starved-step test in Section~\ref{sec:starved}, to test the
 confounds listed above. All code, logs and analysis scripts are in the
 repository (\texttt{pilot/} and \texttt{diagnostics/}, branch
 \texttt{adaptive-diagnostics}; code at commits \texttt{3373d51} and
 \texttt{b85a241}, offline checks at \texttt{c8faad3}, Experiment~1 results at
 \texttt{8ffbbf2}, Experiment~2--4 results at \texttt{501fb4c}; the pilot is at
-\texttt{cd73bd2} and \texttt{7d9dc4f}). Table~\ref{tab:followup} summarizes them, and
+\texttt{cd73bd2} and \texttt{7d9dc4f}; the adaptive-$\alpha$ pilot is on branch
+\texttt{pilot-linear-interp-lr-tuned}, code \texttt{f9656b3} and \texttt{75129e4}, results \texttt{8839ba9}). Table~\ref{tab:followup} summarizes them, and
 Appendix~\ref{app:followup} gives their configurations.
 
 \begin{table}[H]
@@ -25,6 +27,10 @@ LR-tuned pilot (6-layer) & Muon vs.\ linear $\alpha=0.25$, both with Muon's
 update scale; 3 learning rates $\times$ 3 seeds, then 3 held-out seeds at each
 method's best rate; 500 steps; RTX 4090. & Muon wins: $+0.052$
 [$+0.017$, $+0.087$] for the candidate. \\
+LR-tuned adaptive-$\alpha$ pilot (6-layer) & Muon vs.\ the original adaptive
+rule ($\kappa_0=10$), both with Muon's momentum and update scale; 4 learning
+rates $\times$ 3 seeds, then 3 held-out seeds; 500 steps; RTX 4090. & Muon wins: $+0.373$
+[$+0.342$, $+0.405$] for adaptive; unstable above $1.8\times10^{-4}$. \\
 1. Fixed $\alpha=1$ vs.\ Muon (124M) & CPU check of one update; three 500-step
 runs with one schedule on an H100. & $\alpha=1$ is not Muon: 4.868 vs.\ 3.975. \\
 2. Estimator and polynomial vs.\ exact SVD & CPU gain curves; exact SVD of all 72
@@ -57,6 +63,32 @@ also changed. Only linear $\alpha=0.25$ was retested; the power transforms
 were not. Partial
 flattening helped only when the step size was starved: at the smallest rate,
 $1.8\times10^{-4}$, the candidate still edged out Muon (4.343 vs.\ 4.359).
+
+\subsection{LR-tuned pilot: original adaptive $\alpha$ versus Muon}
+\label{sec:adaptivepilot}
+The same harness then retested the original adaptive rule itself: the
+moment-based $\widehat\kappa$, $\alpha=1-\log\kappa_0/\log\widehat\kappa$ for
+$\widehat\kappa>\kappa_0=10$, and the degree-32 Chebyshev power
+$\sigma\mapsto\sigma^{1-\alpha}$, copied from the recorded optimizer (a unit test
+checks they match). Unlike the recorded run, it went through Muon's Nesterov
+momentum, QKV split, unit-RMS renormalization and $\sqrt{\max(m,n)}$ scale, so this
+is its first comparison with Muon at a comparable step size. The baseline is the
+pilot's $\alpha=1$ arm (Newton--Schulz renormalized to unit RMS), whose grid was
+reused from the linear pilot; its held-out seeds were rerun on the same GPU.
+Adaptive was tried at $\{0.9,1.8,3.6,7.2\}\times10^{-4}$ (0.9 added automatically
+because its best rate was at the grid edge). Its best rate was $1.8\times10^{-4}$, four times lower than
+Muon's, with mean grid loss 4.602 against Muon's 4.206. Above that it became
+unstable: 5.066 at $3.6\times10^{-4}$, with seeds from 4.87 to 5.23, and 6.203
+at $7.2\times10^{-4}$. On held-out seeds 3--5 Muon reached 4.204, 4.206 and
+4.197 (reproducing the linear pilot's 4.206, 4.204 and 4.197), and adaptive
+reached 4.563, 4.586 and 4.579. The paired difference was $+0.373$ (95\%
+$t$-interval $[+0.342,+0.405]$, $n=3$). Adaptive steps took 1,374\,ms against
+1,329\,ms (+3.4\%). Mean $\alpha$ over steps and blocks was 0.33, 0.33 and 0.32,
+consistent with Experiment~3: the rule keeps about two thirds of the raw momentum
+spectrum, so after renormalization the dominant directions take most of the
+step, which fits its instability at higher rates. With the step-scale confound
+removed, the adaptive rule still loses clearly, in line with the rebuilt
+optimizer in Section~\ref{sec:rebuild}.
 
 \subsection{Experiment 1: is fixed $\alpha=1$ vanilla Muon?}
 The adaptive optimizer differs from Muon in three ways even when $\alpha=1$. It
@@ -220,12 +252,15 @@ First, its steps are much smaller than Muon's at the same learning rate
 Second, the moment estimator is biased low and capped, so $\alpha\le0.457$ and in
 practice $\alpha\approx0.3$. Third, at the large $\alpha$ it never reaches,
 the polynomial would not be a polar map anyway. The 10-step warmdown explains
-at most a small part of the gap. In the six-layer model, linear interpolation's
+at most a small part of the gap. Fixing the first part alone is not enough: with
+Muon's momentum and step scale and its own tuned learning rate, the original rule
+still lost by 0.373 (Section~\ref{sec:adaptivepilot}). In the six-layer model, linear interpolation's
 earlier win disappeared once step size was matched and tuned; the power
 transforms were not retested. No variant beat tuned Muon, and none beat AdamW in
-the 124M speedruns (no variant was compared with AdamW under matched settings). A fair test of adaptive
-orthogonalization would use Muon's momentum and step scale, an unbiased
+the 124M speedruns (no variant was compared with AdamW under matched settings). A fairer test of adaptive
+orthogonalization would combine Muon's momentum and step scale (tested alone in
+Section~\ref{sec:adaptivepilot}) with an unbiased
 $\kappa$ estimate (for example a few power or Lanczos iterations), an exponent
-map that can reach $\alpha=1$, and a learning-rate sweep. None of these was run
-here.
+map that can reach $\alpha=1$, and a learning-rate sweep; Section~\ref{sec:rebuild}
+reports such a rebuild.
 

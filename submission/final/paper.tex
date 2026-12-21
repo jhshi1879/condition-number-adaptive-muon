@@ -40,7 +40,8 @@ underestimates the 95/5 percentile singular-value ratio about $6.5\times$ and ca
 so in practice $\alpha\approx0.3$. Its polynomial is accurate at those
 exponents. The 10-step warmdown explains at most a small part of the gap. With
 Muon's step scale and tuned learning rates, Muon also beat the best fixed
-transform (linear $\alpha=0.25$) by 0.052 in the six-layer model. Partial
+transform (linear $\alpha=0.25$) by 0.052 and the original adaptive rule by
+0.373 (95\% CI [0.342, 0.405]) in the six-layer model. Partial
 whitening helped only when the learning rate was well below its optimum, mostly by
 enlarging the step; at tuned rates Muon won at low rates, late in training and in fine-tuning.
 Rebuilt so that $\alpha=1$ is exactly Muon, with an exact condition number and
@@ -62,7 +63,9 @@ baseline differences and limited tuning prevent an overall optimizer
 ranking.  Follow-up diagnostics (Section~\ref{sec:followup}) show that the
 adaptive pilot lacked Muon's step scale, and that tuned Muon beats linear
 interpolation ($\alpha=0.25$), the one fixed transform retested with that
-scale; the power transforms were not retested. Partial whitening offers no
+scale; the power transforms were not retested. Given that scale and its own
+tuned learning rate, the original adaptive rule loses to Muon by 0.37 in the
+six-layer model. Partial whitening offers no
 starved-step niche (Section~\ref{sec:starved}), and an adaptive optimizer rebuilt on
 Muon's own update path still loses to tuned Muon (Section~\ref{sec:rebuild}).
 Outside language modelling, on nine vision, distillation and regression tasks,
@@ -75,7 +78,8 @@ and confirmation results.  We compare paired validation-loss differences at
 these controlled small-model comparisons from unpaired 124M-parameter
 speedruns.  Our recommendation is to treat fixed transforms as candidates for
 further study, not established replacements for Muon or AdamW.
-Section~\ref{sec:followup} reports the new LR-tuned pilot and the four
+Section~\ref{sec:followup} reports the new LR-tuned pilots (linear interpolation
+and the original adaptive rule, each against Muon) and the four
 diagnostic experiments requested in review: a fixed-$\alpha=1$ equivalence
 check, exact-SVD validation of the estimator and polynomial, per-layer
 $\widehat\kappa$/$\alpha$ logging and a matched-warmdown rerun, plus a starved-step
@@ -449,6 +453,11 @@ plots, including the less favorable adaptive and fixed-power runs, and
 Figure~\ref{fig:speedruns} plots every 124M run together. No variant beat
 AdamW. Muon matched AdamW's final loss (3.2789 vs.\ 3.2790) with 35\% fewer
 steps and about 34\% less logged time in the paired launch.
+At the same step count the gap is clearer: at step 6,200 AdamW's validation
+loss was about 3.431 (linearly interpolated between 3.4331 at step 6,125 and
+3.4291 at 6,250), against Muon's 3.2789. AdamW's 2,000-step warmdown had not
+yet begun at that point, so this is not a step-matched schedule; a fair
+step-matched comparison would rerun AdamW with a 6,200-step schedule.
 
 \input{paper_followup.tex}
 \input{paper_starved.tex}
@@ -487,7 +496,8 @@ $\alpha$ the rule selects.  Fixed spectral
 transforms show promising within-family, short-budget differences across five
 paired seeds, including an observed reversal between budgets for one power exponent.
 Once linear interpolation used Muon's step scale and a tuned learning rate,
-LR-tuned Muon beat it by 0.052, and partial whitening helped only at starved
+LR-tuned Muon beat it by 0.052; given the same step scale and tuning, the original
+adaptive rule lost by 0.373 [0.342, 0.405]. Partial whitening helped only at starved
 learning rates, mostly by enlarging the step. Rebuilding the adaptive optimizer on Muon's own update path
 (so that $\alpha=1$ is Muon, with an exact condition number and transform) left a gap of
 $+0.435$ [$+0.390$, $+0.479$] to LR-tuned Muon at 500 steps, so the gap is attributable to the idea as implemented.

@@ -3,8 +3,8 @@ Final submission files
 
 paper.pdf is the main report with curated appendices containing the saved
 notebook plots, results, and analysis, including negative findings. The
-main text and references occupy nine pages; the full PDF with appendices
-exceeds the instructor's eight-page report limit.
+main text and references occupy 23 pages (appendices start on page 24),
+well over the instructor's eight-page report limit.
 paper.tex, paper_appendices.tex, the main-text PNG figures, and
 notebook_figures/ are its source materials. Compile from this directory with
 pdflatex paper.tex twice; compilation does not execute notebook cells.
@@ -32,7 +32,7 @@ are pinned to commit 313e8994e0f13c79a6bb36bc4ead74ced1872ea3.
 
 Follow-up experiments (December 2026)
 -------------------------------------
-After the review, six new experiments were run. They are reported in paper.pdf,
+After the review, seven new experiments were run. They are reported in paper.pdf,
 Section 6 "Follow-up Diagnostics" and Appendix "Follow-up Experiment Configurations"
 (source: paper_followup.tex, figures in followup_figures/), and in the notebook's
 section "Follow-up experiments (December 2026)", inserted after "Final
@@ -41,6 +41,12 @@ to run. Its source is ../../diagnostics/build_notebook_section.py.
 
 - LR-tuned pilot, six-layer model: Muon vs. linear alpha=0.25 with Muon's update scale.
   Code and results in ../../pilot/.
+- LR-tuned adaptive-alpha pilot, six-layer model: Muon vs. the original adaptive rule
+  (kappa0=10) given Muon's momentum and update scale. Muon wins by +0.373 (95% CI
+  [+0.342, +0.405]); adaptive is unstable above lr 1.8e-4. Reported in paper.pdf,
+  Section 6.2 "LR-tuned pilot: original adaptive alpha versus Muon", and in the
+  notebook's follow-up section. Code and results in ../../pilot/ (results/adaptive/;
+  branch pilot-linear-interp-lr-tuned: code f9656b3, 75129e4; results 8839ba9).
 - Experiments 1-4, 124M model: fixed alpha=1 vs. Muon, exact-SVD validation of the
   estimator and polynomial, per-layer kappa-hat/alpha logs, and a matched-warmdown
   rerun. The rerun stopped early at about step 4,850; logs survive through step 4,125.
@@ -52,7 +58,7 @@ to run. Its source is ../../diagnostics/build_notebook_section.py.
   train_gpt2.py's exact Muon when the matrix learning rate is held low (low fixed rate,
   late-training warmdown, fine-tuning from Muon checkpoints)? Paired seeds with 95%
   intervals. Answer: no. Its gain at low rates is mostly step size and is gone at
-  Muon's tuned rate. Reported in paper.pdf, Section 6.6 (source paper_starved.tex,
+  Muon's tuned rate. Reported in paper.pdf, Section 6.7 (source paper_starved.tex,
   figures followup_figures/starved_*.png), and in the notebook section "Partial
   whitening at starved step sizes", built by ../../starved/build_notebook_section.py.
   Code and results in ../../starved/ (branch starved-step; code 15cdbf6, 9889aae,

@@ -17,11 +17,12 @@ retaining runtime validation and publication verification.
 [diagnostics/](diagnostics/README.md) tests why the adaptive optimizer lost to Muon.
 It holds a fixed-α=1 equivalence check, an exact-SVD validation of the κ̂ estimator and
 the polynomial, per-layer κ̂/α logs, and a matched-warmdown rerun, which is incomplete.
-[pilot/](pilot/README.md) holds the LR-tuned comparison of Muon with linear
-interpolation. Results are in [diagnostics/RESULTS.md](diagnostics/RESULTS.md), the
+[pilot/](pilot/README.md) holds the LR-tuned comparisons of Muon with linear
+interpolation (+0.052 for α=0.25) and with the original adaptive rule given Muon's
+step scale (+0.373, 95% CI [+0.342, +0.405]; `pilot/results/adaptive/`). Results are in [diagnostics/RESULTS.md](diagnostics/RESULTS.md), the
 final report (`submission/final/paper.pdf`, Section 6) and the final notebook.
 Commits: code 3373d51, b85a241; offline checks c8faad3; Experiment 1 results 8ffbbf2;
-Experiment 2–4 results 501fb4c; pilot cd73bd2.
+Experiment 2–4 results 501fb4c; pilot cd73bd2; adaptive-α pilot 75129e4 (code), 8839ba9 (results).
 
 ## Rebuilt adaptive Muon (December 2026)
 
@@ -49,7 +50,7 @@ For a running RunPod pod, `launch_tmux.sh` uploads a trainer and optionally the 
 
 ## LR-tuned linear-interpolation pilot
 
-[pilot/](pilot/README.md) compares vanilla Muon with Muon plus linear spectral interpolation (alpha=0.25). Both use Muon's sqrt(max(rows, cols)) update scale, and each runs at its own tuned learning rate. Run it before scaling to a 124M run.
+[pilot/](pilot/README.md) compares vanilla Muon with Muon plus linear spectral interpolation (alpha=0.25). Both use Muon's sqrt(max(rows, cols)) update scale, and each runs at its own tuned learning rate. Run it before scaling to a 124M run. `--alphas 1 adaptive` runs the original adaptive rule instead (results in `pilot/results/adaptive/`).
 
 ## Partial whitening at starved step sizes
 

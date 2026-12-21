@@ -46,6 +46,18 @@ def cells():
         "display(Markdown('\\n'.join(rows)))\n"
         "pc = pilot['paired_confirm']\n"
         "print(f\"Held-out paired difference (alpha=0.25 minus Muon): {pc['mean']:+.4f}, 95% CI [{pc['lower']:+.4f}, {pc['upper']:+.4f}], n={pc['n']}\")"))
+    out.append(md(text["adaptive_pilot"]))
+    out.append(code(
+        "adaptive = json.loads((REPO / 'pilot' / 'results' / 'adaptive' / 'summary.json').read_text())\n"
+        "rows = ['| alpha | lr | mean final loss (seeds 0-2) |', '|---|---|---:|']\n"
+        "for a, by_lr in adaptive['grid'].items():\n"
+        "    for lr, v in sorted(by_lr.items(), key=lambda kv: float(kv[0])):\n"
+        "        rows.append(f\"| {a} | {lr} | {v['mean']:.4f} |\")\n"
+        "display(Markdown('\\n'.join(rows)))\n"
+        "print('Held-out losses:', {a: [round(x, 4) for x in v] for a, v in adaptive['confirm'].items()})\n"
+        "print('Mean adaptive alpha per held-out seed:', [round(x, 3) for x in adaptive['mean_alpha']['adaptive']])\n"
+        "pc = adaptive['paired_confirm']\n"
+        "print(f\"Held-out paired difference (adaptive minus Muon): {pc['mean']:+.4f}, 95% CI [{pc['lower']:+.4f}, {pc['upper']:+.4f}], n={pc['n']}\")"))
     out.append(md(text["exp1"]))
     out.append(code(
         "display(Image(filename=str(RES / 'offline' / 'polynomial_gain_curves.png')))\n"
