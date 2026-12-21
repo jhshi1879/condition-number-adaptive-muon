@@ -1,4 +1,4 @@
-# Publish the final submission (summary page, notebook page and PDFs) to GitHub Pages.
+# Publish the final submission (full report, summary and notebook pages, and PDFs) to GitHub Pages.
 # The HTML pages are rebuilt here from paper.tex (+ paper.aux), SUMMARY.md and the notebook (the committed copies
 # are for browsing the repo), so the site never goes stale.
 # Requires Settings > Pages > Source: GitHub Actions.

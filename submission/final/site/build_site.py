@@ -63,7 +63,7 @@ def markdown_to_html(chunks):
         ["pandoc", "--from", "markdown+tex_math_dollars-raw_tex", "--to", "html5", "--mathml"],
         input=joined, capture_output=True, text=True, check=True).stdout
     parts = re.split(rf'<div class="{marker}">\s*</div>', out)
-    assert len(parts) == len(chunks) + 1, "pandoc split mismatch"
+    check(len(parts) == len(chunks) + 1, "pandoc split mismatch")
     return parts[:-1]
 
 
@@ -278,17 +278,22 @@ def build_notebook():
 
 def inline_inputs(path):
     text = path.read_text()
-    text = re.sub(r"(?m)^%.*$", "", text)
+    text = re.sub(r"(?m)(?<!\\)%.*$", "", text)
     return re.sub(r"\\input\{([^}]+)\}",
                   lambda m: inline_inputs(path.parent / (m.group(1) if m.group(1).endswith(".tex")
                                                          else m.group(1) + ".tex")), text)
+
+
+def check(ok, message):
+    if not ok:
+        raise RuntimeError(message)
 
 
 def aux_data():
     aux = (FINAL / "paper.aux").read_text()
     labels = {m.group(1): m.group(2) for m in re.finditer(r"\\newlabel\{([^}]+)\}\{\{([^}]*)\}", aux)}
     cites = dict(re.findall(r"\\bibcite\{([^}]+)\}\{([^}]+)\}", aux))
-    toc = re.findall(r"\\contentsline \{(section|subsection)\}\{\\numberline \{([^}]*)\}", aux)
+    toc = re.findall(r"\\contentsline \{(section|subsection|subsubsection)\}\{\\numberline \{([^}]*)\}", aux)
     figures = re.findall(r"\\contentsline \{figure\}\{\\numberline \{([^}]*)\}", aux)
     tables = re.findall(r"\\contentsline \{table\}\{\\numberline \{([^}]*)\}", aux)
     return labels, cites, toc, figures, tables
@@ -305,7 +310,7 @@ def report_latex():
     tex = re.sub(r"(\\multicolumn\{\d+\}\{)@\{\}", r"\1", tex)
     tex = re.sub(r"\\savedplot(?:\[[^]]*\])?\{([^}]+)\}\{((?:[^{}]|\{[^{}]*\})*)\}",
                  r"\\begin{figure}\\includegraphics{notebook_figures/\1}\\caption{\2}\\end{figure}", tex)
-    tex = tex.replace(r"\begin{thebibliography}{99}", r"\section*{References}\begin{enumerate}")
+    tex = re.sub(r"\\begin\{thebibliography\}\{[^}]*\}", lambda m: r"\section*{References}\begin{enumerate}", tex)
     tex = tex.replace(r"\end{thebibliography}", r"\end{enumerate}")
     tex = re.sub(r"\\bibitem\{([^}]+)\}", r"\\item \\hypertarget{ref-\1}{}", tex)
     return tex
@@ -316,7 +321,9 @@ def embed_images(text):
         path = FINAL / m.group(1)
         data = base64.b64encode(path.read_bytes()).decode()
         return f'<img src="data:image/png;base64,{data}"'
-    return re.sub(r'<img\s+src="([^"]+\.png)"', repl, text)
+    out = re.sub(r'<img\s+src="([^"]+\.png)"', repl, text)
+    check(not re.search(r'<img\s+src="(?!data:)', out), "report has a non-PNG image the site cannot embed")
+    return out
 
 
 def build_report():
@@ -340,10 +347,12 @@ def build_report():
     body = re.sub(r'<span id="ref-([^"]+)"></span>', r'<span id="ref-\1" class="anchor"></span>', body)
 
     # figure and table numbers
+    check(body.count("<figcaption>") == len(figures) and body.count("<caption>") == len(tables),
+          "figure/table count differs from paper.aux")
     fig_iter, tab_iter = iter(figures), iter(tables)
     body = re.sub(r"<figcaption>", lambda m: f"<figcaption><b>Figure {next(fig_iter)}:</b> ", body)
     body = re.sub(r"<caption>", lambda m: f"<caption><b>Table {next(tab_iter)}:</b> ", body)
-    assert next(fig_iter, None) is None and next(tab_iter, None) is None, "figure/table count differs from paper.aux"
+    check(next(fig_iter, None) is None and next(tab_iter, None) is None, "figure/table count differs from paper.aux")
     body = embed_images(body)
 
     # title block -> lead; headings -> numbered collapsible sections
@@ -353,7 +362,7 @@ def build_report():
     title = re.sub(r"\s+", " ", title).strip()
     lead = re.sub(r'<h1 class="title">.*?</h1>', "", header, flags=re.S)
     lead = lead.replace('<header id="title-block-header">', '<div class="lead">').replace("</header>", "</div>")
-    assert "data-reference" not in body and 'class="citation"' not in body, "unresolved reference or citation"
+    check("data-reference" not in body and 'class="citation"' not in body, "unresolved reference or citation")
 
     toc_iter = iter(toc)
     items, titles_html, pos = [], {}, 0
@@ -363,13 +372,14 @@ def build_report():
         level, attrs, text = int(m.group(1)), m.group(2), " ".join(m.group(3).split())
         if 'class="unnumbered"' not in attrs:
             kind, number = next(toc_iter)
-            assert (kind == "section") == (level == 1), (kind, level, text)
+            expected = {"section": 1, "subsection": 2, "subsubsection": 3}[kind]
+            check(expected == level, f"heading level {level} does not match {kind} {number}: {text}")
             text = f'<span class="secno">{number}</span> {text}'
         anchor = re.search(r'id="([^"]+)"', attrs)
         items.append(("heading", level, text, anchor.group(1) if anchor else None))
         pos = m.end()
     items.append(("html", rest[pos:]))
-    assert next(toc_iter, None) is None, "section count differs from paper.aux"
+    check(next(toc_iter, None) is None, "section count differs from paper.aux")
     root = build_tree(items)
     stack = [root]
     while stack:

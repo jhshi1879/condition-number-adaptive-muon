@@ -87,6 +87,9 @@ figcaption, caption { font-size: 0.9em; color: #333; text-align: left; padding: 
 figcaption { max-width: 820px; margin: 4px auto 0; }
 .sec-body h4 { font-size: 1em; margin: 14px 0 2px; }
 .sec-body h4 + p { margin-top: 2px; }
+#references + .sec-body ol, details#references ol { list-style: none; counter-reset: ref; padding-left: 2.4em; }
+details#references ol > li { counter-increment: ref; position: relative; }
+details#references ol > li::before { content: "[" counter(ref) "]"; position: absolute; left: -2.4em; }
 </style></head>
 <body>
 <header class="top"><a class="site" href="index.html">Condition-number-adaptive Muon</a><nav><a class="" href="index.html">Report</a><a class="on" href="summary.html">Summary</a><a class="" href="notebook.html">Notebook</a><a class="" href="paper.pdf">Report (PDF)</a><a class="" href="analysis_training_runs_final.pdf">Notebook (PDF)</a><a class="" href="https://github.com/jhshi1879/condition-number-adaptive-muon">Repository</a></nav></header>

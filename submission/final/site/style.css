@@ -83,3 +83,6 @@ figcaption, caption { font-size: 0.9em; color: #333; text-align: left; padding: 
 figcaption { max-width: 820px; margin: 4px auto 0; }
 .sec-body h4 { font-size: 1em; margin: 14px 0 2px; }
 .sec-body h4 + p { margin-top: 2px; }
+#references + .sec-body ol, details#references ol { list-style: none; counter-reset: ref; padding-left: 2.4em; }
+details#references ol > li { counter-increment: ref; position: relative; }
+details#references ol > li::before { content: "[" counter(ref) "]"; position: absolute; left: -2.4em; }
