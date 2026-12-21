@@ -92,3 +92,8 @@ details.sec > summary:hover a.sec-link, a.sec-link:focus { opacity: 0.75; }
 a.sec-link.copied { opacity: 1; filter: none; }
 a.sec-link.copied::after { content: " link copied"; font-size: 0.8em; color: #14866d; font-family: sans-serif; }
 @media (hover: none) { a.sec-link { opacity: 0.6; } }
+details.sec > summary > h2, details.sec > summary > h3, details.sec > summary > h4 { flex: 0 1 auto; }
+details.sec.lvl0 > summary::after, details.sec.lvl1 > summary::after { content: ""; flex: 1; }
+a.sec-link.copy-failed { opacity: 1; }
+a.sec-link.copy-failed::after { content: " copy failed: link is in the address bar"; font-size: 0.8em; color: #d33; font-family: sans-serif; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

@@ -86,8 +86,19 @@ def split_markdown(text):
     return items
 
 
-def slug(title, used):
-    base = re.sub(r"[^a-z0-9]+", "-", re.sub(r"<[^>]+>|\$", "", title).lower()).strip("-") or "section"
+def plain_text(title):
+    text = re.sub(r"<annotation[^>]*>.*?</annotation>|<span class=\"secno\">[^<]*</span>", "", title, flags=re.S)
+    return html.unescape(re.sub(r"<[^>]+>|\$", "", text)).strip()
+
+
+def slug(title, used, parent=""):
+    """A section anchor that survives renumbering: numbers and "report Section N" are left
+    out, and a repeated heading is qualified by its parent's anchor before any counter."""
+    text = re.sub(r"^\d+\.\s*", "", plain_text(title))
+    text = re.sub(r",?\s*report section [0-9A-Z.]+", "", text, flags=re.I)
+    base = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-") or "section"
+    if base in used and parent:
+        base = f"{parent}-{base}"
     s, n = base, 2
     while s in used:
         s, n = f"{base}-{n}", n + 1
@@ -142,23 +153,24 @@ def build_tree(items):
     return root
 
 
-def render_tree(node, titles_html, used, depth=0, plain_titles=False):
+def render_tree(node, titles_html, used, depth=0, parent=""):
     """Render sections as nested <details>; returns (html, toc_html)."""
     body = "".join(node["body"])
     html_parts, toc_parts = [body], []
     for child in node["children"]:
         title_html = titles_html[id(child)]
-        if child.get("id") and child["id"] not in used:
+        # LaTeX \label names (they contain ':') are kept; everything else gets a stable slug
+        if child.get("id") and ":" in child["id"] and child["id"] not in used:
             anchor = child["id"]
             used.add(anchor)
         else:
-            plain = re.sub(r'<span class="secno">[^<]*</span>', "", child["title"]) if plain_titles else child["title"]
-            anchor = slug(plain, used)
-        inner, inner_toc = render_tree(child, titles_html, used, depth + 1, plain_titles)
+            anchor = slug(child["title"], used, parent)
+        label = html.escape(plain_text(child["title"]), quote=True)
+        inner, inner_toc = render_tree(child, titles_html, used, depth + 1, anchor)
         tag = f"h{min(depth + 2, 6)}"
         html_parts.append(
             f'<details class="sec lvl{depth}" open id="{anchor}"><summary><{tag}>{title_html}</{tag}>'
-            f'<a class="sec-link" href="#{anchor}" title="Copy link to this section" aria-label="Copy link to this section">&#128279;</a></summary>'
+            f'<a class="sec-link" href="#{anchor}" title="Copy link to this section" aria-label="Copy link to section: {label}">&#128279;</a></summary>'
             f'<div class="sec-body">{inner}</div></details>')
         sub = f"<ul>{inner_toc}</ul>" if inner_toc and depth < 2 else ""
         toc_parts.append(f'<li><a href="#{anchor}">{title_html}</a>{sub}</li>')
@@ -196,6 +208,7 @@ def page(current, title, lead_html, article_html, toc_html, note, link_base):
 <div class="tagline">{note}</div>
 {lead_html}
 {article_html}
+<div id="sec-link-status" class="visually-hidden" aria-live="polite"></div>
 <footer>Built from the repository by <code>submission/final/site/build_site.py</code>. Source: <a href="{REPO}">{REPO.removeprefix("https://")}</a>.</footer>
 </main></div>
 <script>
@@ -214,12 +227,18 @@ function reveal(hash, scroll) {{
 document.addEventListener('click', e => {{
   const link = e.target.closest('a.sec-link');
   if (link) {{
-    // copy the section's permanent URL; do not toggle the section
-    e.preventDefault(); e.stopPropagation();
-    const url = location.href.split('#')[0] + link.getAttribute('href');
-    history.replaceState(null, '', link.getAttribute('href'));
-    const done = () => {{ link.classList.add('copied'); setTimeout(() => link.classList.remove('copied'), 1200); }};
-    if (navigator.clipboard) navigator.clipboard.writeText(url).then(done, done); else done();
+    // copy the section's permanent URL; preventDefault also stops the section toggling
+    e.preventDefault();
+    const hash = link.getAttribute('href');
+    const url = location.href.split('#')[0] + hash;
+    history.replaceState(null, '', hash);
+    const show = ok => {{
+      const cls = ok ? 'copied' : 'copy-failed';
+      link.classList.add(cls);
+      document.getElementById('sec-link-status').textContent = ok ? 'Link copied' : 'Copy failed; the address bar now has the link';
+      setTimeout(() => link.classList.remove(cls), 1500);
+    }};
+    if (navigator.clipboard) navigator.clipboard.writeText(url).then(() => show(true), () => show(false)); else show(false);
     return;
   }}
   const a = e.target.closest('a[href^="#"]');
@@ -407,7 +426,7 @@ def build_report():
         for c in n["children"]:
             titles_html[id(c)] = c["title"]
         stack.extend(n["children"])
-    article, toc_html = render_tree(root, titles_html, {"top"}, plain_titles=True)
+    article, toc_html = render_tree(root, titles_html, {"top"})
     note = ("Full text of the final report (<a href=\"paper.pdf\">paper.pdf</a>) with the same wording, "
             "figures, tables and references; only the layout differs.")
     (FINAL / "index.html").write_text(page("index.html", title, lead, article, toc_html, note,

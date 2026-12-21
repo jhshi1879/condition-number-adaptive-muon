@@ -16,7 +16,11 @@ Source: GitHub Actions.
 Every section and subsection has a link icon next to its heading; clicking it copies a
 permanent URL (page#anchor) and opening such a URL expands the collapsed sections around
 it. Report anchors are the LaTeX \label names (e.g. #sec:starved) or a slug of the
-heading text without its number, so links survive renumbering; keep labels stable. GitHub's file viewer cannot
+heading text without its number; summary and notebook anchors are slugs of the heading
+text without numbers, and a repeated heading is prefixed with its parent section's
+anchor. Links therefore survive renumbering; keep labels and heading text stable.
+
+GitHub's file viewer cannot
 display analysis_training_runs_final.pdf (3.9 MB); the file is valid, so open it from
 the website or download it.
 
