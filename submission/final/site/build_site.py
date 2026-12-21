@@ -157,7 +157,8 @@ def render_tree(node, titles_html, used, depth=0, plain_titles=False):
         inner, inner_toc = render_tree(child, titles_html, used, depth + 1, plain_titles)
         tag = f"h{min(depth + 2, 6)}"
         html_parts.append(
-            f'<details class="sec lvl{depth}" open id="{anchor}"><summary><{tag}>{title_html}</{tag}></summary>'
+            f'<details class="sec lvl{depth}" open id="{anchor}"><summary><{tag}>{title_html}</{tag}>'
+            f'<a class="sec-link" href="#{anchor}" title="Copy link to this section" aria-label="Copy link to this section">&#128279;</a></summary>'
             f'<div class="sec-body">{inner}</div></details>')
         sub = f"<ul>{inner_toc}</ul>" if inner_toc and depth < 2 else ""
         toc_parts.append(f'<li><a href="#{anchor}">{title_html}</a>{sub}</li>')
@@ -203,10 +204,29 @@ function toggleAll() {{
   const open = [...all].some(d => !d.open);
   all.forEach(d => d.open = open);
 }}
-document.querySelectorAll('.toc a').forEach(a => a.addEventListener('click', () => {{
-  let el = document.querySelector(a.getAttribute('href'));
-  while (el) {{ if (el.tagName === 'DETAILS') el.open = true; el = el.parentElement; }}
-}}));
+// open every collapsed section around the target of a link, then scroll to it
+function reveal(hash, scroll) {{
+  if (!hash || hash.length < 2) return;
+  let target = document.getElementById(decodeURIComponent(hash.slice(1)));
+  for (let el = target; el; el = el.parentElement) if (el.tagName === 'DETAILS') el.open = true;
+  if (target && scroll) target.scrollIntoView();
+}}
+document.addEventListener('click', e => {{
+  const link = e.target.closest('a.sec-link');
+  if (link) {{
+    // copy the section's permanent URL; do not toggle the section
+    e.preventDefault(); e.stopPropagation();
+    const url = location.href.split('#')[0] + link.getAttribute('href');
+    history.replaceState(null, '', link.getAttribute('href'));
+    const done = () => {{ link.classList.add('copied'); setTimeout(() => link.classList.remove('copied'), 1200); }};
+    if (navigator.clipboard) navigator.clipboard.writeText(url).then(done, done); else done();
+    return;
+  }}
+  const a = e.target.closest('a[href^="#"]');
+  if (a) reveal(a.getAttribute('href'), false);
+}});
+window.addEventListener('hashchange', () => reveal(location.hash, true));
+reveal(location.hash, true);
 </script>
 </body></html>
 """

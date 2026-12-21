@@ -90,6 +90,12 @@ figcaption { max-width: 820px; margin: 4px auto 0; }
 #references + .sec-body ol, details#references ol { list-style: none; counter-reset: ref; padding-left: 2.4em; }
 details#references ol > li { counter-increment: ref; position: relative; }
 details#references ol > li::before { content: "[" counter(ref) "]"; position: absolute; left: -2.4em; }
+/* permanent link next to every section heading */
+a.sec-link { font-size: 0.7em; opacity: 0.35; text-decoration: none; padding: 0 4px; filter: grayscale(1); transition: opacity .15s; }
+details.sec > summary:hover a.sec-link, a.sec-link:focus { opacity: 0.75; }
+a.sec-link.copied { opacity: 1; filter: none; }
+a.sec-link.copied::after { content: " link copied"; font-size: 0.8em; color: #14866d; font-family: sans-serif; }
+@media (hover: none) { a.sec-link { opacity: 0.6; } }
 </style></head>
 <body>
 <header class="top"><a class="site" href="index.html">Condition-number-adaptive Muon</a><nav><a class="" href="index.html">Report</a><a class="on" href="summary.html">Summary</a><a class="" href="notebook.html">Notebook</a><a class="" href="paper.pdf">Report (PDF)</a><a class="" href="analysis_training_runs_final.pdf">Notebook (PDF)</a><a class="" href="https://github.com/jhshi1879/condition-number-adaptive-muon">Repository</a></nav></header>
@@ -121,7 +127,7 @@ both PDFs. GitHub’s file viewer does not display
 <code>analysis_training_runs_final.pdf</code> (3.9 MB), though the file
 is a valid 104-page PDF; open it from the website or download it.</p>
 </div>
-<details class="sec lvl0" open id="question-and-short-answer"><summary><h2>Question and short answer</h2></summary><div class="sec-body">
+<details class="sec lvl0" open id="question-and-short-answer"><summary><h2>Question and short answer</h2><a class="sec-link" href="#question-and-short-answer" title="Copy link to this section" aria-label="Copy link to this section">&#128279;</a></summary><div class="sec-body">
 <p>Muon orthogonalizes each hidden-layer momentum matrix, setting every
 singular value to about 1. The project first asked whether the
 <em>degree</em> of orthogonalization could adapt to each matrix’s
@@ -136,7 +142,7 @@ its own tuned learning rate, Muon won every comparison: in GPT
 pre-training (6-layer and 124M), at starved learning rates, late in
 training, in fine-tuning, and on nine non-LLM tasks. We do not recommend
 scaling any of the transforms.</p>
-</div></details><details class="sec lvl0" open id="setup"><summary><h2>Setup</h2></summary><div class="sec-body">
+</div></details><details class="sec lvl0" open id="setup"><summary><h2>Setup</h2><a class="sec-link" href="#setup" title="Copy link to this section" aria-label="Copy link to this section">&#128279;</a></summary><div class="sec-body">
 <ul>
 <li><strong>Data:</strong> FineWeb10B GPT-2 token shards. Validation
 loss is measured on the held-out validation shard.</li>
@@ -153,7 +159,7 @@ Newton–Schulz Muon with its √max(m,n) step scale. The pilots use an α=1
 arm renormalized to unit RMS (called rms1 where it matters). In the
 tables, negative loss differences favour the candidate.</li>
 </ul>
-</div></details><details class="sec lvl0" open id="results-in-the-order-they-were-run"><summary><h2>Results, in the order they were run</h2></summary><div class="sec-body"><details class="sec lvl1" open id="1-original-adaptive-pilot-124m-single-runs"><summary><h3>1. Original adaptive pilot (124M, single runs)</h3></summary><div class="sec-body">
+</div></details><details class="sec lvl0" open id="results-in-the-order-they-were-run"><summary><h2>Results, in the order they were run</h2><a class="sec-link" href="#results-in-the-order-they-were-run" title="Copy link to this section" aria-label="Copy link to this section">&#128279;</a></summary><div class="sec-body"><details class="sec lvl1" open id="1-original-adaptive-pilot-124m-single-runs"><summary><h3>1. Original adaptive pilot (124M, single runs)</h3><a class="sec-link" href="#1-original-adaptive-pilot-124m-single-runs" title="Copy link to this section" aria-label="Copy link to this section">&#128279;</a></summary><div class="sec-body">
 <table>
 <thead>
 <tr class="header">
@@ -193,7 +199,7 @@ alone could not say why it lost. Separate A100 speedruns: AdamW 3.2790
 6,125 and 3.4291 at 6,250. Its warmdown had not yet started, so the
 schedules are not matched.</p>
 </div></details><details class="sec lvl1" open id="2-fixed-transform-screening-and-paired-confirmation-6-layer-exact-svd"><summary><h3>2. Fixed-transform screening and paired confirmation (6-layer, exact
-SVD)</h3></summary><div class="sec-body">
+SVD)</h3><a class="sec-link" href="#2-fixed-transform-screening-and-paired-confirmation-6-layer-exact-svd" title="Copy link to this section" aria-label="Copy link to this section">&#128279;</a></summary><div class="sec-body">
 <p>Five seeds per comparison. Each row has its own reference, so the
 rows are not a common ranking.</p>
 <table>
@@ -244,7 +250,7 @@ rows are not a common ranking.</p>
 </table>
 <p>These baselines rescaled updates to Frobenius norm √min(m,n) without
 Muon’s √max(m,n) factor, which is the confound tested next.</p>
-</div></details><details class="sec lvl1" open id="3-follow-up-diagnostics-december-2026-report-section-6"><summary><h3>3. Follow-up diagnostics (December 2026, report Section 6)</h3></summary><div class="sec-body">
+</div></details><details class="sec lvl1" open id="3-follow-up-diagnostics-december-2026-report-section-6"><summary><h3>3. Follow-up diagnostics (December 2026, report Section 6)</h3><a class="sec-link" href="#3-follow-up-diagnostics-december-2026-report-section-6" title="Copy link to this section" aria-label="Copy link to this section">&#128279;</a></summary><div class="sec-body">
 <table>
 <colgroup>
 <col style="width: 33%" />
@@ -303,7 +309,7 @@ so the warmdown explains little.</td>
 </tbody>
 </table>
 </div></details><details class="sec lvl1" open id="4-partial-whitening-at-starved-step-sizes-6-layer-report-section-6-7"><summary><h3>4. Partial whitening at starved step sizes (6-layer, report Section
-6.7)</h3></summary><div class="sec-body">
+6.7)</h3><a class="sec-link" href="#4-partial-whitening-at-starved-step-sizes-6-layer-report-section-6-7" title="Copy link to this section" aria-label="Copy link to this section">&#128279;</a></summary><div class="sec-body">
 <p>Is α=0.25 useful where the learning rate is held low on purpose?
 Arms: exact Muon, rms1 (α=1 at unit RMS) and a0.25.</p>
 <ul>
@@ -318,7 +324,7 @@ hurts (+0.031 [+0.029, +0.032]). Switching to rms1 helps slightly
 best lr, Muon wins by +0.011 [+0.008, +0.014].</li>
 </ul>
 </div></details><details class="sec lvl1" open id="5-rebuilt-adaptive-muon-on-muon-s-update-path-124m-report-section-7"><summary><h3>5. Rebuilt adaptive Muon on Muon’s update path (124M, report Section
-7)</h3></summary><div class="sec-body">
+7)</h3><a class="sec-link" href="#5-rebuilt-adaptive-muon-on-muon-s-update-path-124m-report-section-7" title="Copy link to this section" aria-label="Copy link to this section">&#128279;</a></summary><div class="sec-body">
 <p>The optimizer was rebuilt so that α=1 <em>is</em> Muon (bitwise on
 CPU; 3.9744 vs 3.9740 on GPU). It uses an exact κ (float64 eigensolve
 every 25 steps) and an exact spectral reweighting. Both arms were
@@ -364,7 +370,7 @@ LR-tuned on seed 0, then tested on held-out seeds:</p>
 implemented. With exact κ the rule picks α ≈ 0.65 on attention blocks
 and drives MLP output blocks below 0.02. A single fixed α=0.75 run also
 lost (4.044).</p>
-</div></details><details class="sec lvl1" open id="6-muon-variants-beyond-llm-training-report-section-8"><summary><h3>6. Muon variants beyond LLM training (report Section 8)</h3></summary><div class="sec-body">
+</div></details><details class="sec lvl1" open id="6-muon-variants-beyond-llm-training-report-section-8"><summary><h3>6. Muon variants beyond LLM training (report Section 8)</h3><a class="sec-link" href="#6-muon-variants-beyond-llm-training-report-section-8" title="Copy link to this section" aria-label="Copy link to this section">&#128279;</a></summary><div class="sec-body">
 <p>Each arm got its own lr tuned on a validation split, then held-out
 seeds were scored on the official test set. The table gives arm minus
 Muon, signed so that positive is better (accuracy points; years of RMSE
@@ -479,7 +485,7 @@ Adaptive lost on all three tasks it ran and was screened out of the
 large tasks. Partial whitening’s largest estimates are in LoRA, but no
 interval excludes zero with three seeds: that is a lead for a larger
 test, not a finding.</p>
-</div></details></div></details><details class="sec lvl0" open id="limitations"><summary><h2>Limitations</h2></summary><div class="sec-body">
+</div></details></div></details><details class="sec lvl0" open id="limitations"><summary><h2>Limitations</h2><a class="sec-link" href="#limitations" title="Copy link to this section" aria-label="Copy link to this section">&#128279;</a></summary><div class="sec-body">
 <p>The pilot runs are short (500 steps) on small models. Seeds vary
 initialization; in the GPT pilots the data order is fixed. The 124M
 speedruns are single, separately launched runs. Several best-vs-best
@@ -487,7 +493,7 @@ comparisons pick the learning rate on the seeds they are tested on. The
 Exp 4 rerun is incomplete. Hardware is mixed across some experiments;
 every paired comparison uses one GPU type. See report Section 9 for the
 full list.</p>
-</div></details><details class="sec lvl0" open id="where-things-are"><summary><h2>Where things are</h2></summary><div class="sec-body">
+</div></details><details class="sec lvl0" open id="where-things-are"><summary><h2>Where things are</h2><a class="sec-link" href="#where-things-are" title="Copy link to this section" aria-label="Copy link to this section">&#128279;</a></summary><div class="sec-body">
 <table>
 <colgroup>
 <col style="width: 25%" />
@@ -562,9 +568,28 @@ function toggleAll() {
   const open = [...all].some(d => !d.open);
   all.forEach(d => d.open = open);
 }
-document.querySelectorAll('.toc a').forEach(a => a.addEventListener('click', () => {
-  let el = document.querySelector(a.getAttribute('href'));
-  while (el) { if (el.tagName === 'DETAILS') el.open = true; el = el.parentElement; }
-}));
+// open every collapsed section around the target of a link, then scroll to it
+function reveal(hash, scroll) {
+  if (!hash || hash.length < 2) return;
+  let target = document.getElementById(decodeURIComponent(hash.slice(1)));
+  for (let el = target; el; el = el.parentElement) if (el.tagName === 'DETAILS') el.open = true;
+  if (target && scroll) target.scrollIntoView();
+}
+document.addEventListener('click', e => {
+  const link = e.target.closest('a.sec-link');
+  if (link) {
+    // copy the section's permanent URL; do not toggle the section
+    e.preventDefault(); e.stopPropagation();
+    const url = location.href.split('#')[0] + link.getAttribute('href');
+    history.replaceState(null, '', link.getAttribute('href'));
+    const done = () => { link.classList.add('copied'); setTimeout(() => link.classList.remove('copied'), 1200); };
+    if (navigator.clipboard) navigator.clipboard.writeText(url).then(done, done); else done();
+    return;
+  }
+  const a = e.target.closest('a[href^="#"]');
+  if (a) reveal(a.getAttribute('href'), false);
+});
+window.addEventListener('hashchange', () => reveal(location.hash, true));
+reveal(location.hash, true);
 </script>
 </body></html>

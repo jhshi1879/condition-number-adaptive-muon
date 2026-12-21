@@ -12,7 +12,11 @@ published with both PDFs by ../../.github/workflows/pages.yml on every push to m
 (the workflow rebuilds the pages itself). Rebuild the committed copies whenever
 paper.tex (after pdflatex), SUMMARY.md or the notebook changes: from the repository root, run
 python submission/final/site/build_site.py. One-time setup: Settings > Pages >
-Source: GitHub Actions. GitHub's file viewer cannot
+Source: GitHub Actions.
+Every section and subsection has a link icon next to its heading; clicking it copies a
+permanent URL (page#anchor) and opening such a URL expands the collapsed sections around
+it. Report anchors are the LaTeX \label names (e.g. #sec:starved) or a slug of the
+heading text without its number, so links survive renumbering; keep labels stable. GitHub's file viewer cannot
 display analysis_training_runs_final.pdf (3.9 MB); the file is valid, so open it from
 the website or download it.
 

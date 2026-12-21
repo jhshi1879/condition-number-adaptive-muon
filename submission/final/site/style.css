@@ -86,3 +86,9 @@ figcaption { max-width: 820px; margin: 4px auto 0; }
 #references + .sec-body ol, details#references ol { list-style: none; counter-reset: ref; padding-left: 2.4em; }
 details#references ol > li { counter-increment: ref; position: relative; }
 details#references ol > li::before { content: "[" counter(ref) "]"; position: absolute; left: -2.4em; }
+/* permanent link next to every section heading */
+a.sec-link { font-size: 0.7em; opacity: 0.35; text-decoration: none; padding: 0 4px; filter: grayscale(1); transition: opacity .15s; }
+details.sec > summary:hover a.sec-link, a.sec-link:focus { opacity: 0.75; }
+a.sec-link.copied { opacity: 1; filter: none; }
+a.sec-link.copied::after { content: " link copied"; font-size: 0.8em; color: #14866d; font-family: sans-serif; }
+@media (hover: none) { a.sec-link { opacity: 0.6; } }
