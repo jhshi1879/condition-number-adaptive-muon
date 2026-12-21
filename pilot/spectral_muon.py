@@ -159,8 +159,6 @@ def check_alpha_and_scale(alpha, scale):
         return
     if not math.isfinite(alpha) or alpha < 0:
         raise ValueError("alpha must be finite and nonnegative, or 'adaptive'")
-    if scale not in SCALES:
-        raise ValueError(f"unknown scale {scale!r}")
     if scale == "muon" and alpha != 1:
         raise ValueError('scale="muon" is defined only for alpha == 1')
 

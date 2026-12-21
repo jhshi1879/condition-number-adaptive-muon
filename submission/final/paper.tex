@@ -453,11 +453,10 @@ plots, including the less favorable adaptive and fixed-power runs, and
 Figure~\ref{fig:speedruns} plots every 124M run together. No variant beat
 AdamW. Muon matched AdamW's final loss (3.2789 vs.\ 3.2790) with 35\% fewer
 steps and about 34\% less logged time in the paired launch.
-At the same step count the gap is clearer: at step 6,200 AdamW's validation
+At the same step count the gap is larger, though the schedules are not matched: at step 6,200 AdamW's validation
 loss was about 3.431 (linearly interpolated between 3.4331 at step 6,125 and
 3.4291 at 6,250), against Muon's 3.2789. AdamW's 2,000-step warmdown had not
-yet begun at that point, so this is not a step-matched schedule; a fair
-step-matched comparison would rerun AdamW with a 6,200-step schedule.
+yet begun at that point; a fair step-matched comparison would rerun AdamW with a 6,200-step schedule.
 
 \input{paper_followup.tex}
 \input{paper_starved.tex}

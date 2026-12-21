@@ -26,6 +26,11 @@ have different historical hashes from the confirmation manifest. The archive
 does not include FineWeb shards or a complete software environment, and these
 hashes do not prove that unrecorded runtime conditions can be reconstructed.
 
+At step 6,200 of the separate A100 speedruns, AdamW's validation loss was about
+3.431 (interpolated between steps 6,125 and 6,250 of its 9,536-step run, before its
+warmdown) against Muon's 3.2789; paper.pdf Section 5 reports it, with the caveat that
+the schedules are not step-matched.
+
 The confirmation results are pinned to commit
 b490423a817b7d19807a4f20c865b886d808447d; the separate A100 speedrun results
 are pinned to commit 313e8994e0f13c79a6bb36bc4ead74ced1872ea3.
@@ -43,7 +48,9 @@ to run. Its source is ../../diagnostics/build_notebook_section.py.
   Code and results in ../../pilot/.
 - LR-tuned adaptive-alpha pilot, six-layer model: Muon vs. the original adaptive rule
   (kappa0=10) given Muon's momentum and update scale. Muon wins by +0.373 (95% CI
-  [+0.342, +0.405]); adaptive is unstable above lr 1.8e-4. Reported in paper.pdf,
+  [+0.342, +0.405]); adaptive degrades sharply above lr 1.8e-4. "Muon" here is the
+  pilot's alpha=1 arm (Newton-Schulz renormalized to unit RMS), not train_gpt2.py's
+  exact Muon. Reported in paper.pdf,
   Section 6.2 "LR-tuned pilot: original adaptive alpha versus Muon", and in the
   notebook's follow-up section. Code and results in ../../pilot/ (results/adaptive/;
   branch pilot-linear-interp-lr-tuned: code f9656b3, 75129e4; results 8839ba9).
