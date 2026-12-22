@@ -1,6 +1,6 @@
 # Muon variants beyond LLM training: results (December 2026)
 
-**Why.** The instructor asked for a range of ML tasks beyond GPT-2 pre-training: image classification from scratch, fine-tuning, regression and distillation. Where a variant beats the standard method, the question is where it works better.
+**Why.** All earlier experiments concern GPT pre-training on one corpus, and optimizer rankings often change across tasks. These nine standard setups (image classification from scratch, full and low-rank fine-tuning, distillation, regression) test whether the conclusions generalize and, where a variant beats Muon, where it helps.
 
 **Answer.** No variant beat LR-tuned Muon on any of the nine tasks.
 
@@ -50,9 +50,8 @@ The Muon column is Muon's mean test accuracy (%), or RMSE in years for regressio
   - `adaptive` and `rms1` were screened on CIFAR-10 and regression first. They ran on ImageNet, ViT-B and LoRA only if they tied or beat Muon on both.
   - `rms1` tied on both and went on. `adaptive` lost on both and did not. `adaptive` also ran on distillation, where it lost.
 - **Hardware.**
-  - RTX 5090s on Runpod: one Community pod for fine-tuning, LoRA and the cheap tasks; one Secure pod for ImageNet; one Community pod for the rms1 rerun.
+  - Three RTX 5090 GPUs: one for fine-tuning, LoRA and the cheap tasks, one for ImageNet, one for the rms1 rerun.
   - Every reported trial records `gpu: NVIDIA GeForce RTX 5090`.
-  - Total cost about $51.
 
 ## Incidents and fixes
 
@@ -60,8 +59,8 @@ The Muon column is Muon's mean test accuracy (%), or RMSE in years for regressio
 |---|---|---|
 | The mdistiller teacher checkpoint pickles numpy scalars, and torch 2.8 refuses them under `weights_only=True` | Distillation smoke test crashed | Allowlist only those numpy types (`7803abb`, reviewed in `0471f81`) |
 | The fp16 label-smoothed cross-entropy returned inf in epoch 3 of CIFAR-10, with finite logits | Every CIFAR-10 trial of every arm was marked diverged | Compute the loss in fp32 (`c1f3740`, reviewed in `1d4c999`). All CIFAR-10 results are from the rerun. The invalid runs are kept in `results/run1/invalid/` |
-| Two of the three Community 5090s could not initialize CUDA (`cuInit` error 999 on driver 620.70) | No trials ran on them | Terminated. Replaced by one Secure 5090 for ImageNet, with the cheap tasks moved onto the fine-tuning pod |
-| The fine-tuning pod's GPU failed at about 21:17 UTC on Dec 19 | The rms1 CUB trial silently fell back to CPU and never finished. No result was written | Rerun on a fresh 5090. The queue now checks for a GPU before each task |
+| Two GPUs could not initialize CUDA (`cuInit` error 999 on driver 620.70) | No trials ran on them | Replaced by one 5090 for ImageNet, with the cheap tasks moved onto the fine-tuning GPU |
+| The fine-tuning GPU failed late in the run | The rms1 CUB trial silently fell back to CPU and never finished. No result was written | Rerun on a fresh 5090. The queue now checks for a GPU before each task |
 
 ## Caveats
 
@@ -77,7 +76,7 @@ The Muon column is Muon's mean test accuracy (%), or RMSE in years for regressio
   - ImageNet: 16 epochs
   - ViT-B: 20 epochs
   - distillation: 60 epochs instead of 240
-- Run times (`s/run` in report.md) are not comparable across arms. Tasks shared a GPU, and the rms1 fine-tuning and LoRA runs ran alone on a different pod.
+- Run times (`s/run` in report.md) are not comparable across arms. Tasks shared a GPU, and the rms1 fine-tuning and LoRA runs ran alone on a different GPU.
 - The one possible lead is partial whitening on LoRA adapters, with its largest estimates there: +2.1 and +3.5 points. Elsewhere its estimates are near zero or negative, and no interval excludes zero. It would need more seeds to count.
 
 ## Commits (branch `beyond-llm`)

@@ -7,18 +7,21 @@ question, every experiment with its main numbers, and where the code and commits
 Website (GitHub Pages): https://jhshi1879.github.io/condition-number-adaptive-muon/
 index.html (the full report: all of paper.pdf with the same wording, numbering from
 paper.aux), summary.html (SUMMARY.md) and notebook.html (the notebook with saved
-outputs, code collapsed) are built by site/build_site.py (style in site/style.css; needs pandoc) and
-published with both PDFs by ../../.github/workflows/pages.yml on every push to main
-(the workflow rebuilds the pages itself). Rebuild the committed copies whenever
-paper.tex (after pdflatex), SUMMARY.md or the notebook changes: from the repository root, run
-python submission/final/site/build_site.py. One-time setup: Settings > Pages >
-Source: GitHub Actions.
-Every section and subsection has a link icon next to its heading; clicking it copies a
-permanent URL (page#anchor) and opening such a URL expands the collapsed sections around
-it. Report anchors are the LaTeX \label names (e.g. #sec:starved) or a slug of the
-heading text without its number; summary and notebook anchors are slugs of the heading
-text without numbers, and a repeated heading is prefixed with its parent section's
-anchor. Links therefore survive renumbering; keep labels and heading text stable.
+outputs, code collapsed) are built by site/build_site.py (style in site/style.css; needs
+pandoc) and published with both PDFs by ../../.github/workflows/pages.yml on every push
+to main that touches submission/final (the workflow rebuilds the pages itself). Rebuild
+the committed copies whenever paper.tex (after pdflatex), SUMMARY.md or the notebook
+changes: from the repository root, run python submission/final/site/build_site.py.
+One-time setup: Settings > Pages > Source: GitHub Actions. site/WIKI.md is the one-page
+rule sheet for the wiki (pages, look, structure, links, writing, and which files change
+together); follow it on every change. Every section and subsection has a link icon next
+to its heading; clicking it copies a permanent URL (page#anchor) and opening such a URL
+expands the collapsed sections around it. Report anchors are the LaTeX \label names
+(e.g. #sec:starved) or a slug of the heading text without its number; summary and
+notebook anchors are slugs of the heading text without numbers, and a repeated heading
+is prefixed with its parent section's anchor. Links therefore survive renumbering; keep
+labels and heading text stable. When a heading must be renamed or given a \label, add
+its old anchor to OLD_ANCHORS in site/build_site.py so published links keep working.
 
 GitHub's file viewer cannot
 display analysis_training_runs_final.pdf (3.9 MB); the file is valid, so open it from
@@ -26,8 +29,7 @@ the website or download it.
 
 paper.pdf is the main report with curated appendices containing the saved
 notebook plots, results, and analysis, including negative findings. The
-main text and references occupy 25 pages (appendices start on page 26),
-well over the instructor's eight-page report limit.
+main text and references occupy 24 pages (appendices start on page 25).
 paper.tex, paper_appendices.tex, the main-text PNG figures, and
 notebook_figures/ are its source materials. Compile from this directory with
 pdflatex paper.tex twice; compilation does not execute notebook cells.
@@ -60,12 +62,14 @@ are pinned to commit 313e8994e0f13c79a6bb36bc4ead74ced1872ea3.
 
 Follow-up experiments (December 2026)
 -------------------------------------
-After the review, seven new experiments were run. They are reported in paper.pdf,
-Section 6 "Follow-up Diagnostics" and Appendix "Follow-up Experiment Configurations"
-(source: paper_followup.tex, figures in followup_figures/), and in the notebook's
-section "Follow-up experiments (December 2026)", inserted after "Final
-Considerations". The notebook section's cells only read saved results and are safe
-to run. Its source is ../../diagnostics/build_notebook_section.py.
+Seven experiments test whether the adaptive pilot lost because of the adaptive rule or
+because of its implementation. They are reported in paper.pdf, Section 6 "Retests at
+Muon's Step Scale and Diagnostics of the Adaptive Pilot" and Appendix G "Configurations
+of the Diagnostic and Follow-up Experiments" (source: paper_followup.tex, figures in
+followup_figures/), and in the notebook's section "Follow-up experiments (December
+2026)", inserted after "Final Considerations". The notebook section's cells only read
+saved results and are safe to run. Its source is
+../../diagnostics/build_notebook_section.py.
 
 - LR-tuned pilot, six-layer model: Muon vs. linear alpha=0.25 with Muon's update scale.
   Code and results in ../../pilot/.
@@ -106,26 +110,26 @@ results). Code, raw logs and analysis: ../../rebuild/ (README.md, RESULTS.md).
 
 Muon variants beyond LLM training (December 2026)
 -------------------------------------------------
-At the instructor's request, LR-tuned Muon was compared with four variants (rms1, linear
-interpolation alpha=0.25, the rebuilt adaptive optimizer, NorMuon) and each task's usual
-SGD/AdamW baseline on nine non-LLM tasks: CIFAR-10 (airbench), ImageNet 64x64
-(ResNet-18), ViT-B/16 full fine-tuning on CUB-200 and FGVC-Aircraft, ViT-L/16 LoRA on
-three VTAB-1k tasks, CIFAR-100 distillation and YearPredictionMSD regression. Learning
-rates were tuned on validation splits; held-out seeds were scored on the test sets with
-paired 95% intervals. Answer: no variant beat tuned Muon on any task; the adaptive
-optimizer lost on all three tasks it ran. Section 8.1 (#sec:beyond-tasks) states each
-task formally, before the results in Section 8.2 (#sec:beyond-results): data, model,
-loss, which parameters each arm trains, and metric; the same formulation is in the
-notebook section and SUMMARY.md. Reported in paper.pdf, Section 8 (source
-paper_beyond.tex, table beyond_table.tex and figure followup_figures/beyond_gains.png,
-both made by ../../beyond_llm/paper_assets.py), and in the notebook section "Muon
-variants beyond LLM training (December 2026)", inserted after the rebuild section
-(source: ../../beyond_llm/build_notebook_section.py; its cells only read saved results).
-Code, results and logs: ../../beyond_llm/ (README.md, RESULTS.md, results/run1/).
-Commits on branch beyond-llm: code d683382, 2d38e0b, 25da66d; fixes 0471f81
-(distillation teacher load), 1d4c999 (CIFAR-10 fp32 loss); results 197c9d3, f8165f5,
-62c1b5f, 31f8976, 8057d6e.
+To test whether the language-model conclusions generalize, LR-tuned Muon was compared
+with four variants (rms1, linear interpolation alpha=0.25, the rebuilt adaptive
+optimizer, NorMuon) and each task's usual SGD/AdamW baseline on nine non-LLM tasks:
+CIFAR-10 (airbench), ImageNet 64x64 (ResNet-18), ViT-B/16 full fine-tuning on CUB-200
+and FGVC-Aircraft, ViT-L/16 LoRA on three VTAB-1k tasks, CIFAR-100 distillation and
+YearPredictionMSD regression. Learning rates were tuned on validation splits; held-out
+seeds were scored on the test sets with paired 95% intervals. Answer: no variant beat
+tuned Muon on any task; the adaptive optimizer lost on all three tasks it ran. Section
+8.1 (#sec:beyond-tasks) states each task formally, before the results in Section 8.2
+(#sec:beyond-results): data, model, loss, which parameters each arm trains, and metric;
+the same formulation is in the notebook section and SUMMARY.md. Reported in paper.pdf,
+Section 8 (source paper_beyond.tex, table beyond_table.tex and figure
+followup_figures/beyond_gains.png, both made by ../../beyond_llm/paper_assets.py), and
+in the notebook section "Muon variants beyond LLM training (December 2026)", inserted
+after the rebuild section (source: ../../beyond_llm/build_notebook_section.py; its cells
+only read saved results). Code, results and logs: ../../beyond_llm/ (README.md,
+RESULTS.md, results/run1/). Commits on branch beyond-llm: code d683382, 2d38e0b,
+25da66d; fixes 0471f81 (distillation teacher load), 1d4c999 (CIFAR-10 fp32 loss);
+results 197c9d3, f8165f5, 62c1b5f, 31f8976, 8057d6e.
 
-paper.pdf now runs longer than before because of the new sections. Rebuild with
+Rebuild paper.pdf with
 pdflatex paper.tex (twice). analysis_training_runs_final.pdf was regenerated with
 jupyter nbconvert --to pdf without executing any archived cell.

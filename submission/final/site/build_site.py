@@ -13,6 +13,7 @@ Usage: python submission/final/site/build_site.py
 """
 import base64
 import html
+import itertools
 import json
 import posixpath
 import re
@@ -153,6 +154,28 @@ def build_tree(items):
     return root
 
 
+# Anchors that were published before a heading was renamed or given a \label: new anchor ->
+# old anchors. Each old anchor stays reachable as a hidden target at the renamed heading.
+# Sections (rendered by render_tree, any page) and report \paragraph headings both qualify.
+OLD_ANCHORS = {
+    # report (index.html) sections
+    "contributions-and-organization": ["summary"],
+    "sec:lrpilot": ["lr-tuned-pilot-linear-interpolation-versus-muon"],
+    "sec:background": ["project-description", "background-and-research-questions"],
+    "sec:methods": ["methods"],
+    "models-and-optimizers": ["models-and-optimizer-revisions"],
+    "sec:results": ["results"],
+    "what-the-diagnostics-support": ["what-the-new-evidence-supports"],
+    "sec:limitations": ["limitations-and-reproducibility"],
+    "sec:conclusion": ["conclusion"],
+    # report \paragraph headings (pandoc ids)
+    "where-could-a-variant-help": ["where-might-a-variation-work-better"],
+    "limitations.": ["incidents-and-limitations."],
+    # summary.html sections
+    "diagnosing-the-adaptive-pilot": ["follow-up-diagnostics-december-2026"],
+}
+
+
 def render_tree(node, titles_html, used, depth=0, parent=""):
     """Render sections as nested <details>; returns (html, toc_html)."""
     body = "".join(node["body"])
@@ -166,12 +189,16 @@ def render_tree(node, titles_html, used, depth=0, parent=""):
         else:
             anchor = slug(child["title"], used, parent)
         label = html.escape(plain_text(child["title"]), quote=True)
+        aliases = OLD_ANCHORS.get(anchor, [])
+        check(not used.intersection(aliases), f"old anchor of {anchor} collides with another anchor")
+        used.update(aliases)
+        alias_html = "".join(f'<span id="{a}" class="old-anchor"></span>' for a in aliases)
         inner, inner_toc = render_tree(child, titles_html, used, depth + 1, anchor)
         tag = f"h{min(depth + 2, 6)}"
         html_parts.append(
             f'<details class="sec lvl{depth}" open id="{anchor}"><summary><{tag}>{title_html}</{tag}>'
             f'<a class="sec-link" href="#{anchor}" title="Copy link to this section" aria-label="Copy link to section: {label}">&#128279;</a></summary>'
-            f'<div class="sec-body">{inner}</div></details>')
+            f'<div class="sec-body">{alias_html}{inner}</div></details>')
         sub = f"<ul>{inner_toc}</ul>" if inner_toc and depth < 2 else ""
         toc_parts.append(f'<li><a href="#{anchor}">{title_html}</a>{sub}</li>')
     return "".join(html_parts), "".join(toc_parts)
@@ -367,10 +394,23 @@ def embed_images(text):
 
 def build_report():
     labels, cites, toc, figures, tables = aux_data()
-    out = subprocess.run(["pandoc", "--from", "latex", "--to", "html5", "--mathml", "--standalone"],
+    out = subprocess.run(["pandoc", "--from", "latex", "--to", "html5", "--mathml", "--standalone",
+                          # footnotes right after the paragraph that cites them, not at the very end
+                          "--reference-location=block"],
                          input=report_latex(), capture_output=True, text=True, check=True,
                          cwd=FINAL).stdout
     body = out[out.index("<body>") + 6: out.rindex("</body>")]
+    # one footnote block per paragraph: give each block its own id (pandoc repeats id="footnotes")
+    blocks = itertools.count(1)
+    body = re.sub(r'<aside id="footnotes"', lambda m: f'<aside id="footnotes-{next(blocks)}"', body)
+    check('id="footnotes"' not in body, "footnote block ids not renumbered")
+    # old anchors of renamed \paragraph headings (sections get theirs in render_tree)
+    for new, olds in OLD_ANCHORS.items():
+        heading = re.search(rf'<h([4-6]) id="{re.escape(new)}"', body)
+        if heading:
+            check(not any(f'id="{a}"' in body for a in olds), f"old anchor of {new} collides")
+            spans = "".join(f'<span id="{a}" class="old-anchor"></span>' for a in olds)
+            body = body[:heading.start()] + spans + body[heading.start():]
 
     # cross-references and citations, numbered as in paper.pdf
     def ref(m):

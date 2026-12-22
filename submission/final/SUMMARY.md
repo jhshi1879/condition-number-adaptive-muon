@@ -72,7 +72,7 @@ Five seeds per comparison. Each row has its own reference, so the rows are not a
 These baselines rescaled updates to Frobenius norm √min(m,n) without Muon's √max(m,n) factor,
 which is the confound tested next.
 
-### 3. Follow-up diagnostics (December 2026, report Section 6)
+### 3. Diagnosing the adaptive pilot (report Section 6)
 
 | experiment | what was run | result |
 |---|---|---|
@@ -81,7 +81,7 @@ which is the confound tested next.
 | Exp 1: is fixed α=1 Muon? (124M) | 500-step runs on an H100 | No: 4.868 vs Muon's 3.975. With Muon's momentum and scale added: 4.138. The step is 25–50× smaller on synthetic matrices. |
 | Exp 2: κ̂ and polynomial vs exact SVD | exact SVD of all 72 blocks every 250 steps | κ̂ underestimates the 95/5 singular-value ratio about 6.5× (median 29 vs 187), so α ≈ 0.31 instead of 0.56. The polynomial's error at those α is 4%. |
 | Exp 3: per-layer κ̂ and α | all 72 blocks every 25 steps | α stays in [0.06, 0.46] and drifts down. It can never exceed 0.457 for these shapes. |
-| Exp 4: matched 1,800-step warmdown (124M) | adaptive with Muon's warmdown, 6,200 steps | Incomplete: an automatic cost guard stopped it at about step 4,850. Before any warmdown the gap to Muon was already 0.39 of the final 0.40, so the warmdown explains little. |
+| Exp 4: matched 1,800-step warmdown (124M) | adaptive with Muon's warmdown, 6,200 steps | Incomplete: an automatic time limit ended it at about step 4,850. Before any warmdown the gap to Muon was already 0.39 of the final 0.40, so the warmdown explains little. |
 
 ### 4. Partial whitening at starved step sizes (6-layer, report Section 6.7)
 

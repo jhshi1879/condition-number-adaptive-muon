@@ -1,23 +1,29 @@
-% Follow-up diagnostics (December 2026). Numbers come from
+% Diagnostics of the adaptive pilot (December 2026). Numbers come from
 % diagnostics/results/summary.json, pilot/results/run1/summary.json and
 % pilot/results/adaptive/summary.json.
-\section{Follow-up Diagnostics (December 2026)}
+\section{Retests at Muon's Step Scale and Diagnostics of the Adaptive Pilot}
 \label{sec:followup}
-After the instructor's review we ran six new experiments (two LR-tuned pilots and Experiments 1--4), plus the
-starved-step test in Section~\ref{sec:starved}, to test the
-confounds listed above. All code, logs and analysis scripts are in the
-repository (\texttt{pilot/} and \texttt{diagnostics/}, branch
-\texttt{adaptive-diagnostics}; code at commits \texttt{3373d51} and
-\texttt{b85a241}, offline checks at \texttt{c8faad3}, Experiment~1 results at
-\texttt{8ffbbf2}, Experiment~2--4 results at \texttt{501fb4c}; the pilot is at
-\texttt{cd73bd2} and \texttt{7d9dc4f}; the adaptive-$\alpha$ pilot is on branch
-\texttt{pilot-linear-interp-lr-tuned}, code \texttt{f9656b3} and \texttt{75129e4}, results \texttt{8839ba9}). Table~\ref{tab:followup} summarizes them, and
+The comparisons above leave two questions open. The fixed transforms were compared
+with references that lacked Muon's step scale, and the adaptive pilot may have lost
+because of the adaptive rule or because of how it was implemented: its step size,
+momentum, schedule, condition-number estimator and polynomial all differ from Muon's.
+Six experiments separate these factors (two LR-tuned retests at Muon's step scale and
+Experiments 1--4),
+and Section~\ref{sec:starved} adds a test of partial whitening at small step
+sizes.\footnote{Code, logs and analysis scripts: \texttt{pilot/} and
+\texttt{diagnostics/} (branch \texttt{adaptive-diagnostics}; code \texttt{3373d51},
+\texttt{b85a241}; offline checks \texttt{c8faad3}; Experiment~1 results
+\texttt{8ffbbf2}; Experiment~2--4 results \texttt{501fb4c}; pilot \texttt{cd73bd2},
+\texttt{7d9dc4f}; adaptive-$\alpha$ pilot on branch
+\texttt{pilot-linear-interp-lr-tuned}, code \texttt{f9656b3}, \texttt{75129e4}, results
+\texttt{8839ba9}).} Table~\ref{tab:followup} summarizes them, and
 Appendix~\ref{app:followup} gives their configurations.
 
 \begin{table}[H]
 \centering\small
-\caption{New experiments. ``Muon'' is \texttt{train\_gpt2.py}'s
-Newton--Schulz Muon with its $\sqrt{\max(m,n)}$ step scale.}
+\caption{Diagnostic experiments. ``Muon'' is \texttt{train\_gpt2.py}'s
+Newton--Schulz Muon with its $\sqrt{\max(m,n)}$ step scale; in the two LR-tuned
+retests it is the unit-RMS $\alpha=1$ arm described in Section~\ref{sec:lrpilot}.}
 \label{tab:followup}
 \begin{tabular}{@{}p{0.20\linewidth}p{0.44\linewidth}p{0.29\linewidth}@{}}
 \toprule
@@ -44,20 +50,24 @@ steps of the run in 4. & $\alpha\in[0.06,0.46]$ in every block, drifting down; i
 \end{table}
 
 \subsection{LR-tuned pilot: linear interpolation versus Muon}
+\label{sec:lrpilot}
 The exact-SVD spectral experiments rescaled every block to Frobenius norm
 $\sqrt{r}$ but never applied Muon's $\sqrt{\max(m,n)}$ factor. At the same
 learning rate their steps were therefore 20--40$\times$ smaller than Muon's.
 We reran the most promising candidate, linear interpolation
 $(1-\alpha)M/\|M\|_F+\alpha\,\mathrm{NS}(M)$ with $\alpha=0.25$, using Muon's
 update scale and Newton--Schulz, against Muon ($\alpha=1$). Each method had its
-own tuned learning rate.
+own tuned learning rate. In both LR-tuned retests, ``Muon'' is this $\alpha=1$ arm:
+Muon's momentum, Newton--Schulz output and $\sqrt{\max(m,n)}$ scale, with the update
+renormalized to unit RMS (the rms1 arm of Section~\ref{sec:starved}), so it differs
+from \texttt{train\_gpt2.py}'s Muon only in update norm.
 Muon's best rate was $7.2\times10^{-4}$, with mean grid loss 4.206; the candidate's
 was $3.6\times10^{-4}$, with mean 4.260. On held-out seeds 3--5 the losses were 4.206,
 4.204 and 4.197 for Muon and 4.248, 4.250 and 4.265 for the candidate. The paired
 difference was $+0.0523$ (95\% $t$-interval $[+0.0174,+0.0871]$, $n=3$), and step
-times were equal (1,632 vs.\ 1,635\,ms). Properly scaled Muon reaches 4.20
+times were equal (1,632 vs.\ 1,635\,ms). Muon with its standard step scale reaches 4.20
 at 500 steps, whereas the earlier unscaled baseline reached only 5.44. The
-earlier $-0.19$ advantage is therefore largely explained by the missing step
+earlier $-0.19$ advantage is therefore consistent with the missing step
 scale, although the backend (Newton--Schulz instead of exact SVD) and seeds
 also changed. Only linear $\alpha=0.25$ was retested; the power transforms
 were not. Partial
@@ -116,7 +126,7 @@ warmdown) under three optimizers (Figure~\ref{fig:exp1}).
 Vanilla Muon reached validation loss \textbf{3.975}. The adaptive code at
 $\alpha=1$ as recorded reached \textbf{4.868}. With Muon's Nesterov momentum and
 step scale it reached \textbf{4.138}. The step-scale and momentum differences
-explain most of the 0.89 gap. The remaining 0.16 is most likely due to the polynomial
+explain most of the 0.89 gap. The remaining 0.16 may be due to the polynomial
 (no run isolated it), which is not a polar map and whose smaller output norm
 shrinks the step about 2.7$\times$ (median $\|P\|_F/\sqrt r=0.38$). Every earlier comparison of the
 adaptive optimizer with Muon therefore mixed the adaptive rule with an
@@ -187,7 +197,7 @@ highest (mean 0.38) and MLP output projections lowest (mean 0.25, minimum
 (mean $\alpha$ after step 1,000: about 0.26--0.27 in layers 5--10, lowest 0.256 in
 layer 7, vs.\ 0.33 and 0.37 in layers 0 and 11). In other words, the adaptive optimizer spent the whole run much
 closer to normalized momentum than to Muon. Combined with steps much smaller than Muon's
-(25--50$\times$ on synthetic matrices), this explains its slow progress from the first hundred
+(25--50$\times$ on synthetic matrices), this is consistent with its slow progress from the first hundred
 steps on (Figure~\ref{fig:speedruns}).
 
 \begin{figure}[H]
@@ -213,10 +223,9 @@ $m_4/m_2^2\le r$.}
 
 \subsection{Experiment 4: matched warmdown}
 We reran the recorded adaptive optimizer for 6,200 steps with Muon's
-1,800-step warmdown, changing nothing else. The run stopped at about step
-4,850 because of an automatic pod stop set as a cost guard. Its disk was lost,
-so only logs through step 4,125 survive (validation) and through step 4,250 (diagnostics).
-We did not repeat it. The warmdown starts at step 4,400, so this run does not
+1,800-step warmdown, changing nothing else. An automatic time limit ended the run
+at about step 4,850, and only logs through step 4,125 (validation) and step 4,250
+(diagnostics) were saved; the run was not repeated. The warmdown starts at step 4,400, so this run does not
 directly measure the warmdown's effect. Up to step 4,125 it tracks the recorded
 warmdown-10 run within 0.005 from step 2,000 on (3.8178 vs.\ 3.8206 at step
 4,125), which confirms the setups match.
@@ -226,10 +235,10 @@ before either schedule starts to decay, the recorded adaptive run is at
 3.8044 and Muon at 3.4152. That gap of 0.389 is already 96\% of the final 0.405
 gap (3.6825 vs.\ 3.2776). Muon's entire 1,800-step warmdown phase lowered its
 loss by 0.138; the adaptive run improved by 0.122 over the same steps without
-a warmdown. Even if a matched warmdown added Muon's full 0.138 on top of
-that, which overstates it, the adaptive run would end near 3.54. That is still
-8\% above Muon. The schedule mismatch is therefore a minor part of the 12\% gap. The
-main causes are those identified in Experiments 1--3.
+a warmdown. Under the generous assumption that a matched warmdown adds Muon's full 0.138 on
+top of that, the adaptive run would end near 3.54, still 8\% above Muon. The
+schedule mismatch is therefore a minor part of the 12\% gap; the rest must come from
+other differences, such as those examined in Experiments 1--3.
 
 \begin{figure}[H]
 \centering
@@ -243,7 +252,7 @@ dashed curve is the incomplete matched-warmdown run.}
 \end{figure}
 
 
-\subsection{What the new evidence supports}
+\subsection{What the diagnostics support}
 Fixed $\alpha=1$ does not reproduce Muon in this code base, so the earlier
 124M comparisons tested an implementation, not the idea of adapting the
 degree of orthogonalization. The adaptive rule's own failure has three parts.

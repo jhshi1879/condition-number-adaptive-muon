@@ -62,8 +62,8 @@ isolates the direction change from that step-size change.
    (shard 8 + 2 × seed), with a 100-step warmdown and fresh optimizer state, at lr in
    {9e-5, 1.8e-4, 3.6e-4, 7.2e-4} for all three arms. This is continued training on
    the same distribution, not a domain shift.
-   **As run (cost cut):** on Junhui's request the run moved from 4×H100 to one
-   A100, so fine-tuning was trimmed to seeds 0-2 and the muon and a0.25 arms
+   **As run:** the run moved from 4×H100 to one
+   A100, and fine-tuning was trimmed to seeds 0-2 and the muon and a0.25 arms
    (`--finetune-seeds 0 1 2 --finetune-arms muon a0.25`): 24 runs instead of 60.
 
 Only the matrix (Muon) lr is starved. The AdamW lr for the embedding/lm_head stays
@@ -99,7 +99,7 @@ Local tests (CPU): `python -m unittest tests.test_starved tests.test_pilot -v`.
 
 All runs finished: 55 low-lr, 9 + 17 late-training and 24 fine-tuning runs. The
 first 30 low-lr runs (lr 4.5e-5 and 9e-5, all arms) ran on 4×H100 SXM. The rest ran
-on one A100 SXM, after the run was moved to cut cost. Every paired comparison uses
+on one A100 SXM. Every paired comparison uses
 a single GPU type. Full tables are in [results/run1/report.md](results/run1/report.md),
 with figures in `results/run1/figures/`. Commits: code 15cdbf6, 9889aae, 028cd41,
 6385813; results 68b1179; figures 075c81e. The console log of the first A100

@@ -20,101 +20,99 @@ An Exploratory Study of Language-Model Training}
 \maketitle
 
 \begin{abstract}
-Muon orthogonalizes matrix updates, motivating the question of whether
-preserving or modifying their singular-value spectrum can improve language
-model training.  We summarize previously recorded experiments on FineWeb10B
-and add follow-up experiments (Sections~\ref{sec:followup} and~\ref{sec:rebuild}).  In an initial 124M-parameter GPT experiment,
-condition-number-adaptive Muon ended at validation loss 3.7021 versus 3.2776
-for Muon and used 18.2\% more logged time per step; potentially differing schedules and
-single runs preclude a causal attribution.  In separate six-layer GPT trials,
-five paired seeds at 100 and 500 steps gave lower validation loss for several
-fixed transforms relative to their own baselines.  For power
-$\alpha=0.9375$, the mean candidate-minus-baseline difference changed from
-$+0.000565$ at 100 steps to $-0.040974$ at 500.  Because baselines and
-implementations differ across experiment families, these findings do not
-establish superiority to a common practical Muon or AdamW baseline.
-The follow-up diagnostics explain the adaptive result. At fixed $\alpha=1$ the
-adaptive code is not Muon (500-step loss 4.868 vs.\ 3.975), and adding Muon's momentum and step scale closes
-most of that gap (4.138). Its moment estimator
-underestimates the 95/5 percentile singular-value ratio about $6.5\times$ and caps $\alpha$ at 0.457,
-so in practice $\alpha\approx0.3$. Its polynomial is accurate at those
-exponents. The 10-step warmdown explains at most a small part of the gap. With
-Muon's step scale and tuned learning rates, Muon also beat the best fixed
-transform (linear $\alpha=0.25$) by 0.052 and the original adaptive rule by
-0.373 (95\% CI [0.342, 0.405]) in the six-layer model. Partial
-whitening helped only when the learning rate was well below its optimum, mostly by
-enlarging the step; at tuned rates Muon won at low rates, late in training and in fine-tuning.
-Rebuilt so that $\alpha=1$ is exactly Muon, with an exact condition number and
-transform, the adaptive optimizer still lost to LR-tuned Muon by 0.435
-(95\% CI [0.390, 0.479]) at 500 steps on the 124M model.
-On nine non-LLM tasks (image classification from scratch, full and LoRA
-fine-tuning of vision transformers, distillation and regression), no Muon
-variant beat LR-tuned Muon; the adaptive optimizer lost on every task it ran.
+Muon orthogonalizes each matrix update, setting all of its singular values to one.
+We ask whether adapting or partially undoing this flattening, per matrix and
+according to its condition number, improves training. In a 124M-parameter GPT
+pilot on FineWeb10B, condition-number-adaptive Muon reached validation loss
+3.7021 against Muon's 3.2776 in single, schedule-mismatched runs. Diagnostic
+experiments identify several implementation confounds: at fixed $\alpha=1$ the
+adaptive code is not Muon (500-step loss 4.868 vs.\ 3.975), its steps are much
+smaller than Muon's, and its moment-based condition-number estimate is biased low
+and caps the exponent at $\alpha\le0.457$. Removing these confounds does not rescue
+the adaptive rule. With Muon's momentum, step scale and a tuned learning rate, the original
+adaptive rule lost to a tuned Muon baseline by 0.373 (95\% CI [0.342, 0.405]) in a six-layer
+GPT, and an adaptive optimizer rebuilt so that $\alpha=1$ is exactly Muon, with an
+exact condition number, lost by 0.435 ([0.390, 0.479]) at 124M parameters and 500
+steps. The one fixed transform retested under this control, linear interpolation with
+$\alpha=0.25$ (which beat its own reference in earlier paired comparisons), lost to
+tuned Muon by 0.052; the other transforms were not retested. Partial whitening helped
+only at learning rates below the optimum, mostly by enlarging the step. On nine non-LLM
+tasks (image classification, full and LoRA fine-tuning of vision transformers,
+distillation and regression), no variant beat LR-tuned Muon. We find no evidence
+that adapting the degree of orthogonalization improves on Muon at these scales.
 \end{abstract}
 
 \section{Overview}
-This project studies how a matrix optimizer's update spectrum relates to
-language-model validation loss.  The original condition-number-adaptive
-proposal did not outperform the recorded Muon run, and the analysis shifted
-to fixed spectral transformations in a smaller, controlled testbed.  The
-strongest supported conclusion is conditional: several selected transforms
-improved on their \emph{own} matched-seed reference at short budgets, but
-baseline differences and limited tuning prevent an overall optimizer
-ranking.  Follow-up diagnostics (Section~\ref{sec:followup}) show that the
-adaptive pilot lacked Muon's step scale, and that tuned Muon beats linear
-interpolation ($\alpha=0.25$), the one fixed transform retested with that
-scale; the power transforms were not retested. Given that scale and its own
-tuned learning rate, the original adaptive rule loses to Muon by 0.37 in the
-six-layer model. Partial whitening offers no
-starved-step niche (Section~\ref{sec:starved}), and an adaptive optimizer rebuilt on
-Muon's own update path still loses to tuned Muon (Section~\ref{sec:rebuild}).
-Outside language modelling, on nine vision, distillation and regression tasks,
-no variant beats tuned Muon either (Section~\ref{sec:beyond}).
+We study how the singular-value spectrum of a matrix optimizer's update relates to
+validation loss. The original proposal, condition-number-adaptive Muon, did not
+outperform Muon in a 124M-parameter pilot, so we turned to fixed spectral
+transforms in a smaller, controlled testbed. Several selected transforms improved
+on their \emph{own} matched-seed reference at short budgets, but those references
+lacked Muon's step scale. Diagnostic experiments (Section~\ref{sec:followup}) show
+that the adaptive pilot also lacked that scale, and that tuned Muon beats linear
+interpolation ($\alpha=0.25$), the one fixed transform retested with it; the power
+transforms were not retested. Given the same scale and its own tuned learning
+rate, the original adaptive rule loses to Muon by 0.37 in the six-layer model.
+Partial whitening helps only below the tuned learning rate and loses to Muon once
+Muon's rate is tuned (Section~\ref{sec:starved}). An adaptive optimizer rebuilt on
+Muon's own update path still loses to tuned Muon (Section~\ref{sec:rebuild}), and on
+nine vision, distillation and regression tasks no variant beats tuned Muon
+(Section~\ref{sec:beyond}).
 
-\section{Summary}
-We revisit an adaptive optimizer pilot and existing fixed-transform screening
-and confirmation results.  We compare paired validation-loss differences at
-100 and 500 steps, describe the dataset and model revisions, and distinguish
-these controlled small-model comparisons from unpaired 124M-parameter
-speedruns.  Our recommendation is to treat fixed transforms as candidates for
-further study, not established replacements for Muon or AdamW.
-Section~\ref{sec:followup} reports the new LR-tuned pilots (linear interpolation
-and the original adaptive rule, each against Muon) and the four
-diagnostic experiments requested in review: a fixed-$\alpha=1$ equivalence
-check, exact-SVD validation of the estimator and polynomial, per-layer
-$\widehat\kappa$/$\alpha$ logging and a matched-warmdown rerun, plus a starved-step
-test of partial whitening (Section~\ref{sec:starved}). Section~\ref{sec:rebuild} rebuilds the
-adaptive optimizer on Muon's update path and compares it with LR-tuned Muon.
-Section~\ref{sec:beyond} compares Muon and four variants on nine non-LLM tasks.
-The appendices present the saved plots, results, and analysis extracted from
-the process notebook, including exploratory comparisons and negative results.
+\section{Contributions and Organization}
+\begin{itemize}
+\item Paired, multi-seed comparisons of fixed spectral transforms (linear
+  interpolation, clipping, selective flattening, low-rank orthogonalization and
+  fractional powers) against their own references at two budgets
+  (Section~\ref{sec:results}).
+\item Diagnostics of the adaptive pilot (a fixed-$\alpha=1$ equivalence check,
+  exact-SVD validation of the estimator and polynomial, per-layer
+  $\widehat\kappa$/$\alpha$ logging and a matched-warmdown rerun) and LR-tuned retests
+  of linear interpolation and the adaptive rule at Muon's step scale
+  (Section~\ref{sec:followup}), plus a test of partial whitening at below-optimal
+  learning rates (Section~\ref{sec:starved}).
+\item A rebuilt adaptive optimizer on Muon's update path, with an exact condition
+  number, compared with LR-tuned Muon at 124M parameters (Section~\ref{sec:rebuild}).
+\item A comparison of Muon and four variants on nine non-LLM tasks, with formal task
+  definitions (Section~\ref{sec:beyond}).
+\end{itemize}
+Section~\ref{sec:background} states the research questions and data,
+Section~\ref{sec:methods} the models, optimizers and statistics, and
+Sections~\ref{sec:limitations} and~\ref{sec:conclusion} the limitations and
+conclusions. The appendices give the saved plots, results and analyses from the
+accompanying notebook, including exploratory comparisons and negative results.
 
-\section{Project Description}
+\section{Background and Research Questions}
+\label{sec:background}
 \subsection{Motivation and aims}
 Muon applies an approximate polar transformation to momentum matrices for
 hidden-layer updates~\cite{muon,higham-polar}; AdamW is a widely used adaptive
-baseline~\cite{adamw}.  The project initially asked whether the degree of
+baseline~\cite{adamw}.  The first question was whether the degree of
 orthogonalization could adapt to an estimated condition number while retaining
-competitive throughput.  After an unfavorable, confounded pilot, the final
-question became: \emph{for a small GPT trained on FineWeb10B, do selected
-fixed spectral transforms change validation loss relative to their
-experiment-specific reference at a fixed training budget?}
-
-The revised hypothesis is that, in this training setting, the effect of
-spectral modification on held-out loss may vary with the transformation
-and training budget; partial flattening is not uniformly beneficial.  This
-hypothesis is motivated by the observed positive and negative differences,
-including the power-$\alpha=0.9375$ reversal, and is therefore a
-\emph{post hoc} interpretation requiring independent validation.  It does
-not assert that the adaptive rule improves Muon or explain its pilot result.
+competitive throughput.  Because the pilot that tested it was unfavorable and
+confounded, the controlled experiments use a small GPT trained on FineWeb10B and
+address four research questions:
+\begin{itemize}
+\item RQ1: Do selected fixed spectral transforms lower validation loss relative to
+  their own reference at a fixed budget (Section~\ref{sec:results})?
+\item RQ2: Why did the adaptive pilot lose, and does the adaptive rule lose to Muon
+  once step size, momentum and learning rate are matched
+  (Sections~\ref{sec:followup} and~\ref{sec:rebuild})?
+\item RQ3: Does partial whitening help when the learning rate is below its optimum
+  (Section~\ref{sec:starved})?
+\item RQ4: Do the conclusions hold on non-language tasks (Section~\ref{sec:beyond})?
+\end{itemize}
+The observation that the effect of a transform may depend on the training budget
+(for example the power-$\alpha=0.9375$ reversal between 100 and 500 steps) is a
+\emph{post hoc} interpretation that requires independent validation.
 For each original paired comparison, the null was zero mean
 candidate-minus-baseline loss and the directional research alternative was
 lower candidate loss; the reported intervals are two-sided.  No formal
 interaction test establishes that effects differ between budgets.
 
-Additional aims are to document which conclusions the existing runs cannot
+A further aim is to state which conclusions the existing runs cannot
 support.  Prior work motivating the study includes the Muon implementation
-and the spectral-dynamics discussion in the process notebook~\cite{muon,spectral}.
+and an analysis of Muon's spectral dynamics~\cite{muon,spectral}.
 Bernstein derives Muon's polar update from an operator-norm
 perspective~\cite{bernstein}.  Shumaylov et al.\ study alternative update
 spectra and emphasize the role of step-size tuning~\cite{alternative-spectra},
@@ -155,7 +153,8 @@ numerical rank 382 of 384 under the recorded tolerance.  These are
 document-embedding statistics, not momentum-matrix condition numbers.
 
 \section{Methods}
-\subsection{Models and optimizer revisions}
+\label{sec:methods}
+\subsection{Models and optimizers}
 The original pilot used a 124M-parameter, 12-layer GPT-style decoder in the
 NanoGPT benchmark setting~\cite{modded,nanogpt}.  The
 adaptive implementation estimated a condition-number proxy from spectral
@@ -168,7 +167,7 @@ per-layer $\alpha$ and $\widehat\kappa$; Section~\ref{sec:followup} does
 both. It also shows that $\alpha=1$, a polar transform in the ideal formula,
 does not reproduce practical Muon in this implementation.
 
-The revision uses a six-layer, six-head GPT of width 384 and sequence length
+The fixed-transform experiments use a six-layer, six-head GPT of width 384 and sequence length
 1,024.  For a Frobenius-normalized momentum block
 $M=U\operatorname{diag}(\sigma)V^\top$, the exact-SVD studies considered:
 linear interpolation $(1-\alpha)\sigma_i+\alpha$ on active directions;
@@ -348,6 +347,7 @@ reported comparisons, not selection over earlier searches on the same
 validation shard~\cite{selection-bias}.
 
 \section{Results}
+\label{sec:results}
 \subsection{Original adaptive pilot}
 The notebook's initial single-run results were 3.2790 for AdamW after 9,536
 steps, 3.2776 for Muon after 6,200, and 3.7021 for adaptive Muon after
@@ -450,8 +450,8 @@ matched 124M comparison of the fixed candidates with AdamW or practical
 Newton--Schulz Muon.
 Appendix~\ref{app:speedruns} retains the recorded trajectories and diagnostic
 plots, including the less favorable adaptive and fixed-power runs, and
-Figure~\ref{fig:speedruns} plots every 124M run together. No variant beat
-AdamW. Muon matched AdamW's final loss (3.2789 vs.\ 3.2790) with 35\% fewer
+Figure~\ref{fig:speedruns} plots every 124M run together. In these unmatched
+speedruns, no variant reached a lower final loss than AdamW. Muon matched AdamW's final loss (3.2789 vs.\ 3.2790) with 35\% fewer
 steps and about 34\% less logged time in the paired launch.
 At the same step count the gap is larger, though the schedules are not matched: at step 6,200 AdamW's validation
 loss was about 3.431 (linearly interpolated between 3.4331 at step 6,125 and
@@ -466,6 +466,7 @@ yet begun at that point; a fair step-matched comparison would rerun AdamW with a
 \input{paper_beyond.tex}
 
 \section{Limitations and reproducibility}
+\label{sec:limitations}
 Candidates were selected in exploratory sweeps and assessed on new seeds
 but the same validation shard; results depend on that dataset, implementation,
 budget, and limited learning-rate tuning.
@@ -477,8 +478,8 @@ The notebook reports SHA-256 hashes for sources staged from a dirty working
 tree, which the result commit alone does not reconstruct.  The archive
 includes 15 hash-verified source files, but no dataset or complete runtime
 environment.  Hardware nondeterminism and missing shard checksums further limit
-reproducibility. The follow-up
-diagnostics' matched-warmdown run is incomplete (Section~\ref{sec:followup}).
+reproducibility. The matched-warmdown
+diagnostic run is incomplete (Section~\ref{sec:followup}).
 
 Future work could match schedules, momentum, tuning budgets, token budgets
 and seeds against AdamW and practical Muon. Section~\ref{sec:rebuild} tested adaptive
@@ -486,25 +487,29 @@ orthogonalization with Muon's step scale, an exact condition number and an expon
 that reaches $\alpha=1$; it still lost to LR-tuned Muon at 500 steps.
 
 \section{Conclusion}
+\label{sec:conclusion}
 The evidence does not support condition-number-adaptive Muon as implemented.
-Its pilot was worse, and the follow-up diagnostics point to a much
+Its pilot was worse, and the diagnostics point to a much
 smaller step (25--50$\times$ on synthetic matrices) and an estimator that caps
 $\alpha$ near 0.46 (in practice about 0.3). An incomplete matched-warmdown run
 suggests the schedule is a minor factor, and the polynomial is accurate at the
-$\alpha$ the rule selects.  Fixed spectral
-transforms show promising within-family, short-budget differences across five
-paired seeds, including an observed reversal between budgets for one power exponent.
+$\alpha$ the rule selects.  Four selected fixed transforms, and power $\alpha=0.9375$ at 500 steps, beat their
+own references at short budgets across five paired seeds (power $\alpha=0.9375$ was
+worse at 100 steps), but those
+references lacked Muon's step scale.
 Once linear interpolation used Muon's step scale and a tuned learning rate,
 LR-tuned Muon beat it by 0.052; given the same step scale and tuning, the original
 adaptive rule lost by 0.373 [0.342, 0.405]. Partial whitening helped only at starved
 learning rates, mostly by enlarging the step. Rebuilding the adaptive optimizer on Muon's own update path
 (so that $\alpha=1$ is Muon, with an exact condition number and transform) left a gap of
-$+0.435$ [$+0.390$, $+0.479$] to LR-tuned Muon at 500 steps, so the gap is attributable to the idea as implemented.
+$+0.435$ [$+0.390$, $+0.479$] to LR-tuned Muon at 500 steps. This gap is not explained by the
+confounds identified in Section~\ref{sec:followup}; it reflects the rule as specified
+($\kappa_0=10$, 95/5 percentile ratio) at 124M parameters and 500 steps.
 The same holds beyond language modelling: across nine image-classification, fine-tuning,
 distillation and regression tasks, no variant beat LR-tuned Muon. The adaptive optimizer
 lost on all three tasks it ran, and partial whitening's largest positive estimates (LoRA
 fine-tuning) are not significant.
-We therefore do not recommend scaling any of
+We therefore do not recommend scaling up any of
 these transforms, and we claim no optimizer advantage over Muon or AdamW.
 
 \section*{Project repository and AI assistance}
@@ -515,11 +520,10 @@ GitHub Copilot assisted in summarizing saved results, drafting and editing
 the report, selecting references, and preparing the appendices and
 submission package.  Results came from saved notebook outputs; no archived
 notebook cells were executed during preparation.  Claude Code (Anthropic)
-wrote and reviewed the follow-up code and ran the follow-up experiments on
-Runpod GPUs. It also wrote the analysis scripts and drafted
-Section~\ref{sec:followup} and Appendix~\ref{app:followup}. It also built and ran
-the non-LLM benchmarks of Section~\ref{sec:beyond}. The new notebook
-sections only read saved results.
+wrote and reviewed the code for Sections~\ref{sec:followup}--\ref{sec:beyond}, ran those
+experiments on Runpod GPUs (including the non-LLM benchmarks), wrote the analysis scripts,
+and drafted Sections~\ref{sec:followup}--\ref{sec:beyond} and Appendix~\ref{app:followup}.
+The notebook sections added for these experiments only read saved results.
 
 \begingroup
 \small

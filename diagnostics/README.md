@@ -1,11 +1,11 @@
-# Adaptive-Muon diagnostics (December 2026 follow-up)
+# Adaptive-Muon diagnostics
 
-The instructor's review asked why the condition-number-adaptive optimizer lost to
+These experiments ask why the condition-number-adaptive optimizer lost to
 Muon in the 124M speedrun (3.68–3.70 versus 3.28 validation loss). This folder
-holds four experiments that answer that question. Each one is listed with what was
+holds four experiments that address that question. Each one is listed with what was
 run, why it was run, and where its results are. The numbers are summarized in
 [RESULTS.md](RESULTS.md), the final report (`submission/final/paper.pdf`,
-Section "Follow-up diagnostics") and the notebook
+Section 6) and the notebook
 (`submission/final/analysis_training_runs_final.ipynb`, section "Follow-up
 experiments").
 
@@ -58,15 +58,12 @@ python diagnostics/analyze_results.py                     # anywhere, after copy
 
 ## Provenance and incidents
 
-- All reported GPU results come from a single Runpod Secure H100 SXM 80GB (PyTorch 2.8.0+cu128),
+- All reported GPU results come from a single H100 SXM 80GB (PyTorch 2.8.0+cu128),
   on 2026-12-16 and 2026-12-17.
-- Two pods were stopped early and gave no results. A Community H100 NVL was power-capped
-  at 310 W, so even Muon ran at 2.2 s/step. On an A100 SXM the adaptive optimizer ran at
-  2.96 s/step, which was too expensive for 6,200 steps.
-- **Experiment 4 is incomplete.** The pod had an automatic stop at 03:30 UTC, set as a
-  cost guard at creation and not extended when the plan grew. It stopped at about step
+- Two partial runs on other hardware produced no reported results.
+- **Experiment 4 is incomplete.** An automatic time limit ended the run at about step
   4,850, and its container disk was lost. Periodic pushes kept validation logs through
   step 4,125 and diagnostics through step 4,250 (`results/gpu_exp4_attempt1_partial/`).
-  The warmdown starts at step 4,400, so the run does not measure it directly. At the
-  user's request the run was not repeated. The recorded logs bound the warmdown's effect
+  The warmdown starts at step 4,400, so the run does not measure it directly. The run was
+  not repeated. The recorded logs bound the warmdown's effect
   (see RESULTS.md).

@@ -101,13 +101,20 @@ details.sec.lvl0 > summary::after, details.sec.lvl1 > summary::after { content: 
 a.sec-link.copy-failed { opacity: 1; }
 a.sec-link.copy-failed::after { content: " copy failed: link is in the address bar"; font-size: 0.8em; color: #d33; font-family: sans-serif; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* report footnotes (commit provenance), shown under the paragraph that cites them */
+aside.footnotes { font-size: 0.85em; color: #54595d; margin: 0.4em 0 1em; }
+aside.footnotes hr { display: none; }
+aside.footnotes ol { margin: 0; padding-left: 1.6em; }
+/* hidden targets that keep old section links working: clear the sticky header */
+span.old-anchor { display: block; scroll-margin-top: 110px; }
 </style></head>
 <body>
 <header class="top"><a class="site" href="index.html">Condition-number-adaptive Muon</a><nav><a class="" href="index.html">Report</a><a class="on" href="summary.html">Summary</a><a class="" href="notebook.html">Notebook</a><a class="" href="paper.pdf">Report (PDF)</a><a class="" href="analysis_training_runs_final.pdf">Notebook (PDF)</a><a class="" href="https://github.com/jhshi1879/condition-number-adaptive-muon">Repository</a></nav></header>
 <div class="layout">
 <aside class="toc"><div class="toc-head">Contents <button type="button" onclick="toggleAll()">expand / collapse all</button></div>
 <ul><li><a href="#top">(Top)</a></li><li><a href="#question-and-short-answer">Question and short answer</a></li><li><a href="#setup">Setup</a></li><li><a href="#results-in-the-order-they-were-run">Results, in the order they were run</a><ul><li><a href="#original-adaptive-pilot-124m-single-runs">1. Original adaptive pilot (124M, single runs)</a></li><li><a href="#fixed-transform-screening-and-paired-confirmation-6-layer-exact-svd">2. Fixed-transform screening and paired confirmation (6-layer, exact
-SVD)</a></li><li><a href="#follow-up-diagnostics-december-2026">3. Follow-up diagnostics (December 2026, report Section 6)</a></li><li><a href="#partial-whitening-at-starved-step-sizes-6-layer">4. Partial whitening at starved step sizes (6-layer, report Section
+SVD)</a></li><li><a href="#diagnosing-the-adaptive-pilot">3. Diagnosing the adaptive pilot (report Section 6)</a></li><li><a href="#partial-whitening-at-starved-step-sizes-6-layer">4. Partial whitening at starved step sizes (6-layer, report Section
 6.7)</a></li><li><a href="#rebuilt-adaptive-muon-on-muon-s-update-path-124m">5. Rebuilt adaptive Muon on Muon’s update path (124M, report Section
 7)</a></li><li><a href="#muon-variants-beyond-llm-training">6. Muon variants beyond LLM training (report Section 8)</a><ul><li><a href="#task-formulations">Task formulations (report Section 8.1)</a></li><li><a href="#held-out-results">Held-out results (report Section 8.2)</a></li></ul></li></ul></li><li><a href="#limitations">Limitations</a></li><li><a href="#where-things-are">Where things are</a></li></ul></aside>
 <main id="top">
@@ -255,7 +262,7 @@ rows are not a common ranking.</p>
 </table>
 <p>These baselines rescaled updates to Frobenius norm √min(m,n) without
 Muon’s √max(m,n) factor, which is the confound tested next.</p>
-</div></details><details class="sec lvl1" open id="follow-up-diagnostics-december-2026"><summary><h3>3. Follow-up diagnostics (December 2026, report Section 6)</h3><a class="sec-link" href="#follow-up-diagnostics-december-2026" title="Copy link to this section" aria-label="Copy link to section: 3. Follow-up diagnostics (December 2026, report Section 6)">&#128279;</a></summary><div class="sec-body">
+</div></details><details class="sec lvl1" open id="diagnosing-the-adaptive-pilot"><summary><h3>3. Diagnosing the adaptive pilot (report Section 6)</h3><a class="sec-link" href="#diagnosing-the-adaptive-pilot" title="Copy link to this section" aria-label="Copy link to section: 3. Diagnosing the adaptive pilot (report Section 6)">&#128279;</a></summary><div class="sec-body"><span id="follow-up-diagnostics-december-2026" class="old-anchor"></span>
 <table>
 <colgroup>
 <col style="width: 33%" />
@@ -307,7 +314,7 @@ for these shapes.</td>
 <tr class="even">
 <td>Exp 4: matched 1,800-step warmdown (124M)</td>
 <td>adaptive with Muon’s warmdown, 6,200 steps</td>
-<td>Incomplete: an automatic cost guard stopped it at about step 4,850.
+<td>Incomplete: an automatic time limit ended it at about step 4,850.
 Before any warmdown the gap to Muon was already 0.39 of the final 0.40,
 so the warmdown explains little.</td>
 </tr>

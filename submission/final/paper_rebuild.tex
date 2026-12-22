@@ -5,17 +5,17 @@
 The diagnostics in Section~\ref{sec:followup} showed that the recorded adaptive
 optimizer was not a fair test of the idea: at fixed $\alpha=1$ it was not Muon, its
 polynomial zeroed small singular values, and its $\widehat\kappa$ capped $\alpha$ at
-0.457. We therefore rebuilt it so that $\alpha=1$ \emph{is} Muon
-(\texttt{rebuild/train\_rebuilt.py}; branch \texttt{adaptive-rebuild}, code at
-\texttt{c736193} and \texttt{ce76d84}, H100 results at \texttt{9d83600}, A100 results and this section at \texttt{5f8d3cb}).
+0.457. We therefore rebuilt it so that $\alpha=1$ \emph{is} Muon.\footnote{Code:
+\texttt{rebuild/train\_rebuilt.py} (branch \texttt{adaptive-rebuild}; code \texttt{c736193},
+\texttt{ce76d84}; H100 results \texttt{9d83600}; A100 results \texttt{5f8d3cb}).}
 
 \paragraph{Method.} Muon's Nesterov momentum, compiled Newton--Schulz output $O$,
 QKV split and $\sqrt{\max(m,n)}$ step scale are unchanged. Each block's $O$ is replaced by
 $p(G)\,O\,\|O\|_F/\|p(G)\,O\|_F$, where $G$ is the block's Gram matrix scaled to spectrum
 $[0,1]$ and $p(\lambda)=\lambda^{(1-\alpha)/2}$ is computed exactly by an eigensolve. Each
 direction's gain is thus $s_{NS}(\sigma)\,(\sigma/\sigma_{\max})^{1-\alpha}$: Muon's own,
-damped on weak directions, with Muon's RMS step for every $\alpha$. $\alpha=1$ skips the
-step. The rule $\alpha=1-\ln\kappa_0/\ln\kappa$ ($\kappa_0=10$) is kept, but
+damped on weak directions, with Muon's RMS step for every $\alpha$. At $\alpha=1$ the eigensolve is
+skipped. The rule $\alpha=1-\ln\kappa_0/\ln\kappa$ ($\kappa_0=10$) is kept, but
 $\kappa=\sigma_{95\%}/\sigma_{5\%}$ now comes from an exact float64 eigensolve every 25 steps.
 On 72 saved live spectra the recorded proxy gave a median $\kappa$ of 32 against an exact 233
 (about $10\times$ too low on attention blocks, too high on the sampled MLP-input blocks). The exact transform
@@ -64,7 +64,8 @@ against the matrix learning-rate multiplier, with held-out seeds (right).}
 \label{fig:rebuild}
 \end{figure}
 
-\paragraph{Interpretation.} With implementation confounds removed, the remaining gap is attributable to the idea as implemented: per-block partial whitening chosen by condition number loses to LR-tuned Muon at this
-scale and budget. Limitations: 500 steps only; seeds vary initialization, not data order; the
+\paragraph{Interpretation.} The gap is not explained by the implementation confounds identified in
+Section~\ref{sec:followup}: per-block partial whitening chosen by this rule ($\kappa_0=10$, 95/5 percentile
+ratio) loses to LR-tuned Muon at this scale and budget. Limitations: 500 steps only; seeds vary initialization, not data order; the
 fixed-$\alpha$ result is a single run; $\kappa_0$ and the $\kappa$ definition were not tuned.
 Full details are in \texttt{rebuild/RESULTS.md}.

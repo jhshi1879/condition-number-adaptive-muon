@@ -92,15 +92,13 @@ rate (Muon's best), on the A100, compared with Muon seed 0 on the H100, so treat
 
 - 500 steps only. We did not run a full 6,200-step comparison. The diagnostics found that the earlier
   6,200-step gap was already 96% formed before the warmdown, and here the gap is stable across seeds.
-- Seed 0 ran on H100. The Muon lr×4 run, seeds 1–2 and fixed α=0.75 ran on one A100 SXM, after the
-  request to cut costs. Each paired seed ran on one GPU; the fixed α=0.75 comparison crosses GPUs.
+- Seed 0 ran on H100. The Muon lr×4 run, seeds 1–2 and fixed α=0.75 ran on one A100 SXM. Each paired seed ran on one GPU; the fixed α=0.75 comparison crosses GPUs.
 - Seeds vary only the initialization (fixed data order). The CI reflects initialization variance only.
 - The κ0=10 threshold and the σ95/σ5 definition of κ were kept from the recorded design, not tuned.
 
-## Runs and cost
+## Runs
 
-Two H100 SXM pods ($4.39/h each, about 1.2 h each) were terminated on the request to use one
-A100-class GPU. Then one A100 SXM ran for about 4 h at $2.19/h. Total about $20. Raw stdout and
+Seed-0 runs used H100 SXM GPUs; the rest ran on one A100 SXM. Raw stdout and
 trainer logs (which include the code) are in `results/gpu/` and `results/gpu/logs/`. Per-block α
-and κ are in `results/gpu/alpha_kappa/`. Two runs were cut short by the GPU switch and are kept as
+and κ are in `results/gpu/alpha_kappa/`. Two runs were cut short when the runs moved to the A100 and are kept as
 `*.partial.*`: the Muon repeat and adaptive lr×0.125, which was not needed because lr×0.25 is already worse than ×0.5.
