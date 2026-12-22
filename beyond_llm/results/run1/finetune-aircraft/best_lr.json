@@ -3,5 +3,6 @@
  "muon": 2e-05,
  "interp": 1e-05,
  "normuon": 1e-05,
- "rms1": 1e-05
+ "rms1": 1e-05,
+ "adaptive": 5e-06
 }

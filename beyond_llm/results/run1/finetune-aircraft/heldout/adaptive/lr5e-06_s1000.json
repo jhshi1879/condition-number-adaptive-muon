@@ -1,0 +1,478 @@
+{
+ "task": "finetune-aircraft",
+ "stage": "heldout",
+ "arm": "adaptive",
+ "lr": 5e-06,
+ "seed": 1000,
+ "opts": {
+  "dataset": "aircraft",
+  "model": "vit_base_patch16_224.augreg_in21k",
+  "batch_size": 64,
+  "micro_batch": null,
+  "epochs": 20,
+  "warmup_frac": 0.1,
+  "crop": 224,
+  "aux_lr": 3e-05,
+  "head_lr": 0.001,
+  "eval_every": 5,
+  "max_train": null
+ },
+ "commit": "ec2b35a",
+ "gpu": "NVIDIA GeForce RTX 5090",
+ "val": null,
+ "test": 0.8187818781878188,
+ "curve": [
+  {
+   "epoch": 5,
+   "test": 0.7629762976297629
+  },
+  {
+   "epoch": 10,
+   "test": 0.7758775877587759
+  },
+  {
+   "epoch": 15,
+   "test": 0.7983798379837984
+  },
+  {
+   "epoch": 20,
+   "test": 0.8187818781878188
+  }
+ ],
+ "seconds": 1171.5242495536804,
+ "diverged": false,
+ "diag": {
+  "blocks.0.attn.qkv.weight": {
+   "shape": [
+    2304,
+    768
+   ],
+   "median_kappa": 3204243.400462556,
+   "mean_alpha": 0.8464946456150453,
+   "refreshes": 252
+  },
+  "blocks.0.attn.proj.weight": {
+   "shape": [
+    768,
+    768
+   ],
+   "median_kappa": 5826.731397440946,
+   "mean_alpha": 0.730789061389444,
+   "refreshes": 84
+  },
+  "blocks.0.mlp.fc1.weight": {
+   "shape": [
+    3072,
+    768
+   ],
+   "median_kappa": 1179295.394700827,
+   "mean_alpha": 0.8358494419309836,
+   "refreshes": 84
+  },
+  "blocks.0.mlp.fc2.weight": {
+   "shape": [
+    768,
+    3072
+   ],
+   "median_kappa": 48.63778829099576,
+   "mean_alpha": 0.40920541376596226,
+   "refreshes": 84
+  },
+  "blocks.1.attn.qkv.weight": {
+   "shape": [
+    2304,
+    768
+   ],
+   "median_kappa": 2692557.0274305088,
+   "mean_alpha": 0.8398864338263156,
+   "refreshes": 252
+  },
+  "blocks.1.attn.proj.weight": {
+   "shape": [
+    768,
+    768
+   ],
+   "median_kappa": 1147.7671895959948,
+   "mean_alpha": 0.6711625477482708,
+   "refreshes": 84
+  },
+  "blocks.1.mlp.fc1.weight": {
+   "shape": [
+    3072,
+    768
+   ],
+   "median_kappa": 29141.655874213502,
+   "mean_alpha": 0.7767446931535619,
+   "refreshes": 84
+  },
+  "blocks.1.mlp.fc2.weight": {
+   "shape": [
+    768,
+    3072
+   ],
+   "median_kappa": 26.658121328892904,
+   "mean_alpha": 0.30490687050541443,
+   "refreshes": 84
+  },
+  "blocks.2.attn.qkv.weight": {
+   "shape": [
+    2304,
+    768
+   ],
+   "median_kappa": 7601.425897264709,
+   "mean_alpha": 0.7268450270026711,
+   "refreshes": 252
+  },
+  "blocks.2.attn.proj.weight": {
+   "shape": [
+    768,
+    768
+   ],
+   "median_kappa": 396.1445559899012,
+   "mean_alpha": 0.6116725865781178,
+   "refreshes": 84
+  },
+  "blocks.2.mlp.fc1.weight": {
+   "shape": [
+    3072,
+    768
+   ],
+   "median_kappa": 83.13202125560652,
+   "mean_alpha": 0.4773375959679079,
+   "refreshes": 84
+  },
+  "blocks.2.mlp.fc2.weight": {
+   "shape": [
+    768,
+    3072
+   ],
+   "median_kappa": 24.391029561339774,
+   "mean_alpha": 0.2767904259411624,
+   "refreshes": 84
+  },
+  "blocks.3.attn.qkv.weight": {
+   "shape": [
+    2304,
+    768
+   ],
+   "median_kappa": 1447.3328984242714,
+   "mean_alpha": 0.6775133888694312,
+   "refreshes": 252
+  },
+  "blocks.3.attn.proj.weight": {
+   "shape": [
+    768,
+    768
+   ],
+   "median_kappa": 389.714021752373,
+   "mean_alpha": 0.6049378622676015,
+   "refreshes": 84
+  },
+  "blocks.3.mlp.fc1.weight": {
+   "shape": [
+    3072,
+    768
+   ],
+   "median_kappa": 47.31043125462629,
+   "mean_alpha": 0.39599454038954396,
+   "refreshes": 84
+  },
+  "blocks.3.mlp.fc2.weight": {
+   "shape": [
+    768,
+    3072
+   ],
+   "median_kappa": 28.5043252705003,
+   "mean_alpha": 0.3065483414259834,
+   "refreshes": 84
+  },
+  "blocks.4.attn.qkv.weight": {
+   "shape": [
+    2304,
+    768
+   ],
+   "median_kappa": 900.9799446443031,
+   "mean_alpha": 0.6580589656724339,
+   "refreshes": 252
+  },
+  "blocks.4.attn.proj.weight": {
+   "shape": [
+    768,
+    768
+   ],
+   "median_kappa": 414.9236787172513,
+   "mean_alpha": 0.6082595001422778,
+   "refreshes": 84
+  },
+  "blocks.4.mlp.fc1.weight": {
+   "shape": [
+    3072,
+    768
+   ],
+   "median_kappa": 33.30783602422398,
+   "mean_alpha": 0.33125137434063184,
+   "refreshes": 84
+  },
+  "blocks.4.mlp.fc2.weight": {
+   "shape": [
+    768,
+    3072
+   ],
+   "median_kappa": 24.009278961672063,
+   "mean_alpha": 0.2713403589011361,
+   "refreshes": 84
+  },
+  "blocks.5.attn.qkv.weight": {
+   "shape": [
+    2304,
+    768
+   ],
+   "median_kappa": 518.6660719188513,
+   "mean_alpha": 0.6317803954401029,
+   "refreshes": 252
+  },
+  "blocks.5.attn.proj.weight": {
+   "shape": [
+    768,
+    768
+   ],
+   "median_kappa": 222.97750020286057,
+   "mean_alpha": 0.5696966120589742,
+   "refreshes": 84
+  },
+  "blocks.5.mlp.fc1.weight": {
+   "shape": [
+    3072,
+    768
+   ],
+   "median_kappa": 28.12878459875941,
+   "mean_alpha": 0.30218473071136326,
+   "refreshes": 84
+  },
+  "blocks.5.mlp.fc2.weight": {
+   "shape": [
+    768,
+    3072
+   ],
+   "median_kappa": 23.020916077024527,
+   "mean_alpha": 0.26062687876341045,
+   "refreshes": 84
+  },
+  "blocks.6.attn.qkv.weight": {
+   "shape": [
+    2304,
+    768
+   ],
+   "median_kappa": 443.20323621335064,
+   "mean_alpha": 0.6216053265572206,
+   "refreshes": 252
+  },
+  "blocks.6.attn.proj.weight": {
+   "shape": [
+    768,
+    768
+   ],
+   "median_kappa": 252.03065828804412,
+   "mean_alpha": 0.578382535981604,
+   "refreshes": 84
+  },
+  "blocks.6.mlp.fc1.weight": {
+   "shape": [
+    3072,
+    768
+   ],
+   "median_kappa": 25.78976316242466,
+   "mean_alpha": 0.278339343011215,
+   "refreshes": 84
+  },
+  "blocks.6.mlp.fc2.weight": {
+   "shape": [
+    768,
+    3072
+   ],
+   "median_kappa": 25.1411420565974,
+   "mean_alpha": 0.2790537133048608,
+   "refreshes": 84
+  },
+  "blocks.7.attn.qkv.weight": {
+   "shape": [
+    2304,
+    768
+   ],
+   "median_kappa": 328.9844664482709,
+   "mean_alpha": 0.6032916490065201,
+   "refreshes": 252
+  },
+  "blocks.7.attn.proj.weight": {
+   "shape": [
+    768,
+    768
+   ],
+   "median_kappa": 249.17464829667048,
+   "mean_alpha": 0.5779564021923939,
+   "refreshes": 84
+  },
+  "blocks.7.mlp.fc1.weight": {
+   "shape": [
+    3072,
+    768
+   ],
+   "median_kappa": 27.62939424795531,
+   "mean_alpha": 0.2915738510168177,
+   "refreshes": 84
+  },
+  "blocks.7.mlp.fc2.weight": {
+   "shape": [
+    768,
+    3072
+   ],
+   "median_kappa": 29.985596752685385,
+   "mean_alpha": 0.3167157857448039,
+   "refreshes": 84
+  },
+  "blocks.8.attn.qkv.weight": {
+   "shape": [
+    2304,
+    768
+   ],
+   "median_kappa": 258.66390888095304,
+   "mean_alpha": 0.5856978376467435,
+   "refreshes": 252
+  },
+  "blocks.8.attn.proj.weight": {
+   "shape": [
+    768,
+    768
+   ],
+   "median_kappa": 271.0458710536346,
+   "mean_alpha": 0.5823223484630317,
+   "refreshes": 84
+  },
+  "blocks.8.mlp.fc1.weight": {
+   "shape": [
+    3072,
+    768
+   ],
+   "median_kappa": 31.54594835166528,
+   "mean_alpha": 0.3242167855184438,
+   "refreshes": 84
+  },
+  "blocks.8.mlp.fc2.weight": {
+   "shape": [
+    768,
+    3072
+   ],
+   "median_kappa": 41.980485029129525,
+   "mean_alpha": 0.3802891711763254,
+   "refreshes": 84
+  },
+  "blocks.9.attn.qkv.weight": {
+   "shape": [
+    2304,
+    768
+   ],
+   "median_kappa": 249.38376884215322,
+   "mean_alpha": 0.5808218459992643,
+   "refreshes": 252
+  },
+  "blocks.9.attn.proj.weight": {
+   "shape": [
+    768,
+    768
+   ],
+   "median_kappa": 367.3103967230498,
+   "mean_alpha": 0.6060744009872631,
+   "refreshes": 84
+  },
+  "blocks.9.mlp.fc1.weight": {
+   "shape": [
+    3072,
+    768
+   ],
+   "median_kappa": 43.06185635221049,
+   "mean_alpha": 0.38541077977885446,
+   "refreshes": 84
+  },
+  "blocks.9.mlp.fc2.weight": {
+   "shape": [
+    768,
+    3072
+   ],
+   "median_kappa": 80.98500530996884,
+   "mean_alpha": 0.4773024883189614,
+   "refreshes": 84
+  },
+  "blocks.10.attn.qkv.weight": {
+   "shape": [
+    2304,
+    768
+   ],
+   "median_kappa": 298.7849456945445,
+   "mean_alpha": 0.5896135761112915,
+   "refreshes": 252
+  },
+  "blocks.10.attn.proj.weight": {
+   "shape": [
+    768,
+    768
+   ],
+   "median_kappa": 659.6444542233809,
+   "mean_alpha": 0.6446677206327307,
+   "refreshes": 84
+  },
+  "blocks.10.mlp.fc1.weight": {
+   "shape": [
+    3072,
+    768
+   ],
+   "median_kappa": 62.158908289033455,
+   "mean_alpha": 0.4395621645728858,
+   "refreshes": 84
+  },
+  "blocks.10.mlp.fc2.weight": {
+   "shape": [
+    768,
+    3072
+   ],
+   "median_kappa": 273.14129683186326,
+   "mean_alpha": 0.5913446631978726,
+   "refreshes": 84
+  },
+  "blocks.11.attn.qkv.weight": {
+   "shape": [
+    2304,
+    768
+   ],
+   "median_kappa": 566.6126276818254,
+   "mean_alpha": 0.6362043546216191,
+   "refreshes": 252
+  },
+  "blocks.11.attn.proj.weight": {
+   "shape": [
+    768,
+    768
+   ],
+   "median_kappa": 1660.1479850134428,
+   "mean_alpha": 0.6893511755975221,
+   "refreshes": 84
+  },
+  "blocks.11.mlp.fc1.weight": {
+   "shape": [
+    3072,
+    768
+   ],
+   "median_kappa": 242.98126414164994,
+   "mean_alpha": 0.5604980689283059,
+   "refreshes": 84
+  },
+  "blocks.11.mlp.fc2.weight": {
+   "shape": [
+    768,
+    3072
+   ],
+   "median_kappa": 1162.4913200078745,
+   "mean_alpha": 0.6672735823802375,
+   "refreshes": 84
+  }
+ }
+}
