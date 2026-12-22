@@ -3,5 +3,6 @@
  "baseline": 1.6,
  "normuon": 0.00025,
  "interp": 0.00025,
- "rms1": 0.00025
+ "rms1": 0.00025,
+ "adaptive": 0.00025
 }

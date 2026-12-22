@@ -3668,6 +3668,43 @@
   "metric": "accuracy",
   "higher_is_better": true,
   "grid": {
+   "adaptive": {
+    "0.001": {
+     "vals": [
+      0.5373
+     ],
+     "diverged": 0,
+     "mean": 0.5373
+    },
+    "0.0005": {
+     "vals": [
+      0.5587
+     ],
+     "diverged": 0,
+     "mean": 0.5587
+    },
+    "0.00025": {
+     "vals": [
+      0.5745
+     ],
+     "diverged": 0,
+     "mean": 0.5745
+    },
+    "0.000125": {
+     "vals": [
+      0.5722
+     ],
+     "diverged": 0,
+     "mean": 0.5722
+    },
+    "0.002": {
+     "vals": [
+      0.4979
+     ],
+     "diverged": 0,
+     "mean": 0.4979
+    }
+   },
    "baseline": {
     "1.6": {
      "vals": [
@@ -3859,9 +3896,20 @@
    "baseline": 1.6,
    "normuon": 0.00025,
    "interp": 0.00025,
-   "rms1": 0.00025
+   "rms1": 0.00025,
+   "adaptive": 0.00025
   },
   "heldout": {
+   "adaptive": {
+    "lr": 0.00025,
+    "tests": [
+     0.54166,
+     0.54074
+    ],
+    "mean": 0.5412,
+    "sd": 0.0006505382386916463,
+    "seconds": 4390.7742613554
+   },
    "baseline": {
     "lr": 1.6,
     "tests": [
@@ -3914,6 +3962,16 @@
    }
   },
   "vs_muon": {
+   "adaptive": {
+    "n": 2,
+    "mean": -0.008469999999999978,
+    "lower": -0.02181129999999992,
+    "upper": 0.004871299999999964,
+    "diffs": [
+     -0.009519999999999973,
+     -0.007419999999999982
+    ]
+   },
    "baseline": {
     "n": 2,
     "mean": -0.005629999999999968,
@@ -3957,6 +4015,232 @@
   },
   "control": {},
   "diag": {
+   "adaptive": {
+    "mean_alpha": 0.02531884526996235,
+    "median_kappa": 7.299646673379537,
+    "layers": {
+     "conv1.3.weight": {
+      "shape": [
+       64,
+       32,
+       3,
+       3
+      ],
+      "median_kappa": 22.69786626393598,
+      "mean_alpha": 0.2662157376662262,
+      "refreshes": 1589
+     },
+     "layer1.0.conv1.weight": {
+      "shape": [
+       64,
+       64,
+       3,
+       3
+      ],
+      "median_kappa": 7.889496794321198,
+      "mean_alpha": 0.0004217095596594441,
+      "refreshes": 1589
+     },
+     "layer1.0.conv2.weight": {
+      "shape": [
+       64,
+       64,
+       3,
+       3
+      ],
+      "median_kappa": 6.758110317116489,
+      "mean_alpha": 1.2880673151627393e-06,
+      "refreshes": 1589
+     },
+     "layer1.1.conv1.weight": {
+      "shape": [
+       64,
+       64,
+       3,
+       3
+      ],
+      "median_kappa": 6.938764958333348,
+      "mean_alpha": 0.00020920554858569097,
+      "refreshes": 1589
+     },
+     "layer1.1.conv2.weight": {
+      "shape": [
+       64,
+       64,
+       3,
+       3
+      ],
+      "median_kappa": 7.353586093517889,
+      "mean_alpha": 0.0,
+      "refreshes": 1589
+     },
+     "layer2.0.conv1.weight": {
+      "shape": [
+       128,
+       64,
+       3,
+       3
+      ],
+      "median_kappa": 8.938714280000656,
+      "mean_alpha": 0.0111868310376909,
+      "refreshes": 1589
+     },
+     "layer2.0.conv2.weight": {
+      "shape": [
+       128,
+       128,
+       3,
+       3
+      ],
+      "median_kappa": 5.219469778753424,
+      "mean_alpha": 0.0,
+      "refreshes": 1589
+     },
+     "layer2.0.downsample.0.weight": {
+      "shape": [
+       128,
+       64,
+       1,
+       1
+      ],
+      "median_kappa": 11.016995814696196,
+      "mean_alpha": 0.04865209709320989,
+      "refreshes": 1589
+     },
+     "layer2.1.conv1.weight": {
+      "shape": [
+       128,
+       128,
+       3,
+       3
+      ],
+      "median_kappa": 5.953038217206282,
+      "mean_alpha": 0.0,
+      "refreshes": 1589
+     },
+     "layer2.1.conv2.weight": {
+      "shape": [
+       128,
+       128,
+       3,
+       3
+      ],
+      "median_kappa": 6.368436333778114,
+      "mean_alpha": 0.0,
+      "refreshes": 1589
+     },
+     "layer3.0.conv1.weight": {
+      "shape": [
+       256,
+       128,
+       3,
+       3
+      ],
+      "median_kappa": 7.299646673379537,
+      "mean_alpha": 0.0024790072411668648,
+      "refreshes": 1589
+     },
+     "layer3.0.conv2.weight": {
+      "shape": [
+       256,
+       256,
+       3,
+       3
+      ],
+      "median_kappa": 4.572613170887969,
+      "mean_alpha": 0.0,
+      "refreshes": 1589
+     },
+     "layer3.0.downsample.0.weight": {
+      "shape": [
+       256,
+       128,
+       1,
+       1
+      ],
+      "median_kappa": 8.836182875933108,
+      "mean_alpha": 0.016942098716050836,
+      "refreshes": 1589
+     },
+     "layer3.1.conv1.weight": {
+      "shape": [
+       256,
+       256,
+       3,
+       3
+      ],
+      "median_kappa": 6.779320977287985,
+      "mean_alpha": 0.0,
+      "refreshes": 1589
+     },
+     "layer3.1.conv2.weight": {
+      "shape": [
+       256,
+       256,
+       3,
+       3
+      ],
+      "median_kappa": 8.832035512429947,
+      "mean_alpha": 0.04116138081023465,
+      "refreshes": 1589
+     },
+     "layer4.0.conv1.weight": {
+      "shape": [
+       512,
+       256,
+       3,
+       3
+      ],
+      "median_kappa": 7.203436533858132,
+      "mean_alpha": 0.005861540493326207,
+      "refreshes": 1589
+     },
+     "layer4.0.conv2.weight": {
+      "shape": [
+       512,
+       512,
+       3,
+       3
+      ],
+      "median_kappa": 4.35638530560562,
+      "mean_alpha": 1.3083798392484025e-05,
+      "refreshes": 1589
+     },
+     "layer4.0.downsample.0.weight": {
+      "shape": [
+       512,
+       256,
+       1,
+       1
+      ],
+      "median_kappa": 9.447000680472488,
+      "mean_alpha": 0.018806718259484975,
+      "refreshes": 1589
+     },
+     "layer4.1.conv1.weight": {
+      "shape": [
+       512,
+       512,
+       3,
+       3
+      ],
+      "median_kappa": 11.348631628151953,
+      "mean_alpha": 0.11753136493031692,
+      "refreshes": 1589
+     },
+     "layer4.1.conv2.weight": {
+      "shape": [
+       512,
+       512,
+       3,
+       3
+      ],
+      "median_kappa": 7.7626754989473525,
+      "mean_alpha": 0.012540832677880755,
+      "refreshes": 1589
+     }
+    }
+   },
    "muon": {
     "mean_alpha": null,
     "median_kappa": 7.968803050335539,
