@@ -1,6 +1,8 @@
-# Rebuilt adaptive Muon (December 2026)
+# Adaptive-Exact: rebuilt adaptive Muon (December 2026)
 
-The diagnostics in `diagnostics/` showed that the recorded adaptive optimizer was never a
+The report calls this optimizer Adaptive-Exact and the original rule Adaptive-Moment. The final report names the methods differently from the code; its notation table (paper.pdf Table 1, also in submission/final/SUMMARY.md) maps them.
+
+The diagnostics in `diagnostics/` showed that Adaptive-Moment, the recorded adaptive optimizer, was never a
 fair test of the idea: at fixed α=1 it was far from Muon (4.87 vs 3.97 at 500 steps), its
 polynomial zeroed small singular values, and its κ̂ proxy was capped at α ≤ 0.457. This
 folder rebuilds the optimizer on Muon's own update path, so that α=1 *is* Muon and any
@@ -50,7 +52,7 @@ In adaptive mode, rank 0 writes the per-block α and κ to `logs/<run>/alpha_kap
 - `analyze.py`: parses `results/gpu/*.stdout` and `results/gpu/alpha_kappa/*.jsonl`. Writes
   `results/summary.json` (runs, sweep, best rates, paired seeds and CI, α by block type, α=1 equivalence)
   and `results/figures/rebuild_lr_sweep.png` and `rebuild_alpha_by_type.png`.
-- `build_notebook_section.py` and `notebook_text.json`: insert the section "Rebuilt adaptive Muon" into
+- `build_notebook_section.py` and `notebook_text.json`: insert the section "Adaptive-Exact: adaptive Muon rebuilt on Muon's update path" into
   `submission/final/analysis_training_runs_final.ipynb`, after the follow-up and starved-step sections. Only the new cells,
   which read saved results, are executed.
 - `results/gpu/`: raw stdout, trainer logs (with code) and per-block α/κ for every GPU run.

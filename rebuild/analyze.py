@@ -121,6 +121,7 @@ def main():
     FIG.mkdir(parents=True, exist_ok=True)
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 4))
     colors = dict(muon="#1f6feb", alpha1="#8250df", adapt="#d1242f")
+    names = dict(muon="Muon", alpha1="Adaptive-Exact, fixed alpha=1", adapt="Adaptive-Exact")
     for name, r in sorted(runs.items()):
         if r["seed"] != 0 or r["tag"] or r["arm"] not in colors:
             continue
@@ -128,16 +129,16 @@ def main():
         ls = {0.25: ":", 0.5: "--", 1.0: "-", 2.0: "-.", 4.0: (0, (1, 3))}.get(r["lr_mult"], "-")
         marker = "x" if r["arm"] == "alpha1" else None
         ax1.plot(steps, vals, linestyle=ls, marker=marker, color=colors[r["arm"]],
-                 label=f"{'rebuilt alpha=1' if r['arm'] == 'alpha1' else r['arm']} lr×{r['lr_mult']:g}")
+                 label=f"{names[r['arm']]} lr×{r['lr_mult']:g}")
     ax1.set_xlabel("step"); ax1.set_ylabel("validation loss"); ax1.set_title("Seed 0 validation curves")
     ax1.legend(fontsize=7)
     for arm in ("muon", "adapt"):
         pts = sorted((r["lr_mult"], r["final_val"]) for r in runs.values()
                      if r["arm"] == arm and r["seed"] == 0 and not r["tag"])
-        ax2.plot(*zip(*pts), "o-", color=colors[arm], label=f"{arm} (seed 0)")
+        ax2.plot(*zip(*pts), "o-", color=colors[arm], label=f"{names[arm]} (seed 0)")
         held = [(r["lr_mult"], r["final_val"]) for r in runs.values() if r["arm"] == arm and r["seed"] > 0]
         if held:
-            ax2.plot(*zip(*held), "s", mfc="none", color=colors[arm], label=f"{arm} (held-out seeds 1-2)")
+            ax2.plot(*zip(*held), "s", mfc="none", color=colors[arm], label=f"{names[arm]} (held-out seeds 1-2)")
     ax2.set_xscale("log", base=2); ax2.set_xlabel("matrix lr multiplier"); ax2.set_ylabel("final val loss @500")
     ax2.set_title("LR sweep"); ax2.legend(fontsize=8)
     fig.tight_layout(); fig.savefig(FIG / "rebuild_lr_sweep.png", dpi=130)
@@ -155,7 +156,7 @@ def main():
             xs = sorted(steps)
             ax.plot(xs, [statistics.mean(steps[x]) for x in xs], "o-", ms=3, label=kind)
         ax.set_xlabel("step"); ax.set_ylabel("mean alpha (exact kappa)"); ax.set_ylim(0, 1)
-        ax.set_title("Rebuilt adaptive, lr x0.5: alpha by block type"); ax.legend(fontsize=8)
+        ax.set_title("Adaptive-Exact, lr x0.5: alpha by block type"); ax.legend(fontsize=8)
         fig.tight_layout(); fig.savefig(FIG / "rebuild_alpha_by_type.png", dpi=130)
 
 

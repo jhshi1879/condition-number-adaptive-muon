@@ -1,4 +1,4 @@
-# Results: rebuilt adaptive Muon vs LR-tuned Muon
+# Results: Adaptive-Exact (rebuilt adaptive Muon) vs LR-tuned Muon
 
 The numbers come from `results/summary.json`, written by `analyze.py`, and
 `results/offline_check.json`, written by `offline_check.py`. Branch `adaptive-rebuild`. Code is at

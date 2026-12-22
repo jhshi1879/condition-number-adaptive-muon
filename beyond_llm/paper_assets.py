@@ -28,8 +28,9 @@ TASKS = {
     "distill": ("KD ResNet32x4$\\to$8x4, CIFAR-100", "SGD", 100),
     "regression": ("MLP regression, YearPredictionMSD", "AdamW", 1),
 }
-VARIANTS = [("rms1", "rms1", "tab:purple"), ("interp", "interp $\\alpha{=}0.25$", "tab:green"),
-            ("normuon", "NorMuon", "tab:orange"), ("adaptive", "adaptive $\\alpha$", "tab:red")]
+# (result-file key, report name, colour); the report names follow the paper's notation table
+VARIANTS = [("rms1", "Muon-RMS", "tab:purple"), ("interp", "Interp-0.25", "tab:green"),
+            ("normuon", "NorMuon", "tab:orange"), ("adaptive", "Adaptive-Exact", "tab:red")]
 
 
 def fmt_gain(g, scale):
@@ -74,7 +75,7 @@ def figure(summary):
             ax.errorbar([i], [m], yerr=[[m - lo], [hi - m]], fmt="o", color=color, capsize=3)
         ax.axhline(0, color="black", lw=0.8)
         ax.set_xticks(range(len(VARIANTS)))
-        ax.set_xticklabels([lab.replace("$\\alpha{=}0.25$", "").replace("$\\alpha$", "α") for _, lab, _ in VARIANTS],
+        ax.set_xticklabels([lab for _, lab, _ in VARIANTS],
                            fontsize=8)
         ax.set_title(label.replace("$64^2$", "64²").replace("$\\to$", "→"), fontsize=9)
         ax.set_ylabel("gain vs Muon (pp)" if scale == 100 else "RMSE reduction vs Muon (years)", fontsize=8)

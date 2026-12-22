@@ -14,10 +14,11 @@ fixes \texttt{0471f81}, \texttt{1d4c999}; results \texttt{197c9d3},
 \texttt{f8165f5}, \texttt{62c1b5f}, \texttt{31f8976}, \texttt{8057d6e}).}
 
 \paragraph{Arms.} \emph{Muon} is \texttt{train\_gpt2.py}'s optimizer (bitwise
-equal in a unit test). \emph{rms1} rescales Muon's update to RMS 1.
-\emph{interp} is the linear transform with $\alpha=0.25$ at RMS 1
-(Section~\ref{sec:starved}). \emph{adaptive} is the rebuilt condition-number-adaptive
-optimizer of Section~\ref{sec:rebuild} (bitwise equal to its training code).
+equal in a unit test). \emph{Muon-RMS} rescales Muon's update to RMS 1.
+\emph{Interp-0.25} is the interpolation of Section~\ref{sec:starved}.
+\emph{Adaptive-Exact} is the rebuilt condition-number-adaptive optimizer of
+Section~\ref{sec:rebuild} (bitwise equal to its training code). Names follow
+Table~\ref{tab:notation}.
 \emph{NorMuon} \cite{normuon} adds a row-wise second-moment normalization after
 Newton--Schulz. Each task also has its usual baseline (SGD or AdamW) on the same
 parameters. Muon-type arms update the hidden weight matrices; embeddings, norms,
@@ -31,7 +32,7 @@ CIFAR-100, RESISC45 and Clevr-count (50 epochs); knowledge distillation from
 mdistiller's ResNet32$\times$4 teacher to ResNet8$\times$4 on CIFAR-100 (60
 epochs); and an MLP on YearPredictionMSD regression (30 epochs, RMSE in years).
 CIFAR-10 serves as a sanity check and, with regression, as the screen that
-decides whether the adaptive and rms1 arms run on the more expensive tasks. Section~\ref{sec:beyond-tasks} states
+decides whether the Adaptive-Exact and Muon-RMS arms run on the more expensive tasks. Section~\ref{sec:beyond-tasks} states
 each task formally (data, model, loss, which parameters each arm trains, and metric) before
 the results in Section~\ref{sec:beyond-results}.
 
@@ -41,7 +42,7 @@ edge). New held-out seeds (five on the cheap tasks, three on the ViT tasks, two 
 ImageNet) were then trained at that rate and scored on the official test set.
 A seed fixes initialization, data order and augmentation, so every comparison is a
 seed-paired difference with a two-sided 95\% $t$-interval. To save compute,
-baseline, Muon, interp and NorMuon ran everywhere, while adaptive and rms1 were
+baseline, Muon, Interp-0.25 and NorMuon ran everywhere, while Adaptive-Exact and Muon-RMS were
 first screened on CIFAR-10 and regression and run on the large tasks only if they
 tied or beat Muon there (Section~\ref{sec:beyond-results} gives the outcome).
 
@@ -74,9 +75,9 @@ $\mathrm{rms}(X)=\sqrt{\min(m,n)}\,X/\lVert X\rVert_F$; $\sigma_{\max}$ is the l
 $\tilde G$. The arms differ only in the transform $T$:
 \begin{itemize}
 \item Muon: $T(\tilde G)=O$.
-\item rms1: $T(\tilde G)=\mathrm{rms}(O)$.
-\item interp: $T(\tilde G)=\mathrm{rms}\bigl((1-\alpha)\,\tilde G/\lVert\tilde G\rVert_F+\alpha O\bigr)$ with $\alpha=0.25$.
-\item adaptive: $\kappa=\sigma_{95\%}/\sigma_{5\%}$ (quantiles of the exact singular values of
+\item Muon-RMS: $T(\tilde G)=\mathrm{rms}(O)$.
+\item Interp-0.25: $T(\tilde G)=\mathrm{rms}\bigl((1-\alpha)\,\tilde G/\lVert\tilde G\rVert_F+\alpha O\bigr)$ with $\alpha=0.25$.
+\item Adaptive-Exact: $\kappa=\sigma_{95\%}/\sigma_{5\%}$ (quantiles of the exact singular values of
   $\tilde G$, recomputed every 25 steps), $\alpha=\mathrm{clip}_{[0,1]}\bigl(1-\ln\kappa_0/\ln\kappa\bigr)$
   for $\kappa>\kappa_0=10$ and $\alpha=0$ otherwise, and
   $T(\tilde G)=c\,\bigl(\tilde G\tilde G^\top/\sigma_{\max}^2\bigr)^{(1-\alpha)/2}O$, with $c$ chosen so that
@@ -86,8 +87,8 @@ $\tilde G$. The arms differ only in the transform $T$:
   $T(\tilde G)=\mathrm{rms}\bigl(O_{ij}/(\sqrt{v_i}+\epsilon)\bigr)$ with $\epsilon=10^{-8}$.
 \end{itemize}
 Unless a task says otherwise, $\mu=0.95$ and NS uses 5 steps; SGD baselines use Nesterov momentum 0.9 and
-AdamW uses $(\beta_1,\beta_2)=(0.9,0.999)$. Where $W_{qkv}$ is split into three blocks (ViT-B/16), rms1,
-interp and $s$ act on each block, while NorMuon normalizes the rows of the stacked $3d\times d$ update and
+AdamW uses $(\beta_1,\beta_2)=(0.9,0.999)$. Where $W_{qkv}$ is split into three blocks (ViT-B/16), Muon-RMS,
+Interp-0.25 and $s$ act on each block, while NorMuon normalizes the rows of the stacked $3d\times d$ update and
 rescales it to Frobenius norm $\sqrt{3d}$. On networks where every matrix parameter
 feeds a BatchNorm, the Muon-type arms first rescale each kernel to Frobenius norm $\sqrt{m}$ (this does
 not change the function). For classification the reported metric is top-1 test accuracy
@@ -176,28 +177,28 @@ $\dagger$: degenerate interval (both ImageNet seeds gave the same difference), c
 \centering
 \includegraphics[width=0.95\linewidth]{followup_figures/beyond_gains.png}
 \caption{Gain over LR-tuned Muon for each variant and task (Table~\ref{tab:beyond}).
-The adaptive optimizer was screened out after the cheap tasks.}
+Adaptive-Exact was screened out after the cheap tasks.}
 \label{fig:beyond}
 \end{figure}
 
-\paragraph{Variants versus Muon.} In the screen, rms1 tied Muon on CIFAR-10 and regression and went on to
-the large tasks; the adaptive optimizer lost on both (and later on distillation) and was not run on them.
+\paragraph{Variants versus Muon.} In the screen, Muon-RMS tied Muon on CIFAR-10 and regression and went on to
+the large tasks; Adaptive-Exact lost on both (and later on distillation) and was not run on them.
 No variant beat tuned Muon on any task
-(Table~\ref{tab:beyond}, Figure~\ref{fig:beyond}). \emph{rms1} tied Muon on all
+(Table~\ref{tab:beyond}, Figure~\ref{fig:beyond}). \emph{Muon-RMS} tied Muon on all
 nine tasks, as expected if a constant change in update scale is absorbed by the
-tuned learning rate. \emph{interp} lost on CIFAR-10 ($-0.7$ points), CUB
+tuned learning rate. \emph{Interp-0.25} lost on CIFAR-10 ($-0.7$ points), CUB
 ($-3.0$) and regression, and tied elsewhere; its largest positive estimates are on
 two LoRA tasks (CIFAR-100 $+2.1$, Clevr-count $+3.5$), and neither interval excludes
 zero with three seeds. \emph{NorMuon} lost on CUB ($-0.3$), regression and
 Clevr-count ($-7.7$) and tied on the other six tasks (counting ImageNet, whose two
-seeds gave identical differences of $-0.13$). The \emph{adaptive} optimizer lost on all three tasks it
+seeds gave identical differences of $-0.13$). \emph{Adaptive-Exact} lost on all three tasks it
 ran (CIFAR-10 $-1.7$, distillation $-1.3$, regression 0.11 years worse RMSE).
 Muon itself is not uniformly best: it beat SGD on CIFAR-10 and AdamW on LoRA
 RESISC45, but AdamW beat it on Aircraft ($+2.4$), LoRA Clevr-count ($+7.2$) and
 regression (9.18 vs.\ 10.09 years). On the other tasks the baseline tied.
 
 \paragraph{Where could a variant help?} The data offer at most a weak lead.
-Partial whitening's largest positive estimates are in LoRA, where the updated
+Interp-0.25's largest positive estimates are in LoRA, where the updated
 matrices are rank-8 adapters, while it lost on CIFAR-10, CUB and regression.
 Its estimates elsewhere (Aircraft $+0.3$, distillation $+0.2$, RESISC45 $+0.1$)
 are near zero, and with three seeds no interval excludes zero, so this is a
@@ -207,8 +208,8 @@ hypothesis for a larger test, not a finding.
 label-smoothed cross-entropy overflowed, so a first sweep marked every trial as
 diverged. All CIFAR-10 results come from the fp32 rerun (\texttt{1d4c999}).
 Every reported trial ran on an RTX 5090 GPU. Six arm--task pairs ended with the best learning rate still at the
-edge of the extended grid (Muon and rms1 on RESISC45, NorMuon on CUB,
-interp on Clevr-count, adaptive on distillation, AdamW on regression). The large
+edge of the extended grid (Muon and Muon-RMS on RESISC45, NorMuon on CUB,
+Interp-0.25 on Clevr-count, Adaptive-Exact on distillation, AdamW on regression). The large
 tasks used one tuning seed, ImageNet has only two held-out seeds, and all budgets
 are short compared with standard recipes. Run times are not comparable across arms, because
 tasks shared GPUs.

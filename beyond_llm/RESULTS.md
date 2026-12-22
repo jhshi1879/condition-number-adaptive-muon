@@ -2,6 +2,8 @@
 
 **Why.** All earlier experiments concern GPT pre-training on one corpus, and optimizer rankings often change across tasks. These nine standard setups (image classification from scratch, full and low-rank fine-tuning, distillation, regression) test whether the conclusions generalize and, where a variant beats Muon, where it helps.
 
+**Names.** The arm keys used here map to the report's names as `rms1` = Muon-RMS, `interp` = Interp-0.25, `adaptive` = Adaptive-Exact, `normuon` = NorMuon. The final report names the methods differently from the code; its notation table (paper.pdf Table 1, also in submission/final/SUMMARY.md) maps them.
+
 **Answer.** No variant beat LR-tuned Muon on any of the nine tasks.
 
 - `rms1` tied on every task.

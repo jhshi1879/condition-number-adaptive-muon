@@ -10,7 +10,7 @@
 
 \section{Original Pilot: Training Curves and Timing}
 These saved curves preserve the original pilot, including the unfavorable
-adaptive run.  The three runs were unpaired; AdamW used a different step
+Adaptive-Moment run.  The three runs were unpaired; AdamW used a different step
 budget.  Archived candidate Muon and adaptive scripts differ in default
 warmdown and momentum construction, but the executed code and overrides are
 not established.  Timing excludes the first ten steps, validation,
@@ -28,7 +28,10 @@ The following tables and plots reproduce all four saved seed-0,
 recorded trial wall time, not paired uncertainty or end-to-end production
 throughput.  The 28 configurations were used for exploration and candidate
 selection; the later confirmation uses different seeds but the same
-validation shard.
+validation shard. In the names of Table~\ref{tab:notation}, the four screens are
+SVD-Interp-$\alpha$ (linear interpolation), SVD-Clip-$c$ and SVD-ClipLow-$c$
+(clipping), SVD-Top-$f$ (selective transformation) and SVD-LowRank-$f$ (low-rank
+orthogonalization); ``Exact Muon'' in the tables and saved plots is SVD-Polar.
 
 \subsection{Linear interpolation}
 \begin{center}
@@ -79,7 +82,7 @@ Upper $2\times$ median & 5.895493984 & 722.84 \\
 \end{center}
 The upper-clipping candidates outperformed the exact-SVD reference in this
 single seed; the lower-clipping candidates did not.  This does not imply
-that clipping generally outperforms practical Muon.
+that clipping generally outperforms Muon.
 
 \savedplot{cell_29_0.png}{Singular-value clipping: validation loss by step.}
 \savedplot{cell_30_0.png}{Singular-value clipping: final validation losses.}
@@ -144,17 +147,17 @@ an efficient low-rank implementation or a practical speedup.
 \section{Paired Confirmation and Exploratory Power Sweeps}
 Table~\ref{tab:paired} reports the full-precision paired means and
 Bonferroni-adjusted intervals.  For the four non-power candidates, all five
-seeds favored the candidate at both budgets.  For power $\alpha=0.9375$,
+seeds favored the candidate at both budgets.  For Power-0.9375,
 zero of five seeds favored the candidate at 100 steps and five of five did
-at 500; for $\alpha=1.0625$, the corresponding counts were four of five and
+at 500; for Power-1.0625, the corresponding counts were four of five and
 zero of five.  These win counts use rounded per-seed logs; the paired
 intervals use full-precision final losses.
 
 At 500 steps, the rounded-log reference losses and descriptive relative
-candidate differences were: linear 5.4430 and $-3.5358\%$; clipping 5.4431
-and $-1.8913\%$; selective 5.4431 and $-3.1479\%$; low rank 5.4430 and
-$-3.1286\%$; power $\alpha=0.9375$ 5.1999 and $-0.7880\%$; and power
-$\alpha=1.0625$ 5.1999 and $+0.9010\%$.  The baselines are not
+candidate differences were: SVD-Interp-0.25 5.4430 and $-3.5358\%$; SVD-Clip-2 5.4431
+and $-1.8913\%$; SVD-Top-0.25 5.4431 and $-3.1479\%$; SVD-LowRank-0.25 5.4430 and
+$-3.1286\%$; Power-0.9375 5.1999 and $-0.7880\%$; and
+Power-1.0625 5.1999 and $+0.9010\%$.  The baselines are not
 interchangeable, the relative differences are descriptive, and the
 100-to-500-step contrast is not a formal interaction test and also changes
 when warmdown occurs.
@@ -193,8 +196,8 @@ Run & Final loss & First step & Tokens & Hours \\
 \midrule
 AdamW & 3.2790 & 875 & 458,752,000 & 0.617 \\
 Muon & 3.2789 & 625 & 327,680,000 & 0.445 \\
-Adaptive Muon & 3.6825 & 2,375 & 1,245,184,000 & 1.974 \\
-Fixed $\alpha=0.9375$ & 3.6409 & 2,250 & 1,179,648,000 & 2.051 \\
+Adaptive-Moment & 3.6825 & 2,375 & 1,245,184,000 & 1.974 \\
+Power-0.9375 & 3.6409 & 2,250 & 1,179,648,000 & 2.051 \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -281,11 +284,11 @@ a guarantee of identical reproduction.  Training used next-token loss on
 fixed-length sequences, not full-dataset epochs.  See the respective results
 appendices for every screened transform and the saved outcomes.
 
-\subsection{Original adaptive pilot}
+\subsection{Original Adaptive-Moment pilot}
 The final losses and step counts are recorded in the notebook.  The following
 other values are \emph{defaults of archived candidate scripts}, not verified
 historical command-line settings or proof of the executed code.  In particular,
-the adaptive warmdown of 10 versus Muon's 1,800 may have been overridden.
+the Adaptive-Moment warmdown of 10 versus Muon's 1,800 may have been overridden.
 \begin{center}\small
 \begin{tabular}{@{}p{0.29\linewidth}p{0.65\linewidth}@{}}
 \toprule
@@ -295,7 +298,7 @@ Model defaults & GPT decoder: 12 layers, 12 heads, width 768; GPT-2 vocabulary 5
 Data and batches & FineWeb10B GPT-2 tokens; 1,024-token sequences; global batch 512; device batch 64. Historical dataset revision, shard checksums and GPU count are unknown. \\
 AdamW & Recorded 9,536 steps; script defaults: learning rate 0.0018, betas $(0.9,0.95)$, warmup 250, warmdown 2,000, weight decay 0. \\
 Muon & Recorded 6,200 steps; defaults: head AdamW learning rate 0.0036, matrix learning rate 0.00036, momentum 0.95 with Nesterov, warmup 0, warmdown 1,800. \\
-Adaptive Muon & Recorded 6,200 steps; defaults: same head and matrix learning rates, EMA momentum 0.95, warmup 0, warmdown 10. The condition threshold is 10, normalization floor $10^{-7}$, polynomial degree 32 and spectral floor 0.01. \\
+Adaptive-Moment & Recorded 6,200 steps; defaults: same head and matrix learning rates, EMA momentum 0.95, warmup 0, warmdown 10. The condition threshold is 10, normalization floor $10^{-7}$, polynomial degree 32 and spectral floor 0.01. \\
 Validation defaults & Every 125 steps over 10,485,760 tokens. \\
 Unknowns & Original commands, overrides, seeds, dataset version and exact software/hardware environment were not preserved. \\
 \bottomrule
@@ -373,8 +376,8 @@ Model and data & 12 layers, 12 heads, width 768, tied embeddings and 50,257-toke
 Batches & Global batch 512, device batch 64, sequence length 1,024; 8 accumulation steps on one GPU; weight decay 0. \\
 AdamW & 9,536 steps; learning rate 0.0018; betas $(0.9,0.95)$; warmup 250 and linear warmdown 2,000. \\
 Muon variants & 6,200 steps; head AdamW learning rate 0.0036 and betas $(0.9,0.95)$; matrix learning rate 0.00036, momentum 0.95; warmup 0 and linear warmdown 1,800. \\
-Muon & Nesterov momentum and five Newton--Schulz iterations; the adaptive variant uses EMA, threshold 10, normalization floor $10^{-7}$, polynomial degree 32 and spectral floor 0.01. \\
-Fixed power & EMA momentum; $\alpha=0.9375$; Gram eigendecomposition with spectral floor 0.01 and output Frobenius rescaling. \\
+Muon & Nesterov momentum and five Newton--Schulz iterations; Adaptive-Moment uses EMA, threshold 10, normalization floor $10^{-7}$, polynomial degree 32 and spectral floor 0.01. \\
+Power-0.9375 & EMA momentum; $\alpha=0.9375$; Gram eigendecomposition with spectral floor 0.01 and output Frobenius rescaling. \\
 Validation & Every 125 steps and at the final step, over 10,485,760 tokens; checkpoints disabled. \\
 Unknowns & No explicit seeds, dataset revision or shard checksums were recorded; the results are unpaired and exact bitwise reproduction is not assured. \\
 \bottomrule
@@ -414,10 +417,10 @@ excluded from the logged training time.
 \toprule
 Run & Configuration \\
 \midrule
-LR-tuned pilot & Six-layer GPT (width 384), 500 steps, 10-step warmdown, device batch 8, Newton--Schulz with Muon's $\sqrt{\max(m,n)}$ scale; $\alpha\in\{1,0.25\}$; matrix lr grid $\{1.8,3.6,7.2,14.4\}\times10^{-4}$ (14.4 for Muon only, added automatically because its best lr was at the grid edge); seeds 0--2 (grid), 3--5 (held-out); paired two-sided 95\% $t$-interval; RTX 4090; commit \texttt{cd73bd2}. \\
-Adaptive-$\alpha$ pilot & Same model, schedule, seeds and statistics as the LR-tuned pilot; candidate \texttt{--alpha adaptive} ($\kappa_0=10$, moment-based $\widehat\kappa$, degree-32 Chebyshev power with floor 0.01, then unit-RMS renormalization and $\sqrt{\max(m,n)}$ scale); matrix lr grid $\{0.9,1.8,3.6,7.2\}\times10^{-4}$; $\alpha=1$ grid reused from the LR-tuned pilot, its held-out seeds rerun; RTX 4090; code commit \texttt{75129e4}, results \texttt{8839ba9} (\texttt{pilot/results/adaptive/}). \\
+Interp-0.25 retest & Six-layer GPT (width 384), 500 steps, 10-step warmdown, device batch 8, Newton--Schulz with Muon's $\sqrt{\max(m,n)}$ scale; $\alpha\in\{1,0.25\}$ (Muon-RMS, Interp-0.25); matrix lr grid $\{1.8,3.6,7.2,14.4\}\times10^{-4}$ (14.4 for Muon-RMS only, added automatically because its best lr was at the grid edge); seeds 0--2 (grid), 3--5 (held-out); paired two-sided 95\% $t$-interval; RTX 4090; commit \texttt{cd73bd2}. \\
+Adaptive-Moment retest & Same model, schedule, seeds and statistics as the LR-tuned pilot; candidate \texttt{-{}-alpha adaptive} ($\kappa_0=10$, moment-based $\widehat\kappa$, degree-32 Chebyshev power with floor 0.01, then unit-RMS renormalization and $\sqrt{\max(m,n)}$ scale); matrix lr grid $\{0.9,1.8,3.6,7.2\}\times10^{-4}$; $\alpha=1$ grid reused from the LR-tuned pilot, its held-out seeds rerun; RTX 4090; code commit \texttt{75129e4}, results \texttt{8839ba9} (\texttt{pilot/results/adaptive/}). \\
 Exp.~1 runs & 124M GPT (12 layers, width 768); 500 steps, warmdown 150, validation every 125 steps over 10,485,760 tokens; head AdamW lr 0.0036, matrix lr 0.00036, momentum 0.95; (i) \texttt{train\_gpt2.py}; (ii) diagnostic trainer \texttt{--fixed-alpha 1}; (iii) \texttt{--fixed-alpha 1 --muon-compat}. One H100 SXM 80GB, PyTorch 2.8.0+cu128, no explicit seed (PyTorch default generator, identical across runs). Code commit \texttt{b85a241}; results commit \texttt{8ffbbf2}. \\
-Exp.~2--4 run & Recorded adaptive optimizer (EMA momentum 0.95, $\kappa_0=10$, degree 32, floor 0.01, Frobenius $\sqrt r$ rescale), 6,200 steps, \textbf{warmdown 1,800}, other settings as the recorded run; \texttt{--diag-every 25} ($\widehat\kappa$, $\alpha$ for all 72 blocks), \texttt{--svd-diag-every 250} (exact SVD in float64 of every Frobenius-normalized block), spectra scheduled at steps 1, 500, 1,000, 2,000, 3,000, 4,400 and 6,200. Same H100 SXM. An automatic time limit ended the run at about step 4,850; periodic saves kept validation through step 4,125, diagnostics through step 4,250 and spectra through step 3,000. It was not repeated. Code commit \texttt{b85a241}; results commit \texttt{501fb4c}. \\
+Exp.~2--4 run & Adaptive-Moment as recorded (EMA momentum 0.95, $\kappa_0=10$, degree 32, floor 0.01, Frobenius $\sqrt r$ rescale), 6,200 steps, \textbf{warmdown 1,800}, other settings as the recorded run; \texttt{--diag-every 25} ($\widehat\kappa$, $\alpha$ for all 72 blocks), \texttt{--svd-diag-every 250} (exact SVD in float64 of every Frobenius-normalized block), spectra scheduled at steps 1, 500, 1,000, 2,000, 3,000, 4,400 and 6,200. Same H100 SXM. An automatic time limit ended the run at about step 4,850; periodic saves kept validation through step 4,125, diagnostics through step 4,250 and spectra through step 3,000. It was not repeated. Code commit \texttt{b85a241}; results commit \texttt{501fb4c}. \\
 CPU checks & \texttt{diagnostics/offline\_checks.py}: scalar gain curves on diagonal matrices; one $\alpha=1$ step on random $768\times768$, $3072\times768$, $768\times3072$ matrices with log-normal spectra (log-sd 0.5--2.0), seed 0; commit \texttt{c8faad3}. \\
 \bottomrule
 \end{tabular}

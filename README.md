@@ -14,24 +14,28 @@ credentials, monitoring, recovery, and safe publication/shutdown.
 finalizer in pod-side tmux, skipping standalone preflight and smoke runs while
 retaining runtime validation and publication verification.
 
+## Method names
+
+The final report and its companions give each method one name: Muon, Muon-RMS (`rms1`), Interp-0.25 (`interp`, `a0.25`), Adaptive-Moment (the original rule, `train_gpt2_cond_muon.py`), Adaptive-Exact (the rebuild, `rebuild/`), NorMuon, and SVD-Polar, SVD-Momentum, SVD-Interp-α, SVD-Clip-c, SVD-ClipLow-c, SVD-Top-f, SVD-Bottom-f, SVD-LowRank-f and Power-α for the spectral transforms. The notation table in `submission/final/paper.pdf` (Table 1) and `submission/final/SUMMARY.md` maps every name to its code and result-file identifiers.
+
 ## Follow-up diagnostics (December 2026)
 
-[diagnostics/](diagnostics/README.md) tests why the adaptive optimizer lost to Muon.
+[diagnostics/](diagnostics/README.md) tests why Adaptive-Moment lost to Muon.
 It holds a fixed-α=1 equivalence check, an exact-SVD validation of the κ̂ estimator and
 the polynomial, per-layer κ̂/α logs, and a matched-warmdown rerun, which is incomplete.
-[pilot/](pilot/README.md) holds the LR-tuned comparisons of Muon with linear
-interpolation (+0.052 for α=0.25) and with the original adaptive rule given Muon's
+[pilot/](pilot/README.md) holds the LR-tuned comparisons of Muon-RMS with Interp-0.25
+(+0.052) and with Adaptive-Moment given Muon's
 step scale (+0.373, 95% CI [+0.342, +0.405]; `pilot/results/adaptive/`). Results are in [diagnostics/RESULTS.md](diagnostics/RESULTS.md), the
 final report (`submission/final/paper.pdf`, Section 6) and the final notebook.
 Commits: code 3373d51, b85a241; offline checks c8faad3; Experiment 1 results 8ffbbf2;
 Experiment 2–4 results 501fb4c; pilot cd73bd2; adaptive-α pilot 75129e4 (code), 8839ba9 (results).
 
-## Rebuilt adaptive Muon (December 2026)
+## Adaptive-Exact: adaptive Muon rebuilt (December 2026)
 
-[rebuild/](rebuild/README.md) rebuilds the adaptive optimizer on Muon's own update path. It keeps
+[rebuild/](rebuild/README.md) (Adaptive-Exact) rebuilds the adaptive optimizer on Muon's own update path. It keeps
 Muon's momentum, Newton–Schulz output and step scale. It reweights each block's spectrum exactly by
 (σ/σ_max)^(1−α), and it estimates κ exactly. Fixed α=1 reproduces Muon (bitwise on CPU; 3.9744 vs
-3.9740 on GPU). Against LR-tuned Muon at 500 steps (124M), the rebuilt adaptive optimizer is worse
+3.9740 on GPU). Against LR-tuned Muon at 500 steps (124M), Adaptive-Exact is worse
 by +0.435 (95% CI [+0.390, +0.479], 3 paired seeds). Results are in [rebuild/RESULTS.md](rebuild/RESULTS.md),
 the final report (Section 7) and the final notebook. Branch `adaptive-rebuild`.
 
@@ -50,13 +54,13 @@ The downloader saves shards in `data/fineweb10B/`. The full dataset has 103 trai
 
 For a running RunPod pod, `launch_tmux.sh` uploads a trainer and optionally the downloader. It requires SSH access, tmux, CUDA-enabled PyTorch, and a persistent `/workspace` volume. See its header for usage. The optional shutdown feature requires a RunPod API key and the dependencies in `requirements-runpod.txt`. `runpod_launch.py` is deprecated.
 
-## LR-tuned linear-interpolation pilot
+## LR-tuned Interp-0.25 pilot
 
-[pilot/](pilot/README.md) compares vanilla Muon with Muon plus linear spectral interpolation (alpha=0.25). Both use Muon's sqrt(max(rows, cols)) update scale, and each runs at its own tuned learning rate. Run it before scaling to a 124M run. `--alphas 1 adaptive` runs the original adaptive rule instead (results in `pilot/results/adaptive/`).
+[pilot/](pilot/README.md) compares Muon-RMS (Muon renormalized to unit RMS) with Interp-0.25. Both use Muon's sqrt(max(rows, cols)) update scale, and each runs at its own tuned learning rate. Run it before scaling to a 124M run. `--alphas 1 adaptive` runs the original adaptive rule instead (results in `pilot/results/adaptive/`).
 
-## Partial whitening at starved step sizes
+## Interp-0.25 at below-optimal learning rates
 
-[starved/](starved/README.md) tests whether alpha<1 beats train_gpt2.py's exact Muon when the matrix lr is held low: low constant lr, late-training warmdown (switching to alpha=0.25 mid-run), and continued training from Muon checkpoints. Paired seeds (0-4; 0-2 for fine-tuning) with 95% intervals. Result: no starved-step niche where it beats tuned Muon; its low-lr gain is mostly step size (see [starved/README.md](starved/README.md#results-run1)).
+[starved/](starved/README.md) tests whether Interp-0.25 beats train_gpt2.py's Muon when the matrix lr is held low: low constant lr, late-training warmdown (switching to Interp-0.25 mid-run), and continued training from Muon checkpoints. Paired seeds (0-4; 0-2 for fine-tuning) with 95% intervals. Result: no low-lr niche where it beats tuned Muon; its low-lr gain is mostly step size (see [starved/README.md](starved/README.md#results-run1)).
 
 ## Analysis and tests
 

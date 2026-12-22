@@ -113,10 +113,10 @@ span.old-anchor { display: block; scroll-margin-top: 110px; }
 <header class="top"><a class="site" href="index.html">Condition-number-adaptive Muon</a><nav><a class="" href="index.html">Report</a><a class="on" href="summary.html">Summary</a><a class="" href="notebook.html">Notebook</a><a class="" href="paper.pdf">Report (PDF)</a><a class="" href="analysis_training_runs_final.pdf">Notebook (PDF)</a><a class="" href="https://github.com/jhshi1879/condition-number-adaptive-muon">Repository</a></nav></header>
 <div class="layout">
 <aside class="toc"><div class="toc-head">Contents <button type="button" onclick="toggleAll()">expand / collapse all</button></div>
-<ul><li><a href="#top">(Top)</a></li><li><a href="#question-and-short-answer">Question and short answer</a></li><li><a href="#setup">Setup</a></li><li><a href="#results-in-the-order-they-were-run">Results, in the order they were run</a><ul><li><a href="#original-adaptive-pilot-124m-single-runs">1. Original adaptive pilot (124M, single runs)</a></li><li><a href="#fixed-transform-screening-and-paired-confirmation-6-layer-exact-svd">2. Fixed-transform screening and paired confirmation (6-layer, exact
-SVD)</a></li><li><a href="#diagnosing-the-adaptive-pilot">3. Diagnosing the adaptive pilot (report Section 6)</a></li><li><a href="#partial-whitening-at-starved-step-sizes-6-layer">4. Partial whitening at starved step sizes (6-layer, report Section
-6.7)</a></li><li><a href="#rebuilt-adaptive-muon-on-muon-s-update-path-124m">5. Rebuilt adaptive Muon on Muon’s update path (124M, report Section
-7)</a></li><li><a href="#muon-variants-beyond-llm-training">6. Muon variants beyond LLM training (report Section 8)</a><ul><li><a href="#task-formulations">Task formulations (report Section 8.1)</a></li><li><a href="#held-out-results">Held-out results (report Section 8.2)</a></li></ul></li></ul></li><li><a href="#limitations">Limitations</a></li><li><a href="#where-things-are">Where things are</a></li></ul></aside>
+<ul><li><a href="#top">(Top)</a></li><li><a href="#question-and-short-answer">Question and short answer</a></li><li><a href="#setup">Setup</a></li><li><a href="#results-in-the-order-they-were-run">Results, in the order they were run</a><ul><li><a href="#original-adaptive-moment-pilot-124m-single-runs">1. Original Adaptive-Moment pilot (124M, single runs)</a></li><li><a href="#fixed-transform-screening-and-paired-confirmation-6-layer-exact-svd">2. Fixed-transform screening and paired confirmation (6-layer, exact
+SVD)</a></li><li><a href="#diagnosing-the-adaptive-moment-pilot">3. Diagnosing the Adaptive-Moment pilot (report Section 6)</a></li><li><a href="#interp-0-25-at-below-optimal-learning-rates-6-layer">4. Interp-0.25 at below-optimal learning rates (6-layer, report
+Section 6.7)</a></li><li><a href="#adaptive-exact-adaptive-muon-rebuilt-on-muon-s-update-path-124m">5. Adaptive-Exact: adaptive Muon rebuilt on Muon’s update path (124M,
+report Section 7)</a></li><li><a href="#muon-variants-beyond-llm-training">6. Muon variants beyond LLM training (report Section 8)</a><ul><li><a href="#task-formulations">Task formulations (report Section 8.1)</a></li><li><a href="#held-out-results">Held-out results (report Section 8.2)</a></li></ul></li></ul></li><li><a href="#limitations">Limitations</a></li><li><a href="#where-things-are">Where things are</a></li></ul></aside>
 <main id="top">
 <h1 class="title">Condition-number-adaptive Muon: summary of the final submission</h1>
 <div class="tagline">Summary of the final submission</div>
@@ -137,7 +137,7 @@ wording), with <code>summary.html</code> (this summary),
 <code>notebook.html</code> (the notebook with its saved outputs) and
 both PDFs. GitHub’s file viewer does not display
 <code>analysis_training_runs_final.pdf</code> (3.9 MB), though the file
-is a valid 104-page PDF; open it from the website or download it.</p>
+is a valid 106-page PDF; open it from the website or download it.</p>
 </div>
 <details class="sec lvl0" open id="question-and-short-answer"><summary><h2>Question and short answer</h2><a class="sec-link" href="#question-and-short-answer" title="Copy link to this section" aria-label="Copy link to section: Question and short answer">&#128279;</a></summary><div class="sec-body">
 <p>Muon orthogonalizes each hidden-layer momentum matrix, setting every
@@ -150,10 +150,11 @@ FineWeb10B.</p>
 <p><strong>Answer: no variant beats LR-tuned Muon.</strong> Fixed
 transforms looked good only against their own baselines, which had a
 step size 20–40× too small. Once each method used Muon’s step scale and
-its own tuned learning rate, Muon won every comparison: in GPT
-pre-training (6-layer and 124M), at starved learning rates, late in
-training, in fine-tuning, and on nine non-LLM tasks. We do not recommend
-scaling any of the transforms.</p>
+its own tuned learning rate, Muon (or Muon-RMS, its unit-RMS rescaling)
+won every comparison: in GPT pre-training (6-layer and 124M), at
+below-optimal learning rates, late in training, in fine-tuning, and on
+nine non-LLM tasks. We do not recommend scaling any of the
+transforms.</p>
 </div></details><details class="sec lvl0" open id="setup"><summary><h2>Setup</h2><a class="sec-link" href="#setup" title="Copy link to this section" aria-label="Copy link to section: Setup">&#128279;</a></summary><div class="sec-body">
 <ul>
 <li><strong>Data:</strong> FineWeb10B GPT-2 token shards. Validation
@@ -166,12 +167,101 @@ loss is measured on the held-out validation shard.</li>
 share initialization and data, with two-sided 95% <em>t</em>-intervals.
 The fixed-transform confirmation uses Bonferroni-adjusted intervals over
 12 comparisons.</li>
-<li><strong>“Muon”</strong> means <code>train_gpt2.py</code>’s
-Newton–Schulz Muon with its √max(m,n) step scale. The pilots use an α=1
-arm renormalized to unit RMS (called rms1 where it matters). In the
-tables, negative loss differences favour the candidate.</li>
+<li><strong>Names</strong> (one per method; see the notation table
+below). In the tables, negative loss differences favour the
+candidate.</li>
 </ul>
-</div></details><details class="sec lvl0" open id="results-in-the-order-they-were-run"><summary><h2>Results, in the order they were run</h2><a class="sec-link" href="#results-in-the-order-they-were-run" title="Copy link to this section" aria-label="Copy link to section: Results, in the order they were run">&#128279;</a></summary><div class="sec-body"><details class="sec lvl1" open id="original-adaptive-pilot-124m-single-runs"><summary><h3>1. Original adaptive pilot (124M, single runs)</h3><a class="sec-link" href="#original-adaptive-pilot-124m-single-runs" title="Copy link to this section" aria-label="Copy link to section: 1. Original adaptive pilot (124M, single runs)">&#128279;</a></summary><div class="sec-body">
+<p>s = √max(m,n), rms(X) = √min(m,n)·X/‖X‖_F, so s·rms(X) has unit
+root-mean-square entries. Saved figures from the original notebook use
+the older identifiers in the last column.</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>name</th>
+<th>update or transform</th>
+<th>code / result identifiers</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Muon</td>
+<td>s·NS(M), as in <code>train_gpt2.py</code></td>
+<td><code>muon</code></td>
+</tr>
+<tr class="even">
+<td>Muon-RMS</td>
+<td>s·rms(NS(M))</td>
+<td><code>rms1</code>; pilot α=1 arm</td>
+</tr>
+<tr class="odd">
+<td>Interp-0.25</td>
+<td>s·rms(0.75 M/‖M‖_F + 0.25 NS(M))</td>
+<td><code>interp</code>, <code>a0.25</code>,
+<code>--alpha 0.25</code></td>
+</tr>
+<tr class="even">
+<td>Adaptive-Moment</td>
+<td>original rule: α from the moment estimate κ̂, degree-32 Chebyshev
+power σ^(1−α) (124M run: EMA momentum, no s; six-layer retest: Muon’s
+momentum and s)</td>
+<td><code>train_gpt2_cond_muon.py</code>,
+<code>--alpha adaptive</code></td>
+</tr>
+<tr class="odd">
+<td>Adaptive-Exact</td>
+<td>α from the exact 95/5 ratio κ; NS(M) reweighted by (σ/σ_max)^(1−α),
+so α=1 is Muon</td>
+<td><code>rebuild/train_rebuilt.py</code>, <code>adapt</code> (rebuild
+results), <code>adaptive</code> (beyond_llm)</td>
+</tr>
+<tr class="even">
+<td>NorMuon</td>
+<td>NS(M) with row-wise second-moment normalization</td>
+<td><code>normuon</code></td>
+</tr>
+<tr class="odd">
+<td>SVD-Polar</td>
+<td>exact SVD, σ̄ = 1 (reference)</td>
+<td>linear α=1, exact Muon, all directions, top 100%</td>
+</tr>
+<tr class="even">
+<td>SVD-Momentum</td>
+<td>σ̄ = σ (reference)</td>
+<td>momentum baseline</td>
+</tr>
+<tr class="odd">
+<td>SVD-Interp-α</td>
+<td>σ̄ = (1−α)σ + α</td>
+<td>linear α</td>
+</tr>
+<tr class="even">
+<td>SVD-Clip-c / SVD-ClipLow-c</td>
+<td>σ̄ = min(σ, q) / max(σ, q), q = c·median</td>
+<td>upper (lower) clip</td>
+</tr>
+<tr class="odd">
+<td>SVD-Top-f / SVD-Bottom-f</td>
+<td>largest (smallest) fraction f set to 1, others unchanged</td>
+<td>selective top (bottom) f</td>
+</tr>
+<tr class="even">
+<td>SVD-LowRank-f</td>
+<td>largest fraction f set to 1, others 0</td>
+<td>low-rank top f</td>
+</tr>
+<tr class="odd">
+<td>Power-α</td>
+<td>σ̄ = σ(σ²+δ²)^(−α/2) (regularized eigensolve)</td>
+<td>power α, fixed-alpha</td>
+</tr>
+</tbody>
+</table>
+</div></details><details class="sec lvl0" open id="results-in-the-order-they-were-run"><summary><h2>Results, in the order they were run</h2><a class="sec-link" href="#results-in-the-order-they-were-run" title="Copy link to this section" aria-label="Copy link to section: Results, in the order they were run">&#128279;</a></summary><div class="sec-body"><details class="sec lvl1" open id="original-adaptive-moment-pilot-124m-single-runs"><summary><h3>1. Original Adaptive-Moment pilot (124M, single runs)</h3><a class="sec-link" href="#original-adaptive-moment-pilot-124m-single-runs" title="Copy link to this section" aria-label="Copy link to section: 1. Original Adaptive-Moment pilot (124M, single runs)">&#128279;</a></summary><div class="sec-body"><span id="original-adaptive-pilot-124m-single-runs" class="old-anchor"></span>
 <table>
 <thead>
 <tr class="header">
@@ -195,31 +285,26 @@ tables, negative loss differences favour the candidate.</li>
 <td style="text-align: right;">1,191 ms</td>
 </tr>
 <tr class="odd">
-<td>adaptive Muon</td>
+<td>Adaptive-Moment</td>
 <td style="text-align: right;">3.7021</td>
 <td style="text-align: right;">6,200</td>
 <td style="text-align: right;">1,409 ms</td>
 </tr>
 </tbody>
 </table>
-<p>Adaptive was 13.0% worse and 18.2% slower per step. It also used a
-10-step warmdown (Muon: 1,800) and a different momentum, so this run
-alone could not say why it lost. Separate A100 speedruns: AdamW 3.2790
-(9,536 steps), Muon 3.2789, adaptive 3.6825 and fixed α=0.9375 3.6409
-(6,200 steps each). Muon matched AdamW with 35% fewer steps. At step
-6,200, AdamW was at about 3.431, interpolated between 3.4331 at step
-6,125 and 3.4291 at 6,250. Its warmdown had not yet started, so the
-schedules are not matched.</p>
+<p>Adaptive-Moment was 13.0% worse and 18.2% slower per step. It also
+used a 10-step warmdown (Muon: 1,800) and a different momentum, so this
+run alone could not say why it lost. Separate A100 speedruns: AdamW
+3.2790 (9,536 steps), Muon 3.2789, Adaptive-Moment 3.6825 and
+Power-0.9375 3.6409 (6,200 steps each). Muon matched AdamW with 35%
+fewer steps. At step 6,200, AdamW was at about 3.431, interpolated
+between 3.4331 at step 6,125 and 3.4291 at 6,250. Its warmdown had not
+yet started, so the schedules are not matched.</p>
 </div></details><details class="sec lvl1" open id="fixed-transform-screening-and-paired-confirmation-6-layer-exact-svd"><summary><h3>2. Fixed-transform screening and paired confirmation (6-layer, exact
 SVD)</h3><a class="sec-link" href="#fixed-transform-screening-and-paired-confirmation-6-layer-exact-svd" title="Copy link to this section" aria-label="Copy link to section: 2. Fixed-transform screening and paired confirmation (6-layer, exact SVD)">&#128279;</a></summary><div class="sec-body">
-<p>Five seeds per comparison. Each row has its own reference, so the
-rows are not a common ranking.</p>
+<p>Five seeds per comparison. Each row has its own reference run
+(separate runs per family), so the rows are not a common ranking.</p>
 <table>
-<colgroup>
-<col style="width: 27%" />
-<col style="width: 36%" />
-<col style="width: 36%" />
-</colgroup>
 <thead>
 <tr class="header">
 <th>candidate vs. its reference</th>
@@ -229,32 +314,32 @@ rows are not a common ranking.</p>
 </thead>
 <tbody>
 <tr class="odd">
-<td>linear α=0.25 vs linear α=1</td>
+<td>SVD-Interp-0.25 vs SVD-Polar</td>
 <td style="text-align: right;">−0.00185</td>
 <td style="text-align: right;">−0.19245 [−0.227, −0.157]</td>
 </tr>
 <tr class="even">
-<td>upper clip 2× median vs exact Muon</td>
+<td>SVD-Clip-2 vs SVD-Polar</td>
 <td style="text-align: right;">−0.01084</td>
 <td style="text-align: right;">−0.10294 [−0.130, −0.076]</td>
 </tr>
 <tr class="odd">
-<td>selective top 25% vs all directions</td>
+<td>SVD-Top-0.25 vs SVD-Polar</td>
 <td style="text-align: right;">−0.01189</td>
 <td style="text-align: right;">−0.17134 [−0.203, −0.140]</td>
 </tr>
 <tr class="even">
-<td>low-rank top 25% vs top 100%</td>
+<td>SVD-LowRank-0.25 vs SVD-Polar</td>
 <td style="text-align: right;">−0.01173</td>
 <td style="text-align: right;">−0.17029 [−0.202, −0.138]</td>
 </tr>
 <tr class="odd">
-<td>power α=0.9375 vs power α=1</td>
+<td>Power-0.9375 vs Power-1</td>
 <td style="text-align: right;">+0.00056</td>
 <td style="text-align: right;">−0.04097 [−0.049, −0.033]</td>
 </tr>
 <tr class="even">
-<td>power α=1.0625 vs power α=1</td>
+<td>Power-1.0625 vs Power-1</td>
 <td style="text-align: right;">−0.00021</td>
 <td style="text-align: right;">+0.04685 [+0.036, +0.057]</td>
 </tr>
@@ -262,7 +347,7 @@ rows are not a common ranking.</p>
 </table>
 <p>These baselines rescaled updates to Frobenius norm √min(m,n) without
 Muon’s √max(m,n) factor, which is the confound tested next.</p>
-</div></details><details class="sec lvl1" open id="diagnosing-the-adaptive-pilot"><summary><h3>3. Diagnosing the adaptive pilot (report Section 6)</h3><a class="sec-link" href="#diagnosing-the-adaptive-pilot" title="Copy link to this section" aria-label="Copy link to section: 3. Diagnosing the adaptive pilot (report Section 6)">&#128279;</a></summary><div class="sec-body"><span id="follow-up-diagnostics-december-2026" class="old-anchor"></span>
+</div></details><details class="sec lvl1" open id="diagnosing-the-adaptive-moment-pilot"><summary><h3>3. Diagnosing the Adaptive-Moment pilot (report Section 6)</h3><a class="sec-link" href="#diagnosing-the-adaptive-moment-pilot" title="Copy link to this section" aria-label="Copy link to section: 3. Diagnosing the Adaptive-Moment pilot (report Section 6)">&#128279;</a></summary><div class="sec-body"><span id="diagnosing-the-adaptive-pilot" class="old-anchor"></span><span id="follow-up-diagnostics-december-2026" class="old-anchor"></span>
 <table>
 <colgroup>
 <col style="width: 33%" />
@@ -278,22 +363,22 @@ Muon’s √max(m,n) factor, which is the confound tested next.</p>
 </thead>
 <tbody>
 <tr class="odd">
-<td>LR-tuned pilot, linear α=0.25 (6-layer)</td>
-<td>Muon vs α=0.25, both with Muon’s step scale; lr grid × seeds 0–2,
-held-out seeds 3–5; RTX 4090</td>
-<td>Muon wins by <strong>+0.052</strong> [+0.017, +0.087]. The earlier
-−0.19 came from the missing step scale.</td>
+<td>LR-tuned pilot, Interp-0.25 (6-layer)</td>
+<td>Muon-RMS vs Interp-0.25, both with Muon’s step scale; lr grid ×
+seeds 0–2, held-out seeds 3–5; RTX 4090</td>
+<td>Muon-RMS wins by <strong>+0.052</strong> [+0.017, +0.087]. The
+earlier −0.19 came from the missing step scale.</td>
 </tr>
 <tr class="even">
-<td>LR-tuned pilot, original adaptive α (6-layer)</td>
-<td>the original rule with Muon’s momentum and step scale; adaptive lr
-{0.9, 1.8, 3.6, 7.2}e-4</td>
-<td>Muon wins by <strong>+0.373</strong> [+0.342, +0.405]. Adaptive’s
-best lr is 4× lower than Muon’s and it degrades sharply above it (5.07,
-6.20). Mean α ≈ 0.33.</td>
+<td>LR-tuned pilot, Adaptive-Moment (6-layer)</td>
+<td>the original rule with Muon’s momentum and step scale;
+Adaptive-Moment lr {0.9, 1.8, 3.6, 7.2}e-4</td>
+<td>Muon-RMS wins by <strong>+0.373</strong> [+0.342, +0.405].
+Adaptive-Moment’s best lr is 4× lower than Muon-RMS’s and it degrades
+sharply above it (5.07, 6.20). Mean α ≈ 0.33.</td>
 </tr>
 <tr class="odd">
-<td>Exp 1: is fixed α=1 Muon? (124M)</td>
+<td>Exp 1: is Adaptive-Moment with fixed α=1 Muon? (124M)</td>
 <td>500-step runs on an H100</td>
 <td>No: 4.868 vs Muon’s 3.975. With Muon’s momentum and scale added:
 4.138. The step is 25–50× smaller on synthetic matrices.</td>
@@ -313,40 +398,41 @@ for these shapes.</td>
 </tr>
 <tr class="even">
 <td>Exp 4: matched 1,800-step warmdown (124M)</td>
-<td>adaptive with Muon’s warmdown, 6,200 steps</td>
+<td>Adaptive-Moment with Muon’s warmdown, 6,200 steps</td>
 <td>Incomplete: an automatic time limit ended it at about step 4,850.
 Before any warmdown the gap to Muon was already 0.39 of the final 0.40,
 so the warmdown explains little.</td>
 </tr>
 </tbody>
 </table>
-</div></details><details class="sec lvl1" open id="partial-whitening-at-starved-step-sizes-6-layer"><summary><h3>4. Partial whitening at starved step sizes (6-layer, report Section
-6.7)</h3><a class="sec-link" href="#partial-whitening-at-starved-step-sizes-6-layer" title="Copy link to this section" aria-label="Copy link to section: 4. Partial whitening at starved step sizes (6-layer, report Section 6.7)">&#128279;</a></summary><div class="sec-body">
-<p>Is α=0.25 useful where the learning rate is held low on purpose?
-Arms: exact Muon, rms1 (α=1 at unit RMS) and a0.25.</p>
+</div></details><details class="sec lvl1" open id="interp-0-25-at-below-optimal-learning-rates-6-layer"><summary><h3>4. Interp-0.25 at below-optimal learning rates (6-layer, report
+Section 6.7)</h3><a class="sec-link" href="#interp-0-25-at-below-optimal-learning-rates-6-layer" title="Copy link to this section" aria-label="Copy link to section: 4. Interp-0.25 at below-optimal learning rates (6-layer, report Section 6.7)">&#128279;</a></summary><div class="sec-body"><span id="partial-whitening-at-starved-step-sizes-6-layer" class="old-anchor"></span>
+<p>Is Interp-0.25 useful where the learning rate is held low on purpose?
+Arms: Muon, Muon-RMS and Interp-0.25.</p>
 <ul>
-<li><strong>Low fixed lr:</strong> a0.25 beats Muon by 0.13–0.23, but
-rms1 alone already wins by 0.11–0.13. Most of the gain is step size. The
-direction effect (a0.25 − rms1) shrinks to −0.017 at 1.8e-4. At Muon’s
-tuned lr, Muon is 0.118 ahead of the best low-lr a0.25 run.</li>
-<li><strong>Late training:</strong> switching to a0.25 at warmdown start
-hurts (+0.031 [+0.029, +0.032]). Switching to rms1 helps slightly
-(−0.005).</li>
+<li><strong>Low fixed lr:</strong> Interp-0.25 beats Muon by 0.13–0.23,
+but Muon-RMS alone already wins by 0.11–0.13. Most of the gain is step
+size. The direction effect (Interp-0.25 − Muon-RMS) shrinks to −0.017 at
+1.8e-4. At Muon’s tuned lr, Muon is 0.118 ahead of the best low-lr
+Interp-0.25 run.</li>
+<li><strong>Late training:</strong> switching to Interp-0.25 at warmdown
+start hurts (+0.031 [+0.029, +0.032]). Switching to Muon-RMS helps
+slightly (−0.005).</li>
 <li><strong>Fine-tuning from Muon checkpoints:</strong> at each arm’s
 best lr, Muon wins by +0.011 [+0.008, +0.014].</li>
 </ul>
-</div></details><details class="sec lvl1" open id="rebuilt-adaptive-muon-on-muon-s-update-path-124m"><summary><h3>5. Rebuilt adaptive Muon on Muon’s update path (124M, report Section
-7)</h3><a class="sec-link" href="#rebuilt-adaptive-muon-on-muon-s-update-path-124m" title="Copy link to this section" aria-label="Copy link to section: 5. Rebuilt adaptive Muon on Muon&#x27;s update path (124M, report Section 7)">&#128279;</a></summary><div class="sec-body">
-<p>The optimizer was rebuilt so that α=1 <em>is</em> Muon (bitwise on
-CPU; 3.9744 vs 3.9740 on GPU). It uses an exact κ (float64 eigensolve
-every 25 steps) and an exact spectral reweighting. Both arms were
-LR-tuned on seed 0, then tested on held-out seeds:</p>
+</div></details><details class="sec lvl1" open id="adaptive-exact-adaptive-muon-rebuilt-on-muon-s-update-path-124m"><summary><h3>5. Adaptive-Exact: adaptive Muon rebuilt on Muon’s update path (124M,
+report Section 7)</h3><a class="sec-link" href="#adaptive-exact-adaptive-muon-rebuilt-on-muon-s-update-path-124m" title="Copy link to this section" aria-label="Copy link to section: 5. Adaptive-Exact: adaptive Muon rebuilt on Muon&#x27;s update path (124M, report Section 7)">&#128279;</a></summary><div class="sec-body"><span id="rebuilt-adaptive-muon-on-muon-s-update-path-124m" class="old-anchor"></span>
+<p>The optimizer was rebuilt, as Adaptive-Exact, so that α=1 <em>is</em>
+Muon (bitwise on CPU; 3.9744 vs 3.9740 on GPU). It uses an exact κ
+(float64 eigensolve every 25 steps) and an exact spectral reweighting.
+Both arms were LR-tuned on seed 0, then tested on held-out seeds:</p>
 <table>
 <thead>
 <tr class="header">
 <th>seed</th>
 <th style="text-align: right;">Muon ×2</th>
-<th style="text-align: right;">adaptive ×0.5</th>
+<th style="text-align: right;">Adaptive-Exact ×0.5</th>
 <th style="text-align: right;">difference</th>
 </tr>
 </thead>
@@ -443,13 +529,13 @@ the arms differ only in the transform
 <ul>
 <li><strong>Muon:</strong>
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>T</mi><mrow><mo stretchy="true" form="prefix">(</mo><mover><mi>G</mi><mo accent="true">̃</mo></mover><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><mi>O</mi></mrow><annotation encoding="application/x-tex">T(\tilde G)=O</annotation></semantics></math>.</li>
-<li><strong>rms1:</strong>
+<li><strong>Muon-RMS:</strong>
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>T</mi><mrow><mo stretchy="true" form="prefix">(</mo><mover><mi>G</mi><mo accent="true">̃</mo></mover><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><mrow><mi mathvariant="normal">r</mi><mi mathvariant="normal">m</mi><mi mathvariant="normal">s</mi></mrow><mrow><mo stretchy="true" form="prefix">(</mo><mi>O</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">T(\tilde G)=\mathrm{rms}(O)</annotation></semantics></math>.</li>
-<li><strong>interp:</strong>
+<li><strong>Interp-0.25:</strong>
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>T</mi><mrow><mo stretchy="true" form="prefix">(</mo><mover><mi>G</mi><mo accent="true">̃</mo></mover><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><mrow><mi mathvariant="normal">r</mi><mi mathvariant="normal">m</mi><mi mathvariant="normal">s</mi></mrow><mo minsize="1.2" maxsize="1.2" stretchy="false" form="prefix">(</mo><mrow><mo stretchy="true" form="prefix">(</mo><mn>1</mn><mo>−</mo><mi>α</mi><mo stretchy="true" form="postfix">)</mo></mrow><mover><mi>G</mi><mo accent="true">̃</mo></mover><mi>/</mi><mo stretchy="false" form="prefix">∥</mo><mover><mi>G</mi><mo accent="true">̃</mo></mover><msub><mo stretchy="false" form="postfix">∥</mo><mi>F</mi></msub><mo>+</mo><mi>α</mi><mi>O</mi><mo minsize="1.2" maxsize="1.2" stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">T(\tilde G)=\mathrm{rms}\big((1-\alpha)\tilde G/\lVert\tilde G\rVert_F+\alpha O\big)</annotation></semantics></math>
 with
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi><mo>=</mo><mn>0.25</mn></mrow><annotation encoding="application/x-tex">\alpha=0.25</annotation></semantics></math>.</li>
-<li><strong>adaptive:</strong>
+<li><strong>Adaptive-Exact:</strong>
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>κ</mi><mo>=</mo><msub><mi>σ</mi><mrow><mn>95</mn><mi>%</mi></mrow></msub><mi>/</mi><msub><mi>σ</mi><mrow><mn>5</mn><mi>%</mi></mrow></msub></mrow><annotation encoding="application/x-tex">\kappa=\sigma_{95\%}/\sigma_{5\%}</annotation></semantics></math>
 from the exact singular values of
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mover><mi>G</mi><mo accent="true">̃</mo></mover><annotation encoding="application/x-tex">\tilde G</annotation></semantics></math>
@@ -491,7 +577,7 @@ uses
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>β</mi><mn>1</mn></msub><mo>,</mo><msub><mi>β</mi><mn>2</mn></msub><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><mrow><mo stretchy="true" form="prefix">(</mo><mn>0.9</mn><mo>,</mo><mn>0.999</mn><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">(\beta_1,\beta_2)=(0.9,0.999)</annotation></semantics></math>.
 Where
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>W</mi><mrow><mi>q</mi><mi>k</mi><mi>v</mi></mrow></msub><annotation encoding="application/x-tex">W_{qkv}</annotation></semantics></math>
-is split into three blocks (ViT-B/16), rms1, interp and
+is split into three blocks (ViT-B/16), Muon-RMS, Interp-0.25 and
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>s</mi><annotation encoding="application/x-tex">s</annotation></semantics></math>
 act on each block, while NorMuon normalizes the rows of the stacked
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>3</mn><mi>d</mi><mo>×</mo><mi>d</mi></mrow><annotation encoding="application/x-tex">3d\times d</annotation></semantics></math>
@@ -683,10 +769,10 @@ for regression). ▲/▽ marks an interval above/below zero.</p>
 <th>task (baseline)</th>
 <th style="text-align: right;">Muon</th>
 <th style="text-align: right;">baseline</th>
-<th style="text-align: right;">rms1</th>
-<th style="text-align: right;">interp α=0.25</th>
+<th style="text-align: right;">Muon-RMS</th>
+<th style="text-align: right;">Interp-0.25</th>
 <th style="text-align: right;">NorMuon</th>
-<th style="text-align: right;">adaptive</th>
+<th style="text-align: right;">Adaptive-Exact</th>
 </tr>
 </thead>
 <tbody>
@@ -773,9 +859,9 @@ for regression). ▲/▽ marks an interval above/below zero.</p>
 </tr>
 </tbody>
 </table>
-<p>No variant beat tuned Muon on any task. rms1 tied everywhere.
-Adaptive lost on all three tasks it ran and was screened out of the
-large tasks. Partial whitening’s largest estimates are in LoRA, but no
+<p>No variant beat tuned Muon on any task. Muon-RMS tied everywhere.
+Adaptive-Exact lost on all three tasks it ran and was screened out of
+the large tasks. Interp-0.25’s largest estimates are in LoRA, but no
 interval excludes zero with three seeds: that is a lead for a larger
 test, not a finding.</p>
 </div></details></div></details></div></details><details class="sec lvl0" open id="limitations"><summary><h2>Limitations</h2><a class="sec-link" href="#limitations" title="Copy link to this section" aria-label="Copy link to section: Limitations">&#128279;</a></summary><div class="sec-body">
@@ -826,13 +912,13 @@ full list.</p>
 <code>8ffbbf2</code>, <code>501fb4c</code></td>
 </tr>
 <tr class="even">
-<td>starved step</td>
+<td>Interp-0.25 at low learning rates</td>
 <td><code>starved/</code></td>
 <td>Sec 6.7</td>
 <td><code>15cdbf6</code>, <code>68b1179</code></td>
 </tr>
 <tr class="odd">
-<td>rebuilt adaptive</td>
+<td>Adaptive-Exact</td>
 <td><code>rebuild/</code></td>
 <td>Sec 7</td>
 <td><code>c736193</code>, <code>ce76d84</code>, <code>9d83600</code>,

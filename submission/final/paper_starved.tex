@@ -1,23 +1,23 @@
-% Starved-step follow-up (December 2026). Numbers come from
+% Below-optimal learning-rate test (December 2026). Numbers come from
 % starved/results/run1/summary.json (branch starved-step, results commit 68b1179).
-\subsection{Does partial whitening help when the step size is starved?}
+\subsection{Does Interp-0.25 help at below-optimal learning rates?}
 \label{sec:starved}
 The pilot left one opening: at its smallest learning rate ($1.8\times10^{-4}$,
-a quarter of Muon's best) linear interpolation with $\alpha=0.25$ was ahead of
-the pilot's $\alpha=1$ baseline (4.343 vs.\ 4.359, three seeds, no interval).
-If partial whitening helps whenever the step is too small, it could still be
+a quarter of Muon-RMS's best) Interp-0.25 was ahead of
+Muon-RMS (4.343 vs.\ 4.359, three seeds, no interval).
+If Interp-0.25 helps whenever the step is too small, it could still be
 useful where the learning rate is held low on purpose: late in training and
 in fine-tuning. We tested three such settings on the pilot's 6-layer model.\footnote{Code and results: \texttt{starved/} (branch \texttt{starved-step};
 code \texttt{15cdbf6}, \texttt{9889aae}, \texttt{028cd41}, \texttt{6385813}; results
 \texttt{68b1179}; figures \texttt{075c81e}).}
 
-Three arms were compared. \emph{Muon} is \texttt{train\_gpt2.py}'s optimizer
-exactly: the raw Newton--Schulz output times $\sqrt{\max(m,n)}$, checked
-against the original class in a unit test. \emph{rms1} is the pilot's baseline,
-$\alpha=1$ renormalized so every update entry has RMS 1. \emph{a0.25} is
-$0.75\,M/\|M\|_F+0.25\,\mathrm{NS}(M)$, also renormalized to RMS 1. The rms1
-arm separates two effects. Raw NS5 output has RMS below 1, so at the same
-learning rate the RMS-1 arms take larger steps than Muon; $\text{a0.25}-\text{rms1}$
+Three arms were compared (Table~\ref{tab:notation}). \emph{Muon} is
+\texttt{train\_gpt2.py}'s optimizer exactly: the raw Newton--Schulz output times
+$\sqrt{\max(m,n)}$, checked against the original class in a unit test.
+\emph{Muon-RMS}, the pilot's baseline, renormalizes that update so every entry has
+RMS 1. \emph{Interp-0.25} is $0.75\,M/\|M\|_F+0.25\,\mathrm{NS}(M)$, also
+renormalized to RMS 1. Muon-RMS separates two effects. Raw NS5 output has RMS below 1, so at the same
+learning rate the RMS-1 arms take larger steps than Muon; $\text{Interp-0.25}-\text{Muon-RMS}$
 is the effect of the direction alone. Every comparison is a paired difference
 over seeds that share initialization and data, with a two-sided 95\%
 $t$-interval. Only the matrix learning rate was varied; AdamW on the
@@ -25,70 +25,70 @@ embedding and head was unchanged.
 
 \begin{table}[H]
 \centering\small
-\caption{Starved-step results: final validation loss, and paired differences
+\caption{Interp-0.25 at below-optimal learning rates: final validation loss, and paired differences
 (arm minus baseline) with 95\% intervals. Negative favours the arm.}
 \label{tab:starved}
 \resizebox{\linewidth}{!}{%
 \begin{tabular}{@{}lrrrlll@{}}
 \toprule
 \multicolumn{7}{@{}l}{\emph{Low learning rate} (500 steps, 10-step warmdown, seeds 0--4)}\\
-lr & Muon & rms1 & a0.25 & a0.25$-$Muon & rms1$-$Muon & a0.25$-$rms1\\
+lr & Muon & Muon-RMS & Interp-0.25 & Interp-0.25$-$Muon & Muon-RMS$-$Muon & Interp-0.25$-$Muon-RMS\\
 \midrule
 $4.5\times10^{-5}$ & 5.029 & 4.903 & 4.799 & $-0.230$ [$-0.251,-0.208$] & $-0.125$ [$-0.139,-0.112$] & $-0.105$ [$-0.114,-0.096$]\\
 $9\times10^{-5}$ & 4.763 & 4.634 & 4.567 & $-0.196$ [$-0.212,-0.180$] & $-0.129$ [$-0.138,-0.119$] & $-0.067$ [$-0.088,-0.046$]\\
 $1.8\times10^{-4}$ & 4.470 & 4.359 & 4.342 & $-0.128$ [$-0.147,-0.108$] & $-0.110$ [$-0.124,-0.097$] & $-0.017$ [$-0.032,-0.003$]\\
-$7.2\times10^{-4}$ & 4.224 & & & \multicolumn{3}{l}{best a0.25 above minus this: $+0.118$ [$+0.109,+0.127$]}\\
+$7.2\times10^{-4}$ & 4.224 & & & \multicolumn{3}{l}{best Interp-0.25 above minus this: $+0.118$ [$+0.109,+0.127$]}\\
 \midrule
 \multicolumn{7}{@{}l}{\emph{Late training} (500 steps, 250-step linear warmdown, Muon lr tuned to $1.44\times10^{-3}$, seeds 0--4)}\\
 \multicolumn{3}{@{}l}{arm} & mean & arm$-$Muon & & \\
 \midrule
 \multicolumn{3}{@{}l}{Muon throughout} & 4.209 & & & \\
-\multicolumn{3}{@{}l}{switch to a0.25 at step 250} & 4.240 & $+0.031$ [$+0.029,+0.032$] & & \\
-\multicolumn{3}{@{}l}{switch to a0.25 at step 375} & 4.216 & $+0.007$ [$+0.006,+0.008$] & & \\
-\multicolumn{3}{@{}l}{switch to rms1 at step 250} & 4.204 & $-0.005$ [$-0.007,-0.003$] & & \\
+\multicolumn{3}{@{}l}{switch to Interp-0.25 at step 250} & 4.240 & $+0.031$ [$+0.029,+0.032$] & & \\
+\multicolumn{3}{@{}l}{switch to Interp-0.25 at step 375} & 4.216 & $+0.007$ [$+0.006,+0.008$] & & \\
+\multicolumn{3}{@{}l}{switch to Muon-RMS at step 250} & 4.204 & $-0.005$ [$-0.007,-0.003$] & & \\
 \midrule
 \multicolumn{7}{@{}l}{\emph{Fine-tuning proxy} (200 steps from each seed's Muon checkpoint on unseen shards, seeds 0--2)}\\
-lr & Muon & & a0.25 & a0.25$-$Muon & & \\
+lr & Muon & & Interp-0.25 & Interp-0.25$-$Muon & & \\
 \midrule
 $9\times10^{-5}$ & 4.109 & & 4.106 & $-0.0030$ [$-0.0033,-0.0026$] & & \\
 $1.8\times10^{-4}$ & 4.094 & & 4.093 & $-0.0005$ [$-0.0009,-0.0001$] & & \\
 $3.6\times10^{-4}$ & 4.080 & & 4.089 & $+0.0089$ [$+0.0082,+0.0096$] & & \\
 $7.2\times10^{-4}$ & 4.078 & & 4.108 & $+0.0298$ [$+0.0288,+0.0309$] & & \\
-\multicolumn{4}{@{}l}{best a0.25 ($3.6\times10^{-4}$) $-$ best Muon ($7.2\times10^{-4}$)} & $+0.0111$ [$+0.0084,+0.0138$] & & \\
+\multicolumn{4}{@{}l}{best Interp-0.25 ($3.6\times10^{-4}$) $-$ best Muon ($7.2\times10^{-4}$)} & $+0.0111$ [$+0.0084,+0.0138$] & & \\
 \bottomrule
 \end{tabular}}
 \end{table}
 
 \paragraph{Low learning rate.} With the learning rate held below Muon's best,
-a0.25 beats exact Muon at every rate (Table~\ref{tab:starved},
+Interp-0.25 beats Muon at every rate (Table~\ref{tab:starved},
 Figure~\ref{fig:starved}). Most of that gain is step size, not direction.
-The rms1 control already wins by 0.11--0.13, and its loss matches Muon run at
-1.4--1.5$\times$ the learning rate. The direction effect (a0.25 minus rms1) is
+The Muon-RMS control already wins by 0.11--0.13, and its loss matches Muon run at
+1.4--1.5$\times$ the learning rate. The direction effect (Interp-0.25 minus Muon-RMS) is
 real but shrinks as the rate approaches Muon's optimum: $-0.105$, $-0.067$ and
 $-0.017$, which is worth about another 1.1--1.3$\times$ in learning rate. At
-Muon's own tuned rate, Muon is 0.118 ahead of the best low-rate a0.25 run.
+Muon's own tuned rate, Muon is 0.118 ahead of the best low-rate Interp-0.25 run.
 
-\paragraph{Late training.} Switching to a0.25 when the warmdown starts hurts
+\paragraph{Late training.} Switching to Interp-0.25 when the warmdown starts hurts
 ($+0.031$); switching halfway through the warmdown hurts less ($+0.007$). The
 validation curve jumps up right after the switch at step 250
 (Figure~\ref{fig:starved}, right), which suggests the redirected step
-disturbs the momentum direction more than it helps. Switching to rms1 at the
+disturbs the momentum direction more than it helps. Switching to Muon-RMS at the
 same point helps slightly ($-0.005$), so the small late gain available comes
-from a larger step, not from partial whitening. Muon's tuned rate here was
+from a larger step, not from the interpolated direction. Muon's tuned rate here was
 the largest one tried ($1.44\times10^{-3}$), so its true optimum may be higher.
 
 \paragraph{Fine-tuning proxy.} Continuing from Muon checkpoints with fresh
-optimizer state, a0.25 is ahead only at the two smallest rates, by at most
+optimizer state, Interp-0.25 is ahead only at the two smallest rates, by at most
 0.003. It falls behind at larger rates, and at each arm's best rate Muon wins
 by 0.011. Muon's best was again the largest rate tried. This is continued
 training on the same distribution, not a domain shift.
 
-\paragraph{Conclusion.} Partial whitening buys roughly the same thing as a
+\paragraph{Conclusion.} Interp-0.25 buys roughly the same thing as a
 modestly larger learning rate, and that benefit vanishes once the rate is
 tuned. We found no setting (low fixed rate, warmdown or fine-tuning) where it
 beats Muon at Muon's own tuned rate. One side result: Muon's raw NS5 step has
 RMS below 1, so at the same nominal learning rate Muon behaves like an
-RMS-normalized variant at a lower rate (rms1 matches Muon run at
+RMS-normalized variant at a lower rate (Muon-RMS matches Muon run at
 1.4--1.5$\times$ the rate, from seed means).
 
 \paragraph{Caveats.} The 6-layer model is small and runs are 500 steps. Seeds
@@ -105,7 +105,7 @@ on the same seeds they are tested on.
 \includegraphics[width=0.49\linewidth]{followup_figures/starved_lowlr_loss_vs_lr.png}\hfill
 \includegraphics[width=0.49\linewidth]{followup_figures/starved_late_curves.png}\\[4pt]
 \includegraphics[width=0.75\linewidth]{followup_figures/starved_paired_differences.png}
-\caption{Starved-step experiment. Left: final loss against matrix learning
+\caption{Interp-0.25 at below-optimal learning rates. Left: final loss against matrix learning
 rate. Right: late-training validation curves (dashed lines mark the switch
 points). Bottom: every paired difference with its 95\% interval.}
 \label{fig:starved}

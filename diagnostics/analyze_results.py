@@ -21,6 +21,7 @@ GPU = ROOT / "diagnostics/results/gpu"  # H100 SXM pod: all GPU experiments
 EXP4_COMPLETE = (GPU / "logs/exp4_adaptive_wd1800.txt").exists()
 EXP4_ROOT = GPU / "logs" if EXP4_COMPLETE else ROOT / "diagnostics/results/gpu_exp4_attempt1_partial"
 OUT = ROOT / "diagnostics/results/figures"
+
 VAL = re.compile(r"^step:(\d+)/(\d+) val_loss:([\d.]+) train_time:(\d+)ms step_avg:([\d.na]+)ms")
 RECORDED = {
     "Muon (A100, recorded)": ROOT / "submission/muon-full/training.log",
@@ -29,6 +30,12 @@ RECORDED = {
 MATRIX_KIND = [("attn.c_attn.weight[0]", "Q"), ("attn.c_attn.weight[1]", "K"), ("attn.c_attn.weight[2]", "V"),
                ("attn.c_proj.weight", "attn out"), ("mlp.c_fc.weight", "MLP in"), ("mlp.c_proj.weight", "MLP out")]
 COLORS = ["#3b6fb6", "#d1495b", "#edae49", "#00798c", "#66a182", "#8d6a9f"]
+
+
+def shown(name):
+    """Legend text in the report's notation (summary.json keeps the original run names)."""
+    name = re.sub(r"\bAdaptive(?![-\w])", "Adaptive-Moment", name)  # leaves Adaptive-Exact etc. alone
+    return name.replace("Fixed alpha=0.9375", "Power-0.9375")
 
 
 def exp4_dir(run):
@@ -81,7 +88,7 @@ def exp1(summary):
     for (name, path), c in zip(runs.items(), COLORS):
         rows = val_curve(path)
         summary["exp1"][name] = dict(final(rows), curve=[(s, l) for s, l, *_ in rows])
-        ax.plot([r[0] for r in rows[1:]], [r[1] for r in rows[1:]], marker="o", ms=3, label=name, color=c)
+        ax.plot([r[0] for r in rows[1:]], [r[1] for r in rows[1:]], marker="o", ms=3, label=shown(name), color=c)
     for name, run in (("alpha1_recorded", "exp1_alpha1_recorded"), ("alpha1_muoncompat", "exp1_alpha1_muoncompat")):
         svd = load_jsonl(GPU / f"logs/{run}/svd_diagnostics.jsonl")
         med = lambda k: float(np.nanmedian([r[k] for r in svd if r[k] is not None]))
@@ -97,15 +104,15 @@ def exp4(summary):
     summary["exp4"] = {"Adaptive, warmdown 1800 (H100, this run)": final(rows)}
     fig, ax = plt.subplots(figsize=(6, 3.6))
     partial = "" if rows[-1][0] == 6200 else f", stopped at step {rows[-1][0]}"
-    ax.plot([r[0] for r in rows[1:]], [r[1] for r in rows[1:]], label=f"Adaptive, warmdown 1800 (H100, new{partial})", color=COLORS[1])
+    ax.plot([r[0] for r in rows[1:]], [r[1] for r in rows[1:]], label=shown(f"Adaptive, warmdown 1800 (H100, new{partial})"), color=COLORS[1])
     ax.axvline(4400, color="#bbbbbb", lw=0.8, ls=":")
     ax.text(4420, 4.5, "step 4,400: 1,800-step warmdown starts\n(Muon and the new run)", fontsize=6, color="#777777")
     for (name, path), c in zip(RECORDED.items(), [COLORS[0], "#999999"]):
         rec = val_curve(path)
         summary["exp4"][name] = final(rec)
-        ax.plot([r[0] for r in rec[1:]], [r[1] for r in rec[1:]], label=name, color=c, ls="--" if "Adaptive" in name else "-")
+        ax.plot([r[0] for r in rec[1:]], [r[1] for r in rec[1:]], label=shown(name), color=c, ls="--" if "Adaptive" in name else "-")
     ax.set_ylim(3.1, 4.6); ax.set_xlabel("step"); ax.set_ylabel("validation loss")
-    ax.set_title("Exp. 4: adaptive Muon with Muon's 1,800-step warmdown")
+    ax.set_title("Exp. 4: Adaptive-Moment with Muon's 1,800-step warmdown")
     ax.legend(fontsize=7); fig.tight_layout(); fig.savefig(OUT / "exp4_matched_warmdown.png", dpi=150)
     new, muon = summary["exp4"]["Adaptive, warmdown 1800 (H100, this run)"]["val_loss"], summary["exp4"]["Muon (A100, recorded)"]["val_loss"]
     old = summary["exp4"]["Adaptive, warmdown 10 (A100, recorded)"]["val_loss"]
@@ -135,7 +142,7 @@ def exp3(summary, run="exp4_adaptive_wd1800"):
     axes[1].set_yscale("log")
     for ax in axes:
         ax.set_xlabel("step"); ax.legend(fontsize=7, ncol=2)
-    fig.suptitle(f"Exp. 3: per-layer alpha and kappa-hat during the adaptive run (steps 1-{max(r['step'] for r in rows):,})", fontsize=10)
+    fig.suptitle(f"Exp. 3: per-layer alpha and kappa-hat during the Adaptive-Moment run (steps 1-{max(r['step'] for r in rows):,})", fontsize=10)
     fig.tight_layout(); fig.savefig(OUT / "exp3_alpha_kappa_per_layer.png", dpi=150)
     # per-layer heatmap of alpha over time, one panel per matrix kind
     layers = sorted({int(r["block"].split(".")[0]) for r in rows})
@@ -195,7 +202,7 @@ def exp2(summary, run="exp4_adaptive_wd1800"):
                           (err_ri, "regularized vs ideal (spectral floor)", COLORS[2]),
                           (err_pi, "polynomial vs ideal (total)", COLORS[1])):
         med = [np.nanmedian(vals[steps == s]) for s in us]
-        axes[2].plot(us, med, marker="o", ms=3, label=name, color=c)
+        axes[2].plot(us, med, marker="o", ms=3, label=shown(name), color=c)
     axes[2].set_xlabel("step"); axes[2].set_ylabel("relative Frobenius error (median over blocks)")
     axes[2].legend(fontsize=7); axes[2].set_title("Transform error vs exact SVD", fontsize=9)
     fig.tight_layout(); fig.savefig(OUT / "exp2_estimator_and_polynomial_vs_svd.png", dpi=150)
@@ -251,7 +258,7 @@ def speedruns(summary):
         ls = "--" if "new" in name else "-"
         steps = [r[0] for r in rows[1:]]; loss = [r[1] for r in rows[1:]]; hours = [r[2] / 3.6e6 for r in rows[1:]]
         note = f" (stopped at step {steps[-1]})" if "new" in name and steps[-1] < 6200 else ""
-        axes[0].plot(steps, loss, color=c, ls=ls, lw=1.6 if "new" in name else 1.2, label=f"{name}: {loss[-1]:.4f}{note}")
+        axes[0].plot(steps, loss, color=c, ls=ls, lw=1.6 if "new" in name else 1.2, label=f"{shown(name)}: {loss[-1]:.4f}{note}")
         axes[1].plot(hours, loss, color=c, ls=ls, lw=1.6 if "new" in name else 1.2)
     axes[0].set_ylim(3.15, 4.6); axes[0].set_xlabel("step"); axes[0].set_ylabel("validation loss")
     axes[1].set_xlabel("logged training time (h; hosts differ)")

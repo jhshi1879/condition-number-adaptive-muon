@@ -7,7 +7,7 @@ figures in `results/figures/`.
 
 ## LR-tuned pilot (six-layer model, RTX 4090, `pilot/results/run1/`)
 
-Muon vs. linear interpolation α=0.25, both with Muon's update scale, each arm at its own
+Muon-RMS (the α=1 arm) vs. Interp-0.25 (linear interpolation α=0.25), both with Muon's update scale, each arm at its own
 best learning rate, on held-out seeds 3–5:
 
 | | best lr | held-out val loss |

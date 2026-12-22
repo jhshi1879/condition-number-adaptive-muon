@@ -17,6 +17,10 @@ import matplotlib.pyplot as plt  # noqa: E402
 COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600"]
 ARM_COLOR = {"muon": COLORS[0], "rms1": COLORS[1], "a0.25": COLORS[2]}
 TEXT, MUTED = "#191919", "#666666"
+# Report names for the arms (the result files keep the code names muon, rms1, a0.25).
+NAME = {"muon": "Muon", "rms1": "Muon-RMS", "a0.25": "Interp-0.25"}
+LATE_NAME = {"muon": "Muon throughout", "switch250-a0.25": "Interp-0.25 from step 250",
+             "switch375-a0.25": "Interp-0.25 from step 375", "switch250-rms1": "Muon-RMS from step 250"}
 
 
 def style(ax):
@@ -35,8 +39,8 @@ def lowlr_figure(summary, out):
     muon = {float(k): v for k, v in low["muon_curve"].items()}
     lrs = sorted(muon)
     ax.plot(lrs, [muon[lr] for lr in lrs], "-o", color=ARM_COLOR["muon"], lw=2, ms=6,
-            label="muon (train_gpt2.py)")
-    for arm, label in (("rms1", "alpha=1, RMS 1"), ("a0.25", "alpha=0.25, RMS 1")):
+            label=NAME["muon"])
+    for arm, label in (("rms1", NAME["rms1"]), ("a0.25", NAME["a0.25"])):
         xs = [r["lr"] for r in low["rows"]]
         ax.plot(xs, [r[arm]["mean"] for r in low["rows"]], "-o", color=ARM_COLOR[arm], lw=2,
                 ms=6, label=label)
@@ -57,16 +61,16 @@ def lowlr_figure(summary, out):
 def comparisons(summary):
     rows = []
     for r in summary["lowlr"]["rows"]:
-        rows.append((f"low lr {r['lr']:g}: a0.25 - muon", r["a0.25_vs_muon"]))
-        rows.append((f"low lr {r['lr']:g}: rms1 - muon", r["rms1_vs_muon"]))
+        rows.append((f"low lr {r['lr']:g}: Interp-0.25 - Muon", r["a0.25_vs_muon"]))
+        rows.append((f"low lr {r['lr']:g}: Muon-RMS - Muon", r["rms1_vs_muon"]))
     b = summary["lowlr"]["a0.25_best_vs_tuned_muon"]
-    rows.append((f"best a0.25 ({b['candidate_lr']:g}) - tuned muon ({b['muon_lr']:g})", b["paired"]))
+    rows.append((f"best Interp-0.25 ({b['candidate_lr']:g}) - tuned Muon ({b['muon_lr']:g})", b["paired"]))
     for arm, e in summary["late"].items():
         if "vs_muon" in e:
-            rows.append((f"late: {arm} - muon", e["vs_muon"]))
+            rows.append((f"late: {LATE_NAME.get(arm, arm)} - Muon", e["vs_muon"]))
     for r in summary["finetune"]["rows"]:
-        rows.append((f"finetune {r['lr']:g}: a0.25 - muon", r["a0.25_vs_muon"]))
-    rows.append(("finetune best a0.25 - best muon", summary["finetune"]["a0.25_best_vs_muon_best"]))
+        rows.append((f"finetune {r['lr']:g}: Interp-0.25 - Muon", r["a0.25_vs_muon"]))
+    rows.append(("finetune best Interp-0.25 - best Muon", summary["finetune"]["a0.25_best_vs_muon_best"]))
     return [(name, p) for name, p in rows if p["mean"] is not None and p["lower"] is not None]
 
 
@@ -74,7 +78,7 @@ def forest_figure(summary, out):
     rows = comparisons(summary)
     fig, ax = plt.subplots(figsize=(7.4, 0.32 * len(rows) + 1.2))
     for i, (name, p) in enumerate(reversed(rows)):
-        color = COLORS[1] if "rms1" in name else COLORS[2] if "a0.25" in name else COLORS[3]
+        color = COLORS[1] if "Muon-RMS" in name else COLORS[2] if "Interp" in name else COLORS[3]
         ax.plot([p["lower"], p["upper"]], [i, i], color=color, lw=2)
         ax.plot(p["mean"], i, "o", color=color, ms=6)
     ax.axvline(0, color=MUTED, lw=1)
@@ -102,7 +106,8 @@ def late_figure(summary, curves, out):
         # a diverged seed's curve stops early: plot only steps every seed reached
         steps = sorted(set.intersection(*(set(c) for c in per_seed)))
         steps = [s for s in steps if s >= 200]
-        label = arm if all(500 in c for c in per_seed) else f"{arm} (a seed diverged)"
+        name = LATE_NAME.get(arm, arm)
+        label = name if all(500 in c for c in per_seed) else f"{name} (a seed diverged)"
         ax.plot(steps, [statistics.mean(c[s] for c in per_seed) for s in steps], "-o", color=color,
                 lw=2, ms=4, label=label)
     for step in (250, 375):

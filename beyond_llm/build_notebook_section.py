@@ -44,8 +44,10 @@ def cells():
              "print('Loaded', (RUN / 'summary.json').relative_to(REPO), 'tasks:', ', '.join(beyond))"),
         md(text["formulations"]),
         md(text["overview"]),
-        code("ARMS = ['baseline', 'muon', 'rms1', 'interp', 'normuon', 'adaptive']\n"
-             "rows = ['| task | metric | ' + ' | '.join(ARMS) + ' |', '|---|---|' + '---:|' * len(ARMS)]\n"
+        code("ARMS = ['baseline', 'muon', 'rms1', 'interp', 'normuon', 'adaptive']  # result-file keys\n"
+             "NAME = {'baseline': 'baseline', 'muon': 'Muon', 'rms1': 'Muon-RMS', 'interp': 'Interp-0.25',\n"
+             "        'normuon': 'NorMuon', 'adaptive': 'Adaptive-Exact'}\n"
+             "rows = ['| task | metric | ' + ' | '.join(NAME[a] for a in ARMS) + ' |', '|---|---|' + '---:|' * len(ARMS)]\n"
              "for task, s in beyond.items():\n"
              "    cell = []\n"
              "    for arm in ARMS:\n"

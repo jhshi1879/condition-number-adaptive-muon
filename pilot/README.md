@@ -1,4 +1,6 @@
-# LR-tuned pilot: Muon vs linear spectral interpolation
+# LR-tuned pilot: Muon-RMS vs Interp-0.25 (linear spectral interpolation)
+
+In the report the α=1 arm is Muon-RMS, α=0.25 is Interp-0.25 and `--alphas 1 adaptive` is Adaptive-Moment. The final report names the methods differently from the code; its notation table (paper.pdf Table 1, also in submission/final/SUMMARY.md) maps them.
 
 ## Why
 
@@ -10,7 +12,7 @@ sqrt(min(rows, cols)) and never applies vanilla Muon's sqrt(max(rows, cols))
 factor (the `scale` in `Muon.step` in `train_gpt2.py`). At the same `lr=0.00036`, its matrix
 updates are therefore 20-40x smaller than Muon's in the sweep model and
 28-55x smaller in the 124M speedrun model. No learning rate was tuned. So the
-earlier wins may only show that partial whitening helps when the step size is
+earlier wins may only show that partial whitening (SVD-Interp-0.25) helps when the step size is
 far too small.
 
 This pilot asks: **does alpha=0.25 still beat Muon when both use Muon's update

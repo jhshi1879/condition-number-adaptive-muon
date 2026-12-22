@@ -23,19 +23,20 @@ An Exploratory Study of Language-Model Training}
 Muon orthogonalizes each matrix update, setting all of its singular values to one.
 We ask whether adapting or partially undoing this flattening, per matrix and
 according to its condition number, improves training. In a 124M-parameter GPT
-pilot on FineWeb10B, condition-number-adaptive Muon reached validation loss
+pilot on FineWeb10B, condition-number-adaptive Muon (Adaptive-Moment) reached validation loss
 3.7021 against Muon's 3.2776 in single, schedule-mismatched runs. Diagnostic
 experiments identify several implementation confounds: at fixed $\alpha=1$ the
-adaptive code is not Muon (500-step loss 4.868 vs.\ 3.975), its steps are much
+Adaptive-Moment code is not Muon (500-step loss 4.868 vs.\ 3.975), its steps are much
 smaller than Muon's, and its moment-based condition-number estimate is biased low
 and caps the exponent at $\alpha\le0.457$. Removing these confounds does not rescue
-the adaptive rule. With Muon's momentum, step scale and a tuned learning rate, the original
-adaptive rule lost to a tuned Muon baseline by 0.373 (95\% CI [0.342, 0.405]) in a six-layer
-GPT, and an adaptive optimizer rebuilt so that $\alpha=1$ is exactly Muon, with an
+the adaptive rule. With Muon's momentum, step scale and a tuned learning rate, Adaptive-Moment
+lost by 0.373 (95\% CI [0.342, 0.405]) to LR-tuned Muon-RMS, Muon with unit-RMS updates, in a six-layer
+GPT, and Adaptive-Exact, rebuilt so that $\alpha=1$ is exactly Muon and using an
 exact condition number, lost by 0.435 ([0.390, 0.479]) at 124M parameters and 500
-steps. The one fixed transform retested under this control, linear interpolation with
-$\alpha=0.25$ (which beat its own reference in earlier paired comparisons), lost to
-tuned Muon by 0.052; the other transforms were not retested. Partial whitening helped
+steps. The one fixed transform retested under this control, interpolation between
+normalized momentum and its orthogonalization with weight $0.25$ (Interp-0.25, whose
+exact-SVD form beat its own reference in earlier paired comparisons), lost to
+Muon-RMS by 0.052; the other transforms were not retested. Interp-0.25 helped
 only at learning rates below the optimum, mostly by enlarging the step. On nine non-LLM
 tasks (image classification, full and LoRA fine-tuning of vision transformers,
 distillation and regression), no variant beat LR-tuned Muon. We find no evidence
@@ -49,30 +50,29 @@ outperform Muon in a 124M-parameter pilot, so we turned to fixed spectral
 transforms in a smaller, controlled testbed. Several selected transforms improved
 on their \emph{own} matched-seed reference at short budgets, but those references
 lacked Muon's step scale. Diagnostic experiments (Section~\ref{sec:followup}) show
-that the adaptive pilot also lacked that scale, and that tuned Muon beats linear
-interpolation ($\alpha=0.25$), the one fixed transform retested with it; the power
-transforms were not retested. Given the same scale and its own tuned learning
-rate, the original adaptive rule loses to Muon by 0.37 in the six-layer model.
-Partial whitening helps only below the tuned learning rate and loses to Muon once
-Muon's rate is tuned (Section~\ref{sec:starved}). An adaptive optimizer rebuilt on
-Muon's own update path still loses to tuned Muon (Section~\ref{sec:rebuild}), and on
+that the Adaptive-Moment pilot also lacked that scale, and that tuned Muon-RMS beats Interp-0.25, the one fixed transform retested with it;
+the power transforms were not retested. Given the same scale and its own tuned
+learning rate, Adaptive-Moment loses to Muon-RMS by 0.37 in the six-layer model.
+Interp-0.25 helps only below the tuned learning rate and loses to Muon once
+Muon's rate is tuned (Section~\ref{sec:starved}). Adaptive-Exact, rebuilt on
+Muon's own update path, still loses to tuned Muon (Section~\ref{sec:rebuild}), and on
 nine vision, distillation and regression tasks no variant beats tuned Muon
 (Section~\ref{sec:beyond}).
 
 \section{Contributions and Organization}
 \begin{itemize}
-\item Paired, multi-seed comparisons of fixed spectral transforms (linear
-  interpolation, clipping, selective flattening, low-rank orthogonalization and
-  fractional powers) against their own references at two budgets
+\item Paired, multi-seed comparisons of fixed spectral transforms (interpolation,
+  clipping, selective flattening, low-rank orthogonalization and fractional powers;
+  names in Table~\ref{tab:notation}) against their own references at two budgets
   (Section~\ref{sec:results}).
-\item Diagnostics of the adaptive pilot (a fixed-$\alpha=1$ equivalence check,
+\item Diagnostics of the Adaptive-Moment pilot (a fixed-$\alpha=1$ equivalence check,
   exact-SVD validation of the estimator and polynomial, per-layer
   $\widehat\kappa$/$\alpha$ logging and a matched-warmdown rerun) and LR-tuned retests
-  of linear interpolation and the adaptive rule at Muon's step scale
-  (Section~\ref{sec:followup}), plus a test of partial whitening at below-optimal
+  of Interp-0.25 and Adaptive-Moment at Muon's step scale
+  (Section~\ref{sec:followup}), plus a test of Interp-0.25 at below-optimal
   learning rates (Section~\ref{sec:starved}).
-\item A rebuilt adaptive optimizer on Muon's update path, with an exact condition
-  number, compared with LR-tuned Muon at 124M parameters (Section~\ref{sec:rebuild}).
+\item Adaptive-Exact, an adaptive optimizer rebuilt on Muon's update path with an
+  exact condition number, compared with LR-tuned Muon at 124M parameters (Section~\ref{sec:rebuild}).
 \item A comparison of Muon and four variants on nine non-LLM tasks, with formal task
   definitions (Section~\ref{sec:beyond}).
 \end{itemize}
@@ -95,15 +95,15 @@ address four research questions:
 \begin{itemize}
 \item RQ1: Do selected fixed spectral transforms lower validation loss relative to
   their own reference at a fixed budget (Section~\ref{sec:results})?
-\item RQ2: Why did the adaptive pilot lose, and does the adaptive rule lose to Muon
+\item RQ2: Why did the Adaptive-Moment pilot lose, and does Adaptive-Moment lose to Muon
   once step size, momentum and learning rate are matched
   (Sections~\ref{sec:followup} and~\ref{sec:rebuild})?
-\item RQ3: Does partial whitening help when the learning rate is below its optimum
+\item RQ3: Does Interp-0.25 help when the learning rate is below its optimum
   (Section~\ref{sec:starved})?
 \item RQ4: Do the conclusions hold on non-language tasks (Section~\ref{sec:beyond})?
 \end{itemize}
 The observation that the effect of a transform may depend on the training budget
-(for example the power-$\alpha=0.9375$ reversal between 100 and 500 steps) is a
+(for example the Power-0.9375 reversal between 100 and 500 steps) is a
 \emph{post hoc} interpretation that requires independent validation.
 For each original paired comparison, the null was zero mean
 candidate-minus-baseline loss and the directional research alternative was
@@ -157,7 +157,7 @@ document-embedding statistics, not momentum-matrix condition numbers.
 \subsection{Models and optimizers}
 The original pilot used a 124M-parameter, 12-layer GPT-style decoder in the
 NanoGPT benchmark setting~\cite{modded,nanogpt}.  The
-adaptive implementation estimated a condition-number proxy from spectral
+adaptive implementation (Adaptive-Moment) estimated a condition-number proxy from spectral
 moments of each momentum block, then selected an exponent to interpolate
 between a momentum-like and a polar update using a polynomial fractional-power
 approximation.  Its recorded defaults used $\kappa_0=10$, polynomial degree
@@ -165,7 +165,7 @@ approximation.  Its recorded defaults used $\kappa_0=10$, polynomial degree
 and polynomial against exact singular value decompositions (SVDs) nor logged
 per-layer $\alpha$ and $\widehat\kappa$; Section~\ref{sec:followup} does
 both. It also shows that $\alpha=1$, a polar transform in the ideal formula,
-does not reproduce practical Muon in this implementation.
+does not reproduce Muon in this implementation.
 
 The fixed-transform experiments use a six-layer, six-head GPT of width 384 and sequence length
 1,024.  For a Frobenius-normalized momentum block
@@ -195,13 +195,13 @@ within the 1,024-token input windows, the evaluation loss is
 Targets are input tokens shifted by one; context does not extend across
 window boundaries.  Smaller is better.  For a matrix parameter $W_t$, let
 $G_t$ denote its gradient.  In
-the adaptive, fixed-power, and exact-SVD spectral runs, the matrix momentum
+the Adaptive-Moment, Power-$\alpha$, and exact-SVD spectral runs, the matrix momentum
 is $M_t=\beta M_{t-1}+(1-\beta)G_t$, with $\beta=0.95$.  These methods
 apply a blockwise transform $T$ and take $W_{t+1}=W_t-\eta_t T(M_t)$;
 stacked $3{:}1$ attention matrices are split into three blocks first.
 The tied input embedding and output-head weights use AdamW in these runs.
 
-For comparison, the original practical Muon script uses
+For comparison, Muon (\texttt{train\_gpt2.py}) uses
 $B_t=\beta B_{t-1}+G_t$ and the Nesterov direction
 $D_t=G_t+\beta B_t$.  After normalization and, if needed, transposition,
 its five-step Newton--Schulz approximation iterates
@@ -291,12 +291,47 @@ screen used linear $\alpha\in\{0,0.25,0.5,0.75,1,1.25,1.5,2\}$,
 clipping $c\in\{0.5,1,2\}$ on both sides, selective top and bottom
 $f\in\{0.25,0.5\}$ plus the all-direction reference, and low-rank top
 $f\in\{0.1,0.25,0.5,0.75,1\}$.  The selected confirmation candidates
-were linear $\alpha=0.25$, upper clipping $c=2$, selective and low-rank
-top $f=0.25$, and power $\alpha\in\{0.9375,1.0625\}$.
+were SVD-Interp-0.25, SVD-Clip-2, SVD-Top-0.25, SVD-LowRank-0.25, Power-0.9375 and
+Power-1.0625 (Table~\ref{tab:notation}).
 Each transformed block $P=U\operatorname{diag}
 (\widetilde\sigma_i)V^\top$ is rescaled as
 $T(M_t)=\sqrt r\,P/\max(\|P\|_F,\epsilon)$; it has norm $\sqrt r$ only
 when $\|P\|_F\geq\epsilon$.
+
+\paragraph{Notation.} Table~\ref{tab:notation} gives each method one name, used in the
+text, tables and figures; the last column maps it to the identifiers in the code and
+result files.
+
+\begin{table}[H]
+\centering\small
+\caption{Method names. $M$: momentum block; $\mathrm{NS}(M)$: Newton--Schulz
+orthogonalization; $s=\sqrt{\max(m,n)}$; $\mathrm{rms}(X)=\sqrt{\min(m,n)}\,X/\|X\|_F$,
+so $s\,\mathrm{rms}(X)$ has unit root-mean-square entries. Saved figures from the
+original notebook use the older identifiers in the last column.}
+\label{tab:notation}
+\begin{tabular}{@{}p{0.20\linewidth}p{0.47\linewidth}p{0.27\linewidth}@{}}
+\toprule
+Name & Update or transform & Code / result identifiers \\
+\midrule
+\multicolumn{3}{@{}l}{\emph{Newton--Schulz family (Muon's momentum and step scale $s$)}}\\
+Muon & $s\,\mathrm{NS}(M)$, as in \texttt{train\_gpt2.py} & \texttt{muon} \\
+Muon-RMS & $s\,\mathrm{rms}(\mathrm{NS}(M))$ & \texttt{rms1}; pilot $\alpha=1$ arm \\
+Interp-0.25 & $s\,\mathrm{rms}\bigl(0.75\,M/\|M\|_F+0.25\,\mathrm{NS}(M)\bigr)$ & \texttt{interp}, \texttt{a0.25}, \texttt{-{}-alpha 0.25} \\
+Adaptive-Moment & original rule: $\alpha$ from the moment estimate $\widehat\kappa$, degree-32 Chebyshev power $\sigma^{1-\alpha}$ (the 124M run used EMA momentum and no $s$; the six-layer retest used Muon's momentum and $s$) & \texttt{train\_gpt2\_cond\_muon.py}, \texttt{-{}-alpha adaptive} \\
+Adaptive-Exact & $\alpha$ from the exact 95/5 ratio $\kappa$; $\mathrm{NS}(M)$ reweighted by $(\sigma/\sigma_{\max})^{1-\alpha}$, so $\alpha=1$ is Muon & \texttt{rebuild/train\_rebuilt.py}, \texttt{adapt} (\texttt{rebuild} results), \texttt{adaptive} (\texttt{beyond\_llm}) \\
+NorMuon & $\mathrm{NS}(M)$ with row-wise second-moment normalization~\cite{normuon} & \texttt{normuon} \\
+\midrule
+\multicolumn{3}{@{}l}{\emph{Spectral family (EMA momentum, norm $\sqrt r$, exact SVD; Power-$\alpha$ uses an eigensolve; Section~\ref{sec:results})}}\\
+SVD-Polar & $\widetilde\sigma_i=1$ (reference) & linear $\alpha=1$, exact Muon, all directions, top 100\% \\
+SVD-Momentum & $\widetilde\sigma_i=\sigma_i$ (reference) & momentum baseline \\
+SVD-Interp-$\alpha$ & $\widetilde\sigma_i=(1-\alpha)\sigma_i+\alpha$ & linear $\alpha$ \\
+SVD-Clip-$c$ & $\widetilde\sigma_i=\min(\sigma_i,q)$, $q=c\cdot$median (SVD-ClipLow-$c$: $\max$) & upper (lower) clip \\
+SVD-Top-$f$ & largest fraction $f$ set to 1, others unchanged (SVD-Bottom-$f$: smallest) & selective top (bottom) $f$ \\
+SVD-LowRank-$f$ & largest fraction $f$ set to 1, others to 0 & low-rank top $f$ \\
+Power-$\alpha$ & $\widetilde\sigma_i=\sigma_i(\sigma_i^2+\delta^2)^{-\alpha/2}$ (regularized eigensolve) & power $\alpha$, fixed-alpha \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \paragraph{Comparisons and diagnostics.}
 For candidate $c$, its own family reference $b$, seed $s$, and final
@@ -348,19 +383,19 @@ validation shard~\cite{selection-bias}.
 
 \section{Results}
 \label{sec:results}
-\subsection{Original adaptive pilot}
+\subsection{Original Adaptive-Moment pilot}
 The notebook's initial single-run results were 3.2790 for AdamW after 9,536
-steps, 3.2776 for Muon after 6,200, and 3.7021 for adaptive Muon after
+steps, 3.2776 for Muon after 6,200, and 3.7021 for Adaptive-Moment after
 6,200.  Logged average step times were 1,154.05, 1,191.35, and 1,408.53 ms,
 respectively, excluding the first ten steps, validation, and checkpointing.
-The adaptive result was 13.0\% higher in loss and 18.2\% slower per logged
+The Adaptive-Moment result was 13.0\% higher in loss and 18.2\% slower per logged
 step than Muon.  AdamW's budget differs, and archived candidate scripts
-default to a 10-step adaptive warmdown versus 1,800 for Muon and use different
+default to a 10-step Adaptive-Moment warmdown versus 1,800 for Muon and use different
 momentum constructions; the exact executed code and overrides were not
 recorded.  Consequently
 the gap cannot be attributed to the adaptive spectral rule alone.
 Figure~\ref{fig:pilot} shows the recorded validation curves, including the
-unfavorable adaptive result.
+unfavorable Adaptive-Moment result.
 
 \begin{figure}[!htbp]
 \centering
@@ -368,33 +403,33 @@ unfavorable adaptive result.
 \caption{Original pilot validation loss against logged training time.
 The loss axis is clipped, and timing excludes the first ten steps,
 validation, and checkpointing.  The unpaired runs differ in schedules and
-budgets, so this is not a controlled optimizer ranking.}
+budgets, so this is not a controlled optimizer ranking.
+The legend's ConditionalNumberAdaptiveMuon is Adaptive-Moment.}
 \label{fig:pilot}
 \end{figure}
 
 \subsection{Exploratory spectral screening}
 The first small-model screening used seed 0 for 100 steps and selected
-candidates for later confirmation.  Linear interpolation with
-$\alpha=0.25$ reached 5.904472 versus 5.906872 for its exact-SVD reference;
-upper clipping at twice the median reached 5.895494 versus 5.906845;
-selective top 25\% reached 5.894188 versus 5.906873; and low-rank top 25\%
+candidates for later confirmation.  SVD-Interp-0.25 reached 5.904472 versus
+5.906872 for its SVD-Polar reference; SVD-Clip-2 reached 5.895494 versus 5.906845;
+SVD-Top-0.25 reached 5.894188 versus 5.906873; and SVD-LowRank-0.25
 reached 5.894352 versus 5.906902.  These are within-family, single-seed
 observations, not statistically established or cross-family rankings.
 
-The same screening also recorded unfavorable candidates: linear
-extrapolation above $\alpha=1$ worsened final loss, lower clipping did not
-beat its Muon reference, and bottom-selective flattening was worse than
-both its reference and the momentum baseline.  Retaining 10\% of
+The same screening also recorded unfavorable candidates: SVD-Interp-$\alpha$
+with $\alpha>1$ worsened final loss, SVD-ClipLow-$c$ did not beat its SVD-Polar
+reference, and SVD-Bottom-$f$ was worse than both its reference and
+SVD-Momentum.  Retaining 10\% of
 directions was worse than retaining 25\%, so more aggressive truncation was
 not uniformly better.  The complete sweeps and plots are retained in the
 appendix.
 
 \subsection{Paired fixed-transform confirmation}
 Table~\ref{tab:paired} reports the existing selected-candidate comparisons.
-At 500 steps the four non-power candidates and power $\alpha=0.9375$ have
-adjusted intervals below their respective references; power $\alpha=1.0625$
-has an interval above its reference.  At 100 steps $\alpha=0.9375$ is instead
-above its reference, and the $\alpha=1.0625$ interval crosses zero.
+At 500 steps the four non-power candidates and Power-0.9375 have
+adjusted intervals below their respective references; Power-1.0625
+has an interval above its reference.  At 100 steps Power-0.9375 is instead
+above its reference, and the Power-1.0625 interval crosses zero.
 Figure~\ref{fig:paired} reproduces the saved notebook figure.
 
 \begin{table}[H]
@@ -402,25 +437,26 @@ Figure~\ref{fig:paired} reproduces the saved notebook figure.
 \small
 \caption{Mean paired candidate-minus-reference validation-loss differences
 and Bonferroni-adjusted 95\% intervals; five seeds per comparison.  Each row
-has its own reference, so differences are not a common-baseline ranking.}
+has its own reference run (separate runs per family), so differences are not a
+common-baseline ranking.}
 \label{tab:paired}
 \begin{tabular}{@{}lllrr@{}}
 \toprule
 Candidate & Reference & Steps & Difference & 95\% interval \\
 \midrule
-Linear $\alpha=0.25$ & linear $\alpha=1$ & 100 & $-0.00185$ & $[-0.00299,-0.00070]$ \\
-Upper clip $2\times$ median & exact Muon & 100 & $-0.01084$ & $[-0.01163,-0.01005]$ \\
-Selective top 25\% & all directions & 100 & $-0.01189$ & $[-0.01338,-0.01041]$ \\
-Low-rank top 25\% & top 100\% & 100 & $-0.01173$ & $[-0.01321,-0.01026]$ \\
-Power $\alpha=0.9375$ & power $\alpha=1$ & 100 & $+0.00056$ & $[+0.00016,+0.00097]$ \\
-Power $\alpha=1.0625$ & power $\alpha=1$ & 100 & $-0.00021$ & $[-0.00064,+0.00021]$ \\
+SVD-Interp-0.25 & SVD-Polar & 100 & $-0.00185$ & $[-0.00299,-0.00070]$ \\
+SVD-Clip-2 & SVD-Polar & 100 & $-0.01084$ & $[-0.01163,-0.01005]$ \\
+SVD-Top-0.25 & SVD-Polar & 100 & $-0.01189$ & $[-0.01338,-0.01041]$ \\
+SVD-LowRank-0.25 & SVD-Polar & 100 & $-0.01173$ & $[-0.01321,-0.01026]$ \\
+Power-0.9375 & Power-1 & 100 & $+0.00056$ & $[+0.00016,+0.00097]$ \\
+Power-1.0625 & Power-1 & 100 & $-0.00021$ & $[-0.00064,+0.00021]$ \\
 \midrule
-Linear $\alpha=0.25$ & linear $\alpha=1$ & 500 & $-0.19245$ & $[-0.22747,-0.15743]$ \\
-Upper clip $2\times$ median & exact Muon & 500 & $-0.10294$ & $[-0.12996,-0.07593]$ \\
-Selective top 25\% & all directions & 500 & $-0.17134$ & $[-0.20266,-0.14003]$ \\
-Low-rank top 25\% & top 100\% & 500 & $-0.17029$ & $[-0.20211,-0.13848]$ \\
-Power $\alpha=0.9375$ & power $\alpha=1$ & 500 & $-0.04097$ & $[-0.04924,-0.03271]$ \\
-Power $\alpha=1.0625$ & power $\alpha=1$ & 500 & $+0.04685$ & $[+0.03631,+0.05739]$ \\
+SVD-Interp-0.25 & SVD-Polar & 500 & $-0.19245$ & $[-0.22747,-0.15743]$ \\
+SVD-Clip-2 & SVD-Polar & 500 & $-0.10294$ & $[-0.12996,-0.07593]$ \\
+SVD-Top-0.25 & SVD-Polar & 500 & $-0.17134$ & $[-0.20266,-0.14003]$ \\
+SVD-LowRank-0.25 & SVD-Polar & 500 & $-0.17029$ & $[-0.20211,-0.13848]$ \\
+Power-0.9375 & Power-1 & 500 & $-0.04097$ & $[-0.04924,-0.03271]$ \\
+Power-1.0625 & Power-1 & 500 & $+0.04685$ & $[+0.03631,+0.05739]$ \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -429,27 +465,28 @@ Power $\alpha=1.0625$ & power $\alpha=1$ & 500 & $+0.04685$ & $[+0.03631,+0.0573
 \centering
 \includegraphics[width=0.88\linewidth]{paired_intervals.png}
 \caption{Saved notebook visualization of paired differences and adjusted
-intervals at the two budgets; the panels use different horizontal scales.}
+intervals at the two budgets; the panels use different horizontal scales.
+Its labels use the code identifiers of Table~\ref{tab:notation} (e.g.\ ``exact Muon''
+is SVD-Polar).}
 \label{fig:paired}
 \end{figure}
 
-The 500-step exact-SVD linear reference has a mean loss of approximately
-5.4430, compared with approximately 5.1999 for the separate power
-$\alpha=1$ reference, using rounded logs.  The linear candidate is therefore
+The 500-step SVD-Polar reference of the interpolation family has a mean loss of
+approximately 5.4430, compared with approximately 5.1999 for the separate Power-1
+reference, using rounded logs.  SVD-Interp-0.25 is therefore
 approximately 5.2505 despite its $-0.19245$ within-family difference.
 These numbers expose baseline sensitivity, but differing implementations,
 schedules, and other settings make cross-family comparisons descriptive,
 not a controlled ranking.
 
 Separate A100 speedruns recorded final losses of 3.2790 for AdamW,
-3.2789 for Muon, 3.6825 for adaptive Muon, and 3.6409 for fixed
-$\alpha=0.9375$; the AdamW run used 9,536 steps and the others 6,200.
+3.2789 for Muon, 3.6825 for Adaptive-Moment, and 3.6409 for
+Power-0.9375; the AdamW run used 9,536 steps and the others 6,200.
 Seeds were not explicitly set and the runs were separate launches.
 These figures are distinct from the original pilot and do not supply a
-matched 124M comparison of the fixed candidates with AdamW or practical
-Newton--Schulz Muon.
+matched 124M comparison of the fixed candidates with AdamW or Muon.
 Appendix~\ref{app:speedruns} retains the recorded trajectories and diagnostic
-plots, including the less favorable adaptive and fixed-power runs, and
+plots, including the less favorable Adaptive-Moment and Power-$\alpha$ runs, and
 Figure~\ref{fig:speedruns} plots every 124M run together. In these unmatched
 speedruns, no variant reached a lower final loss than AdamW. Muon matched AdamW's final loss (3.2789 vs.\ 3.2790) with 35\% fewer
 steps and about 34\% less logged time in the paired launch.
@@ -482,8 +519,8 @@ reproducibility. The matched-warmdown
 diagnostic run is incomplete (Section~\ref{sec:followup}).
 
 Future work could match schedules, momentum, tuning budgets, token budgets
-and seeds against AdamW and practical Muon. Section~\ref{sec:rebuild} tested adaptive
-orthogonalization with Muon's step scale, an exact condition number and an exponent map
+and seeds against AdamW and Muon. Section~\ref{sec:rebuild} tested Adaptive-Exact,
+with Muon's step scale, an exact condition number and an exponent map
 that reaches $\alpha=1$; it still lost to LR-tuned Muon at 500 steps.
 
 \section{Conclusion}
@@ -493,21 +530,21 @@ Its pilot was worse, and the diagnostics point to a much
 smaller step (25--50$\times$ on synthetic matrices) and an estimator that caps
 $\alpha$ near 0.46 (in practice about 0.3). An incomplete matched-warmdown run
 suggests the schedule is a minor factor, and the polynomial is accurate at the
-$\alpha$ the rule selects.  Four selected fixed transforms, and power $\alpha=0.9375$ at 500 steps, beat their
-own references at short budgets across five paired seeds (power $\alpha=0.9375$ was
+$\alpha$ the rule selects.  Four selected fixed transforms, and Power-0.9375 at 500 steps, beat their
+own references at short budgets across five paired seeds (Power-0.9375 was
 worse at 100 steps), but those
 references lacked Muon's step scale.
-Once linear interpolation used Muon's step scale and a tuned learning rate,
-LR-tuned Muon beat it by 0.052; given the same step scale and tuning, the original
-adaptive rule lost by 0.373 [0.342, 0.405]. Partial whitening helped only at starved
-learning rates, mostly by enlarging the step. Rebuilding the adaptive optimizer on Muon's own update path
-(so that $\alpha=1$ is Muon, with an exact condition number and transform) left a gap of
+With Muon's step scale and a tuned learning rate, Interp-0.25 lost to LR-tuned Muon-RMS
+by 0.052, and Adaptive-Moment lost by 0.373 [0.342, 0.405]. Interp-0.25 helped only at
+below-optimal learning rates, mostly by enlarging the step. Adaptive-Exact, rebuilt on
+Muon's own update path (so that $\alpha=1$ is Muon, with an exact condition number and
+transform), left a gap of
 $+0.435$ [$+0.390$, $+0.479$] to LR-tuned Muon at 500 steps. This gap is not explained by the
 confounds identified in Section~\ref{sec:followup}; it reflects the rule as specified
 ($\kappa_0=10$, 95/5 percentile ratio) at 124M parameters and 500 steps.
 The same holds beyond language modelling: across nine image-classification, fine-tuning,
-distillation and regression tasks, no variant beat LR-tuned Muon. The adaptive optimizer
-lost on all three tasks it ran, and partial whitening's largest positive estimates (LoRA
+distillation and regression tasks, no variant beat LR-tuned Muon. Adaptive-Exact
+lost on all three tasks it ran, and Interp-0.25's largest positive estimates (LoRA
 fine-tuning) are not significant.
 We therefore do not recommend scaling up any of
 these transforms, and we claim no optimizer advantage over Muon or AdamW.

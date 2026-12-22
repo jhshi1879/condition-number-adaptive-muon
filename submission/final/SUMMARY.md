@@ -11,7 +11,7 @@ The same material is published as a website with a contents sidebar and collapsi
 <https://jhshi1879.github.io/condition-number-adaptive-muon/> has the full report (all of paper.pdf,
 appendices included, same wording), with `summary.html` (this summary), `notebook.html` (the
 notebook with its saved outputs) and both PDFs. GitHub's file viewer does not display
-`analysis_training_runs_final.pdf` (3.9 MB), though the file is a valid 104-page PDF; open it from
+`analysis_training_runs_final.pdf` (3.9 MB), though the file is a valid 106-page PDF; open it from
 the website or download it.
 
 ## Question and short answer
@@ -24,8 +24,8 @@ for a small GPT on FineWeb10B.
 
 **Answer: no variant beats LR-tuned Muon.** Fixed transforms looked good only against their own
 baselines, which had a step size 20–40× too small. Once each method used Muon's step scale and its
-own tuned learning rate, Muon won every comparison: in GPT pre-training (6-layer and 124M), at
-starved learning rates, late in training, in fine-tuning, and on nine non-LLM tasks. We do not
+own tuned learning rate, Muon (or Muon-RMS, its unit-RMS rescaling) won every comparison: in GPT pre-training (6-layer and
+124M), at below-optimal learning rates, late in training, in fine-tuning, and on nine non-LLM tasks. We do not
 recommend scaling any of the transforms.
 
 ## Setup
@@ -35,73 +35,92 @@ recommend scaling any of the transforms.
   and a 6-layer GPT with width 384 for cheap paired tests (`pilot/`, `starved/`).
 - **Statistics:** paired differences over seeds that share initialization and data, with two-sided
   95% *t*-intervals. The fixed-transform confirmation uses Bonferroni-adjusted intervals over 12 comparisons.
-- **"Muon"** means `train_gpt2.py`'s Newton–Schulz Muon with its √max(m,n) step scale. The pilots
-  use an α=1 arm renormalized to unit RMS (called rms1 where it matters). In the tables, negative
-  loss differences favour the candidate.
+- **Names** (one per method; see the notation table below). In the tables, negative loss
+  differences favour the candidate.
+
+s = √max(m,n), rms(X) = √min(m,n)·X/‖X‖_F, so s·rms(X) has unit root-mean-square entries.
+Saved figures from the original notebook use the older identifiers in the last column.
+
+| name | update or transform | code / result identifiers |
+|---|---|---|
+| Muon | s·NS(M), as in `train_gpt2.py` | `muon` |
+| Muon-RMS | s·rms(NS(M)) | `rms1`; pilot α=1 arm |
+| Interp-0.25 | s·rms(0.75 M/‖M‖_F + 0.25 NS(M)) | `interp`, `a0.25`, `--alpha 0.25` |
+| Adaptive-Moment | original rule: α from the moment estimate κ̂, degree-32 Chebyshev power σ^(1−α) (124M run: EMA momentum, no s; six-layer retest: Muon's momentum and s) | `train_gpt2_cond_muon.py`, `--alpha adaptive` |
+| Adaptive-Exact | α from the exact 95/5 ratio κ; NS(M) reweighted by (σ/σ_max)^(1−α), so α=1 is Muon | `rebuild/train_rebuilt.py`, `adapt` (rebuild results), `adaptive` (beyond_llm) |
+| NorMuon | NS(M) with row-wise second-moment normalization | `normuon` |
+| SVD-Polar | exact SVD, σ̄ = 1 (reference) | linear α=1, exact Muon, all directions, top 100% |
+| SVD-Momentum | σ̄ = σ (reference) | momentum baseline |
+| SVD-Interp-α | σ̄ = (1−α)σ + α | linear α |
+| SVD-Clip-c / SVD-ClipLow-c | σ̄ = min(σ, q) / max(σ, q), q = c·median | upper (lower) clip |
+| SVD-Top-f / SVD-Bottom-f | largest (smallest) fraction f set to 1, others unchanged | selective top (bottom) f |
+| SVD-LowRank-f | largest fraction f set to 1, others 0 | low-rank top f |
+| Power-α | σ̄ = σ(σ²+δ²)^(−α/2) (regularized eigensolve) | power α, fixed-alpha |
 
 ## Results, in the order they were run
 
-### 1. Original adaptive pilot (124M, single runs)
+### 1. Original Adaptive-Moment pilot (124M, single runs)
 
 | run | final val loss | steps | step time |
 |---|---:|---:|---:|
 | AdamW | 3.2790 | 9,536 | 1,154 ms |
 | Muon | 3.2776 | 6,200 | 1,191 ms |
-| adaptive Muon | 3.7021 | 6,200 | 1,409 ms |
+| Adaptive-Moment | 3.7021 | 6,200 | 1,409 ms |
 
-Adaptive was 13.0% worse and 18.2% slower per step. It also used a 10-step warmdown (Muon: 1,800)
+Adaptive-Moment was 13.0% worse and 18.2% slower per step. It also used a 10-step warmdown (Muon: 1,800)
 and a different momentum, so this run alone could not say why it lost.
-Separate A100 speedruns: AdamW 3.2790 (9,536 steps), Muon 3.2789, adaptive 3.6825 and fixed
-α=0.9375 3.6409 (6,200 steps each). Muon matched AdamW with 35% fewer steps. At step 6,200,
+Separate A100 speedruns: AdamW 3.2790 (9,536 steps), Muon 3.2789, Adaptive-Moment 3.6825 and
+Power-0.9375 3.6409 (6,200 steps each). Muon matched AdamW with 35% fewer steps. At step 6,200,
 AdamW was at about 3.431, interpolated between 3.4331 at step 6,125 and 3.4291 at 6,250. Its warmdown
 had not yet started, so the schedules are not matched.
 
 ### 2. Fixed-transform screening and paired confirmation (6-layer, exact SVD)
 
-Five seeds per comparison. Each row has its own reference, so the rows are not a common ranking.
+Five seeds per comparison. Each row has its own reference run (separate runs per family), so the rows
+are not a common ranking.
 
 | candidate vs. its reference | 100 steps | 500 steps [adj. 95% CI] |
 |---|---:|---:|
-| linear α=0.25 vs linear α=1 | −0.00185 | −0.19245 [−0.227, −0.157] |
-| upper clip 2× median vs exact Muon | −0.01084 | −0.10294 [−0.130, −0.076] |
-| selective top 25% vs all directions | −0.01189 | −0.17134 [−0.203, −0.140] |
-| low-rank top 25% vs top 100% | −0.01173 | −0.17029 [−0.202, −0.138] |
-| power α=0.9375 vs power α=1 | +0.00056 | −0.04097 [−0.049, −0.033] |
-| power α=1.0625 vs power α=1 | −0.00021 | +0.04685 [+0.036, +0.057] |
+| SVD-Interp-0.25 vs SVD-Polar | −0.00185 | −0.19245 [−0.227, −0.157] |
+| SVD-Clip-2 vs SVD-Polar | −0.01084 | −0.10294 [−0.130, −0.076] |
+| SVD-Top-0.25 vs SVD-Polar | −0.01189 | −0.17134 [−0.203, −0.140] |
+| SVD-LowRank-0.25 vs SVD-Polar | −0.01173 | −0.17029 [−0.202, −0.138] |
+| Power-0.9375 vs Power-1 | +0.00056 | −0.04097 [−0.049, −0.033] |
+| Power-1.0625 vs Power-1 | −0.00021 | +0.04685 [+0.036, +0.057] |
 
 These baselines rescaled updates to Frobenius norm √min(m,n) without Muon's √max(m,n) factor,
 which is the confound tested next.
 
-### 3. Diagnosing the adaptive pilot (report Section 6)
+### 3. Diagnosing the Adaptive-Moment pilot (report Section 6)
 
 | experiment | what was run | result |
 |---|---|---|
-| LR-tuned pilot, linear α=0.25 (6-layer) | Muon vs α=0.25, both with Muon's step scale; lr grid × seeds 0–2, held-out seeds 3–5; RTX 4090 | Muon wins by **+0.052** [+0.017, +0.087]. The earlier −0.19 came from the missing step scale. |
-| LR-tuned pilot, original adaptive α (6-layer) | the original rule with Muon's momentum and step scale; adaptive lr {0.9, 1.8, 3.6, 7.2}e-4 | Muon wins by **+0.373** [+0.342, +0.405]. Adaptive's best lr is 4× lower than Muon's and it degrades sharply above it (5.07, 6.20). Mean α ≈ 0.33. |
-| Exp 1: is fixed α=1 Muon? (124M) | 500-step runs on an H100 | No: 4.868 vs Muon's 3.975. With Muon's momentum and scale added: 4.138. The step is 25–50× smaller on synthetic matrices. |
+| LR-tuned pilot, Interp-0.25 (6-layer) | Muon-RMS vs Interp-0.25, both with Muon's step scale; lr grid × seeds 0–2, held-out seeds 3–5; RTX 4090 | Muon-RMS wins by **+0.052** [+0.017, +0.087]. The earlier −0.19 came from the missing step scale. |
+| LR-tuned pilot, Adaptive-Moment (6-layer) | the original rule with Muon's momentum and step scale; Adaptive-Moment lr {0.9, 1.8, 3.6, 7.2}e-4 | Muon-RMS wins by **+0.373** [+0.342, +0.405]. Adaptive-Moment's best lr is 4× lower than Muon-RMS's and it degrades sharply above it (5.07, 6.20). Mean α ≈ 0.33. |
+| Exp 1: is Adaptive-Moment with fixed α=1 Muon? (124M) | 500-step runs on an H100 | No: 4.868 vs Muon's 3.975. With Muon's momentum and scale added: 4.138. The step is 25–50× smaller on synthetic matrices. |
 | Exp 2: κ̂ and polynomial vs exact SVD | exact SVD of all 72 blocks every 250 steps | κ̂ underestimates the 95/5 singular-value ratio about 6.5× (median 29 vs 187), so α ≈ 0.31 instead of 0.56. The polynomial's error at those α is 4%. |
 | Exp 3: per-layer κ̂ and α | all 72 blocks every 25 steps | α stays in [0.06, 0.46] and drifts down. It can never exceed 0.457 for these shapes. |
-| Exp 4: matched 1,800-step warmdown (124M) | adaptive with Muon's warmdown, 6,200 steps | Incomplete: an automatic time limit ended it at about step 4,850. Before any warmdown the gap to Muon was already 0.39 of the final 0.40, so the warmdown explains little. |
+| Exp 4: matched 1,800-step warmdown (124M) | Adaptive-Moment with Muon's warmdown, 6,200 steps | Incomplete: an automatic time limit ended it at about step 4,850. Before any warmdown the gap to Muon was already 0.39 of the final 0.40, so the warmdown explains little. |
 
-### 4. Partial whitening at starved step sizes (6-layer, report Section 6.7)
+### 4. Interp-0.25 at below-optimal learning rates (6-layer, report Section 6.7)
 
-Is α=0.25 useful where the learning rate is held low on purpose? Arms: exact Muon, rms1 (α=1 at
-unit RMS) and a0.25.
+Is Interp-0.25 useful where the learning rate is held low on purpose? Arms: Muon, Muon-RMS and
+Interp-0.25.
 
-- **Low fixed lr:** a0.25 beats Muon by 0.13–0.23, but rms1 alone already wins by 0.11–0.13. Most of
-  the gain is step size. The direction effect (a0.25 − rms1) shrinks to −0.017 at 1.8e-4. At Muon's
-  tuned lr, Muon is 0.118 ahead of the best low-lr a0.25 run.
-- **Late training:** switching to a0.25 at warmdown start hurts (+0.031 [+0.029, +0.032]). Switching
-  to rms1 helps slightly (−0.005).
+- **Low fixed lr:** Interp-0.25 beats Muon by 0.13–0.23, but Muon-RMS alone already wins by 0.11–0.13.
+  Most of the gain is step size. The direction effect (Interp-0.25 − Muon-RMS) shrinks to −0.017 at
+  1.8e-4. At Muon's tuned lr, Muon is 0.118 ahead of the best low-lr Interp-0.25 run.
+- **Late training:** switching to Interp-0.25 at warmdown start hurts (+0.031 [+0.029, +0.032]).
+  Switching to Muon-RMS helps slightly (−0.005).
 - **Fine-tuning from Muon checkpoints:** at each arm's best lr, Muon wins by +0.011 [+0.008, +0.014].
 
-### 5. Rebuilt adaptive Muon on Muon's update path (124M, report Section 7)
+### 5. Adaptive-Exact: adaptive Muon rebuilt on Muon's update path (124M, report Section 7)
 
-The optimizer was rebuilt so that α=1 *is* Muon (bitwise on CPU; 3.9744 vs 3.9740 on GPU). It uses
+The optimizer was rebuilt, as Adaptive-Exact, so that α=1 *is* Muon (bitwise on CPU; 3.9744 vs 3.9740 on GPU). It uses
 an exact κ (float64 eigensolve every 25 steps) and an exact spectral reweighting. Both arms were LR-tuned on
 seed 0, then tested on held-out seeds:
 
-| seed | Muon ×2 | adaptive ×0.5 | difference |
+| seed | Muon ×2 | Adaptive-Exact ×0.5 | difference |
 |---|---:|---:|---:|
 | 0 (H100) | 3.9310 | 4.3843 | +0.453 |
 | 1 (A100) | 3.9300 | 4.3627 | +0.433 |
@@ -130,12 +149,12 @@ $$W\leftarrow W-\eta_t\, s\, T(\tilde G_t),\qquad s=\sqrt{\max(m,n)},$$
 where $\eta_t$ is the tuned learning rate times the task's schedule (the schedule also multiplies the auxiliary learning rates). With $O=\mathrm{NS}(\tilde G)$ the Newton–Schulz approximation of the polar factor $UV^\top$ of $\tilde G=U\Sigma V^\top$, and $\mathrm{rms}(X)=\sqrt{\min(m,n)}\,X/\lVert X\rVert_F$, with $\sigma_{\max}$ the largest singular value of $\tilde G$, the arms differ only in the transform $T$:
 
 - **Muon:** $T(\tilde G)=O$.
-- **rms1:** $T(\tilde G)=\mathrm{rms}(O)$.
-- **interp:** $T(\tilde G)=\mathrm{rms}\big((1-\alpha)\tilde G/\lVert\tilde G\rVert_F+\alpha O\big)$ with $\alpha=0.25$.
-- **adaptive:** $\kappa=\sigma_{95\%}/\sigma_{5\%}$ from the exact singular values of $\tilde G$ (recomputed every 25 steps); $\alpha=\mathrm{clip}_{[0,1]}(1-\ln\kappa_0/\ln\kappa)$ for $\kappa>\kappa_0=10$, else $\alpha=0$; $T(\tilde G)=c\,(\tilde G\tilde G^\top/\sigma_{\max}^2)^{(1-\alpha)/2}O$, with $c$ chosen so that $\lVert T\rVert_F=\lVert O\rVert_F$. For $O=UV^\top$ this is $c\,U(\Sigma/\sigma_{\max})^{1-\alpha}V^\top$, so $\alpha=1$ is Muon (written for $m\le n$; otherwise $\tilde G^\top\tilde G$ acts from the right).
+- **Muon-RMS:** $T(\tilde G)=\mathrm{rms}(O)$.
+- **Interp-0.25:** $T(\tilde G)=\mathrm{rms}\big((1-\alpha)\tilde G/\lVert\tilde G\rVert_F+\alpha O\big)$ with $\alpha=0.25$.
+- **Adaptive-Exact:** $\kappa=\sigma_{95\%}/\sigma_{5\%}$ from the exact singular values of $\tilde G$ (recomputed every 25 steps); $\alpha=\mathrm{clip}_{[0,1]}(1-\ln\kappa_0/\ln\kappa)$ for $\kappa>\kappa_0=10$, else $\alpha=0$; $T(\tilde G)=c\,(\tilde G\tilde G^\top/\sigma_{\max}^2)^{(1-\alpha)/2}O$, with $c$ chosen so that $\lVert T\rVert_F=\lVert O\rVert_F$. For $O=UV^\top$ this is $c\,U(\Sigma/\sigma_{\max})^{1-\alpha}V^\top$, so $\alpha=1$ is Muon (written for $m\le n$; otherwise $\tilde G^\top\tilde G$ acts from the right).
 - **NorMuon:** $v_i\leftarrow\beta_2 v_i+(1-\beta_2)\frac1n\sum_j O_{ij}^2$ with $\beta_2=0.95$, and $T(\tilde G)=\mathrm{rms}\big(O_{ij}/(\sqrt{v_i}+\epsilon)\big)$ with $\epsilon=10^{-8}$.
 
-Unless a task says otherwise, $\mu=0.95$ and NS uses 5 steps; SGD baselines use Nesterov momentum 0.9 and AdamW uses $(\beta_1,\beta_2)=(0.9,0.999)$. Where $W_{qkv}$ is split into three blocks (ViT-B/16), rms1, interp and $s$ act on each block, while NorMuon normalizes the rows of the stacked $3d\times d$ update and rescales it to Frobenius norm $\sqrt{3d}$. On networks where every matrix parameter feeds a BatchNorm, the Muon-type arms first rescale each kernel to Frobenius norm $\sqrt{m}$, which does not change the function. Classification reports top-1 test accuracy $\frac1N\sum_i\mathbf{1}[\arg\max_k f_\theta(x_i)_k=y_i]$ in percent (higher is better).
+Unless a task says otherwise, $\mu=0.95$ and NS uses 5 steps; SGD baselines use Nesterov momentum 0.9 and AdamW uses $(\beta_1,\beta_2)=(0.9,0.999)$. Where $W_{qkv}$ is split into three blocks (ViT-B/16), Muon-RMS, Interp-0.25 and $s$ act on each block, while NorMuon normalizes the rows of the stacked $3d\times d$ update and rescales it to Frobenius norm $\sqrt{3d}$. On networks where every matrix parameter feeds a BatchNorm, the Muon-type arms first rescale each kernel to Frobenius norm $\sqrt{m}$, which does not change the function. Classification reports top-1 test accuracy $\frac1N\sum_i\mathbf{1}[\arg\max_k f_\theta(x_i)_k=y_i]$ in percent (higher is better).
 
 **CIFAR-10 (airbench94).**
 
@@ -203,7 +222,7 @@ Each arm got its own lr tuned on a validation split, then held-out seeds were sc
 The table gives arm minus Muon, signed so that positive is better (accuracy points; years of RMSE
 for regression). ▲/▽ marks an interval above/below zero.
 
-| task (baseline) | Muon | baseline | rms1 | interp α=0.25 | NorMuon | adaptive |
+| task (baseline) | Muon | baseline | Muon-RMS | Interp-0.25 | NorMuon | Adaptive-Exact |
 |---|---:|---:|---:|---:|---:|---:|
 | CIFAR-10, airbench, 8 ep (SGD) | 92.6 | −3.4▽ | −0.1 | −0.7▽ | −0.0 | −1.7▽ |
 | ImageNet 64², ResNet-18 (SGD) | 55.0 | −0.6 | −0.0 | −0.2 | −0.1 | — |
@@ -215,8 +234,8 @@ for regression). ▲/▽ marks an interval above/below zero.
 | KD ResNet32×4→8×4, CIFAR-100 (SGD) | 73.1 | −1.0 | +0.3 | +0.2 | −0.1 | −1.3▽ |
 | MLP regression, YearPredictionMSD (AdamW) | 10.09 | +0.90▲ | +0.05 | −0.08▽ | −0.07▽ | −0.11▽ |
 
-No variant beat tuned Muon on any task. rms1 tied everywhere. Adaptive lost on all three tasks it
-ran and was screened out of the large tasks. Partial whitening's largest estimates are in LoRA, but no
+No variant beat tuned Muon on any task. Muon-RMS tied everywhere. Adaptive-Exact lost on all three
+tasks it ran and was screened out of the large tasks. Interp-0.25's largest estimates are in LoRA, but no
 interval excludes zero with three seeds: that is a lead for a larger test, not a finding.
 
 ## Limitations
@@ -234,8 +253,8 @@ See report Section 9 for the full list.
 | original pilot and fixed transforms | `spectral_experiments/`, `speedruns/` | Sec 5, App. A–F | confirmation `b490423`, speedruns `313e899` |
 | LR-tuned pilots | `pilot/` (`results/run1`, `results/adaptive`) | Sec 6.1–6.2 | `cd73bd2`, `7d9dc4f`; adaptive `75129e4`, `8839ba9` |
 | Exp 1–4 | `diagnostics/` | Sec 6.3–6.5 | `3373d51`, `b85a241`, `c8faad3`, `8ffbbf2`, `501fb4c` |
-| starved step | `starved/` | Sec 6.7 | `15cdbf6`, `68b1179` |
-| rebuilt adaptive | `rebuild/` | Sec 7 | `c736193`, `ce76d84`, `9d83600`, `5f8d3cb` |
+| Interp-0.25 at low learning rates | `starved/` | Sec 6.7 | `15cdbf6`, `68b1179` |
+| Adaptive-Exact | `rebuild/` | Sec 7 | `c736193`, `ce76d84`, `9d83600`, `5f8d3cb` |
 | beyond LLM | `beyond_llm/` | Sec 8 | `d683382`, `8057d6e`, `ebc7579` |
 
 Rebuild the report with `pdflatex paper.tex` (twice) in this folder. The notebook's December

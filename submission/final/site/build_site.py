@@ -168,11 +168,28 @@ OLD_ANCHORS = {
     "what-the-diagnostics-support": ["what-the-new-evidence-supports"],
     "sec:limitations": ["limitations-and-reproducibility"],
     "sec:conclusion": ["conclusion"],
+    "original-adaptive-moment-pilot": ["original-adaptive-pilot"],
+    "experiments-2-and-3-what-adaptive-moment-actually-does": ["experiments-2-and-3-what-the-adaptive-rule-actually-does"],
+    "app:configuration-original-adaptive-moment-pilot": ["app:configuration-original-adaptive-pilot"],
     # report \paragraph headings (pandoc ids)
     "where-could-a-variant-help": ["where-might-a-variation-work-better"],
     "limitations.": ["incidents-and-limitations."],
     # summary.html sections
-    "diagnosing-the-adaptive-pilot": ["follow-up-diagnostics-december-2026"],
+    "diagnosing-the-adaptive-moment-pilot": ["diagnosing-the-adaptive-pilot", "follow-up-diagnostics-december-2026"],
+    "original-adaptive-moment-pilot-124m-single-runs": ["original-adaptive-pilot-124m-single-runs"],
+    "interp-0-25-at-below-optimal-learning-rates-6-layer": ["partial-whitening-at-starved-step-sizes-6-layer"],
+    "adaptive-exact-adaptive-muon-rebuilt-on-muon-s-update-path-124m": ["rebuilt-adaptive-muon-on-muon-s-update-path-124m"],
+    # notebook.html sections
+    "lr-tuned-pilot-interp-0-25-versus-muon-rms-six-layer-model":
+        ["lr-tuned-pilot-linear-interpolation-alpha-0-25-versus-muon-six-layer-model"],
+    "lr-tuned-pilot-adaptive-moment-versus-muon-rms-six-layer-model":
+        ["lr-tuned-pilot-original-adaptive-alpha-versus-muon-six-layer-model"],
+    "experiment-4-adaptive-moment-with-the-matched-1-800-step-warmdown-124m":
+        ["experiment-4-adaptive-muon-with-the-matched-1-800-step-warmdown-124m"],
+    "interp-0-25-at-below-optimal-learning-rates-december-2026": ["partial-whitening-at-starved-step-sizes-december-2026"],
+    "adaptive-exact-adaptive-muon-rebuilt-on-muon-s-update-path-december-2026": ["rebuilt-adaptive-muon-december-2026"],
+    "adaptive-exact-adaptive-muon-rebuilt-on-muon-s-update-path-december-2026-conclusion":
+        ["rebuilt-adaptive-muon-december-2026-conclusion"],
 }
 
 

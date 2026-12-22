@@ -1,4 +1,4 @@
-"""Insert (or replace) the "Rebuilt adaptive Muon" section in the final notebook.
+"""Insert (or replace) the "Adaptive-Exact" (rebuilt adaptive Muon) section in the final notebook.
 
 The section goes right after the "Follow-up experiments" and starved-step cells. Only the
 new cells are executed (in a scratch notebook); archived cells and their outputs are untouched.
@@ -53,11 +53,11 @@ def cells():
              "rows += [f\"| {k} | {v['gpu']} | {v['final_val']:.4f} | {v['step_avg_ms']:.0f} |\" for k, v in sorted(rb['runs'].items())]\n"
              "display(Markdown('\\n'.join(rows)))\n"
              "print('Best lr multipliers (seed 0):', {k: v['lr_mult'] for k, v in rb['best'].items()})\n"
-             "rows = ['| seed | GPU | Muon | rebuilt adaptive | adaptive - Muon |', '|---:|---|---:|---:|---:|']\n"
+             "rows = ['| seed | GPU | Muon | Adaptive-Exact | Adaptive-Exact - Muon |', '|---:|---|---:|---:|---:|']\n"
              "rows += [f\"| {p['seed']} | {p['gpu']} | {p['muon']:.4f} | {p['adapt']:.4f} | {p['diff']:+.4f} |\" for p in rb['paired']]\n"
              "display(Markdown('\\n'.join(rows)))\n"
              "ci = rb['paired_ci']\n"
-             "print(f\"Paired difference (adaptive minus Muon): {ci['mean']:+.4f}, 95% CI [{ci['lower']:+.4f}, {ci['upper']:+.4f}], n={ci['n']}\")\n"
+             "print(f\"Paired difference (Adaptive-Exact minus Muon): {ci['mean']:+.4f}, 95% CI [{ci['lower']:+.4f}, {ci['upper']:+.4f}], n={ci['n']}\")\n"
              "display(Image(filename=str(RB / 'figures' / 'rebuild_lr_sweep.png')))"),
         cell("md", text["alpha"]),
         cell("code",

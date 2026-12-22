@@ -29,7 +29,7 @@ the website or download it.
 
 paper.pdf is the main report with curated appendices containing the saved
 notebook plots, results, and analysis, including negative findings. The
-main text and references occupy 24 pages (appendices start on page 25).
+main text and references occupy 25 pages (appendices start on page 26).
 paper.tex, paper_appendices.tex, the main-text PNG figures, and
 notebook_figures/ are its source materials. Compile from this directory with
 pdflatex paper.tex twice; compilation does not execute notebook cells.
@@ -60,64 +60,74 @@ The confirmation results are pinned to commit
 b490423a817b7d19807a4f20c865b886d808447d; the separate A100 speedrun results
 are pinned to commit 313e8994e0f13c79a6bb36bc4ead74ced1872ea3.
 
+Method names
+------------
+Every artifact uses one name per method: Muon, Muon-RMS, Interp-0.25, Adaptive-Moment
+(the original rule), Adaptive-Exact (the rebuild), NorMuon, and for the exact-SVD
+transforms SVD-Polar, SVD-Momentum, SVD-Interp-alpha, SVD-Clip-c, SVD-ClipLow-c,
+SVD-Top-f, SVD-Bottom-f, SVD-LowRank-f and Power-alpha. Table 1 of paper.pdf (Section 4, "Notation")
+and SUMMARY.md map each name to its update and to the identifiers in the code and result
+files (rms1, interp, a0.25, --alpha adaptive, adaptive, exact Muon, linear alpha, ...).
+Raw result files keep the code identifiers.
+
 Follow-up experiments (December 2026)
 -------------------------------------
-Seven experiments test whether the adaptive pilot lost because of the adaptive rule or
+Seven experiments test whether the Adaptive-Moment pilot lost because of the rule or
 because of its implementation. They are reported in paper.pdf, Section 6 "Retests at
-Muon's Step Scale and Diagnostics of the Adaptive Pilot" and Appendix G "Configurations
+Muon's Step Scale and Diagnostics of the Adaptive-Moment Pilot" and Appendix G "Configurations
 of the Diagnostic and Follow-up Experiments" (source: paper_followup.tex, figures in
 followup_figures/), and in the notebook's section "Follow-up experiments (December
 2026)", inserted after "Final Considerations". The notebook section's cells only read
 saved results and are safe to run. Its source is
 ../../diagnostics/build_notebook_section.py.
 
-- LR-tuned pilot, six-layer model: Muon vs. linear alpha=0.25 with Muon's update scale.
+- LR-tuned pilot, six-layer model: Muon-RMS vs. Interp-0.25 with Muon's update scale.
   Code and results in ../../pilot/.
-- LR-tuned adaptive-alpha pilot, six-layer model: Muon vs. the original adaptive rule
-  (kappa0=10) given Muon's momentum and update scale. Muon wins by +0.373 (95% CI
-  [+0.342, +0.405]); adaptive degrades sharply above lr 1.8e-4. "Muon" here is the
-  pilot's alpha=1 arm (Newton-Schulz renormalized to unit RMS), not train_gpt2.py's
-  exact Muon. Reported in paper.pdf,
-  Section 6.2 "LR-tuned pilot: original adaptive alpha versus Muon", and in the
+- LR-tuned Adaptive-Moment pilot, six-layer model: Muon-RMS (the pilot's alpha=1 arm,
+  Newton-Schulz renormalized to unit RMS) vs. Adaptive-Moment (kappa0=10) given Muon's
+  momentum and update scale. Muon-RMS wins by +0.373 (95% CI [+0.342, +0.405]);
+  Adaptive-Moment degrades sharply above lr 1.8e-4. Reported in paper.pdf,
+  Section 6.2 "LR-tuned pilot: Adaptive-Moment versus Muon-RMS", and in the
   notebook's follow-up section. Code and results in ../../pilot/ (results/adaptive/;
   branch pilot-linear-interp-lr-tuned: code f9656b3, 75129e4; results 8839ba9).
-- Experiments 1-4, 124M model: fixed alpha=1 vs. Muon, exact-SVD validation of the
+- Experiments 1-4, 124M model: Adaptive-Moment at fixed alpha=1 vs. Muon, exact-SVD validation of the
   estimator and polynomial, per-layer kappa-hat/alpha logs, and a matched-warmdown
   rerun. The rerun stopped early at about step 4,850; logs survive through step 4,125.
   Code, raw logs and analysis in ../../diagnostics/ (see diagnostics/README.md and
   diagnostics/RESULTS.md). Commits on branch adaptive-diagnostics: code 3373d51,
   b85a241; offline checks c8faad3; Experiment 1 results 8ffbbf2; Experiment 2-4
   results 501fb4c; pilot cd73bd2.
-- Starved step sizes, six-layer model: does partial whitening (alpha=0.25) beat
-  train_gpt2.py's exact Muon when the matrix learning rate is held low (low fixed rate,
+- Below-optimal learning rates, six-layer model: does Interp-0.25 beat
+  train_gpt2.py's Muon when the matrix learning rate is held low (low fixed rate,
   late-training warmdown, fine-tuning from Muon checkpoints)? Paired seeds with 95%
   intervals. Answer: no. Its gain at low rates is mostly step size and is gone at
   Muon's tuned rate. Reported in paper.pdf, Section 6.7 (source paper_starved.tex,
-  figures followup_figures/starved_*.png), and in the notebook section "Partial
-  whitening at starved step sizes", built by ../../starved/build_notebook_section.py.
+  figures followup_figures/starved_*.png), and in the notebook section "Interp-0.25
+  at below-optimal learning rates", built by ../../starved/build_notebook_section.py.
   Code and results in ../../starved/ (branch starved-step; code 15cdbf6, 9889aae,
   028cd41, 6385813; results 68b1179; figures 075c81e).
 
-Rebuilt adaptive Muon (December 2026)
--------------------------------------
-The adaptive optimizer was rebuilt on Muon's own update path (alpha=1 is Muon; exact
+Adaptive-Exact: adaptive Muon rebuilt (December 2026)
+-----------------------------------------------------
+Adaptive-Exact rebuilds the adaptive optimizer on Muon's own update path (alpha=1 is Muon; exact
 condition number and exact spectral reweighting) and compared with LR-tuned Muon at
 500 steps: +0.435 worse (95% CI [+0.390, +0.479], 3 paired seeds). Reported in paper.pdf,
-Section 7 "Rebuilt Adaptive Muon on Muon's Update Path" (source: paper_rebuild.tex), and in
-the notebook section "Rebuilt adaptive Muon (December 2026)", inserted after the follow-up
-and starved-step sections (source: ../../rebuild/build_notebook_section.py; its cells only read saved
-results). Code, raw logs and analysis: ../../rebuild/ (README.md, RESULTS.md).
+Section 7 "Adaptive-Exact: Adaptive Muon Rebuilt on Muon's Update Path" (source:
+paper_rebuild.tex), and in the notebook section "Adaptive-Exact: adaptive Muon rebuilt on
+Muon's update path (December 2026)", inserted after the follow-up
+and Interp-0.25 sections (source: ../../rebuild/build_notebook_section.py; its cells
+only read saved results). Code, raw logs and analysis: ../../rebuild/ (README.md, RESULTS.md).
 
 Muon variants beyond LLM training (December 2026)
 -------------------------------------------------
 To test whether the language-model conclusions generalize, LR-tuned Muon was compared
-with four variants (rms1, linear interpolation alpha=0.25, the rebuilt adaptive
-optimizer, NorMuon) and each task's usual SGD/AdamW baseline on nine non-LLM tasks:
+with four variants (Muon-RMS, Interp-0.25, Adaptive-Exact, NorMuon) and each task's
+usual SGD/AdamW baseline on nine non-LLM tasks:
 CIFAR-10 (airbench), ImageNet 64x64 (ResNet-18), ViT-B/16 full fine-tuning on CUB-200
 and FGVC-Aircraft, ViT-L/16 LoRA on three VTAB-1k tasks, CIFAR-100 distillation and
 YearPredictionMSD regression. Learning rates were tuned on validation splits; held-out
 seeds were scored on the test sets with paired 95% intervals. Answer: no variant beat
-tuned Muon on any task; the adaptive optimizer lost on all three tasks it ran. Section
+tuned Muon on any task; Adaptive-Exact lost on all three tasks it ran. Section
 8.1 (#sec:beyond-tasks) states each task formally, before the results in Section 8.2
 (#sec:beyond-results): data, model, loss, which parameters each arm trains, and metric;
 the same formulation is in the notebook section and SUMMARY.md. Reported in paper.pdf,
