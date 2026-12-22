@@ -54,7 +54,7 @@ Each module's docstring gives the data source, splits and full recipe.
   BatchNorm, so this changes no function). The SGD baseline uses weight decay instead.
 - CIFAR-10 keeps airbench's Muon settings for every Muon arm: momentum 0.6, 3 Newton-Schulz steps,
   no sqrt(max) scale. The other tasks use train_gpt2.py's settings: momentum 0.95, 5 steps, sqrt(max).
-- `adaptive` re-weights with a float32 eigensolve on the 4090 runs (its float64 is slow); κ always
+- `adaptive` re-weights with a float32 eigensolve on the 4090 runs (its float64 is slow), redoing a call in float64 only if float32 fails to converge; κ always
   comes from float64. `tests/test_beyond_llm.py` checks float32 against float64.
 - `seconds` includes κ logging for `muon` and `adaptive` (a float64 eigensolve every 25 steps), so
   it is an upper bound on their step time.

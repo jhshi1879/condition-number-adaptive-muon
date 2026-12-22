@@ -2,6 +2,7 @@
 import math
 import sys
 import unittest
+from unittest import mock
 
 import torch
 
@@ -130,6 +131,29 @@ class DiagnosticsTests(unittest.TestCase):
         cos = float((r64 * r32).sum() / (r64.norm() * r32.norm()))
         self.assertGreater(cos, 0.999)
         self.assertGreater(exact_kappa(g), 100)
+
+    def test_float32_eigh_failure_falls_back_to_float64(self):
+        torch.manual_seed(0)
+        g, o = torch.randn(8, 12), torch.randn(8, 12)
+        expected = spectral_reweight_eigh(g, o, 0.3)
+        real_eigh = torch.linalg.eigh
+
+        def eigh_fails_in_float32(a):
+            if a.dtype == torch.float32:
+                raise torch.linalg.LinAlgError("failed to converge")
+            return real_eigh(a)
+
+        with mock.patch("torch.linalg.eigh", side_effect=eigh_fails_in_float32):
+            got = spectral_reweight_eigh(g, o, 0.3, dtype=torch.float32)
+        self.assertEqual(got.dtype, o.dtype)
+        self.assertTrue(torch.allclose(got, expected, atol=1e-5))
+
+    def test_float64_eigh_failure_is_raised(self):
+        g, o = torch.randn(8, 12), torch.randn(8, 12)
+        with mock.patch("torch.linalg.eigh", side_effect=torch.linalg.LinAlgError("no")) as eigh:
+            with self.assertRaises(torch.linalg.LinAlgError):
+                spectral_reweight_eigh(g, o, 0.3)
+        self.assertEqual(eigh.call_count, 1)
 
 
 if __name__ == "__main__":

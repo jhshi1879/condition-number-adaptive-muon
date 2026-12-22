@@ -84,12 +84,19 @@ def exact_kappa(g, upper_q=0.95, lower_q=0.05):
 
 def spectral_reweight_eigh(g, o, exponent, eps=1e-7, dtype=torch.float64):
     """rebuild/: o re-weighted by (G G^T)^exponent with G's Gram normalized to spectrum [0, 1];
-    keeps o's Frobenius norm. dtype=float32 is an option for GPUs with slow float64."""
+    keeps o's Frobenius norm. dtype=float32 is an option for GPUs with slow float64; if the
+    float32 eigensolve fails to converge, that one call is redone in float64."""
     x = g.to(dtype)
     x = x / x.norm().clamp_min(eps)
     if x.size(0) > x.size(1):
         x = x.T
-    lam, vecs = torch.linalg.eigh(x @ x.T)
+    try:
+        lam, vecs = torch.linalg.eigh(x @ x.T)
+    except torch.linalg.LinAlgError:
+        if x.dtype == torch.float64:
+            raise
+        x = x.double()
+        lam, vecs = torch.linalg.eigh(x @ x.T)
     lam = (lam / lam[-1].clamp_min(eps)).clamp(0, 1)
     weights = lam.pow(exponent)
     reweight = ((vecs * weights) @ vecs.T).float()
