@@ -22,11 +22,14 @@ condition number κ: α = 1 − log κ₀ / log κ when κ > κ₀ = 10, applied
 After an unfavorable pilot, it asked whether fixed spectral transforms change validation loss
 for a small GPT on FineWeb10B.
 
-**Answer: no variant beats LR-tuned Muon.** Fixed transforms looked good only against their own
-baselines, which had a step size 20–40× too small. Once each method used Muon's step scale and its
-own tuned learning rate, Muon (or Muon-RMS, its unit-RMS rescaling) won every comparison: in GPT pre-training (6-layer and
-124M), at below-optimal learning rates, late in training, in fine-tuning, and on nine non-LLM tasks. We do not
-recommend scaling any of the transforms.
+**Answer: in GPT pre-training no variant beats LR-tuned Muon; outside it, one variant beat Muon on two
+fine-tuning tasks.** Fixed transforms looked good only against their own baselines, which had a step size
+20–40× too small. Once each method used Muon's step scale and its own tuned learning rate, Muon (or Muon-RMS,
+its unit-RMS rescaling) won every comparison in GPT pre-training (6-layer and 124M), at below-optimal learning
+rates and late in training. On nine non-LLM tasks, Adaptive-Exact beat Muon on ViT-B fine-tuning on Aircraft
+(+2.8 points) and ViT-L LoRA on Clevr-count (+5.0), where AdamW also beat Muon, and lost on three small tasks;
+those large-task runs were added after it failed a screen, so the gains are post hoc. No other variant beat
+Muon. We do not recommend scaling any of the transforms for pre-training.
 
 ## Setup
 
@@ -220,23 +223,32 @@ Unless a task says otherwise, $\mu=0.95$ and NS uses 5 steps; SGD baselines use 
 
 Each arm got its own lr tuned on a validation split, then held-out seeds were scored on the official test set.
 The table gives arm minus Muon, signed so that positive is better (accuracy points; years of RMSE
-for regression). ▲/▽ marks an interval above/below zero.
+for regression). ▲/▽ marks an interval above/below zero; † a degenerate interval (both ImageNet seeds gave
+the same difference), counted as a tie. Adaptive-Exact failed the screen on CIFAR-10 and regression; its six
+large-task results were added afterwards, under the same protocol, to complete the comparison.
 
 | task (baseline) | Muon | baseline | Muon-RMS | Interp-0.25 | NorMuon | Adaptive-Exact |
 |---|---:|---:|---:|---:|---:|---:|
 | CIFAR-10, airbench, 8 ep (SGD) | 92.6 | −3.4▽ | −0.1 | −0.7▽ | −0.0 | −1.7▽ |
-| ImageNet 64², ResNet-18 (SGD) | 55.0 | −0.6 | −0.0 | −0.2 | −0.1 | — |
-| ViT-B/16 FT, CUB-200 (AdamW) | 89.6 | −0.2 | +0.0 | −3.0▽ | −0.3▽ | — |
-| ViT-B/16 FT, Aircraft (AdamW) | 78.9 | +2.4▲ | +0.0 | +0.3 | +0.2 | — |
-| ViT-L/16 LoRA, CIFAR-100 (AdamW) | 74.0 | −2.5 | −1.8 | +2.1 | +1.1 | — |
-| ViT-L/16 LoRA, RESISC45 (AdamW) | 88.8 | −2.6▽ | −0.4 | +0.1 | −0.7 | — |
-| ViT-L/16 LoRA, Clevr-count (AdamW) | 63.5 | +7.2▲ | −1.2 | +3.5 | −7.7▽ | — |
+| ImageNet 64², ResNet-18 (SGD) | 55.0 | −0.6 | −0.0 | −0.2 | −0.1† | −0.8 |
+| ViT-B/16 FT, CUB-200 (AdamW) | 89.6 | −0.2 | +0.0 | −3.0▽ | −0.3▽ | +0.2 |
+| ViT-B/16 FT, Aircraft (AdamW) | 78.9 | +2.4▲ | +0.0 | +0.3 | +0.2 | +2.8▲ |
+| ViT-L/16 LoRA, CIFAR-100 (AdamW) | 74.0 | −2.5 | −1.8 | +2.1 | +1.1 | +0.7 |
+| ViT-L/16 LoRA, RESISC45 (AdamW) | 88.8 | −2.6▽ | −0.4 | +0.1 | −0.7 | +0.0 |
+| ViT-L/16 LoRA, Clevr-count (AdamW) | 63.5 | +7.2▲ | −1.2 | +3.5 | −7.7▽ | +5.0▲ |
 | KD ResNet32×4→8×4, CIFAR-100 (SGD) | 73.1 | −1.0 | +0.3 | +0.2 | −0.1 | −1.3▽ |
 | MLP regression, YearPredictionMSD (AdamW) | 10.09 | +0.90▲ | +0.05 | −0.08▽ | −0.07▽ | −0.11▽ |
 
-No variant beat tuned Muon on any task. Muon-RMS tied everywhere. Adaptive-Exact lost on all three
-tasks it ran and was screened out of the large tasks. Interp-0.25's largest estimates are in LoRA, but no
-interval excludes zero with three seeds: that is a lead for a larger test, not a finding.
+Adaptive-Exact is the only variant that beat tuned Muon anywhere: Aircraft +2.8 [+1.5, +4.0] and Clevr-count
++5.0 [+1.5, +8.5], the two classification tasks where AdamW also beat Muon. Against AdamW it tied on Aircraft
+(+0.3) and lost on Clevr-count (−2.2), and it beat AdamW on LoRA CIFAR-100 (+3.3) and RESISC45 (+2.6). It lost on
+CIFAR-10, distillation and regression. Its exponent moved far from Muon in fine-tuning (median per-matrix mean α
+0.58 in ViT-B, 0.02–0.07 for LoRA factors; α=1 is Muon), but α was as small on CIFAR-10, where it lost, so the data
+say where it helped, not why. With 36 variant–task comparisons and post-hoc runs, this is a lead for a
+test with more seeds on transfer tasks chosen in advance, not a finding. Muon-RMS tied everywhere. Interp-0.25's
+largest estimates are in LoRA, but no interval excludes zero with three seeds. In full ViT-B fine-tuning,
+Adaptive-Exact's float32 eigensolve failed to converge at the two largest tuning rates; such a call is now redone
+in float64 (`ec2b35a`).
 
 ## Limitations
 
@@ -255,7 +267,7 @@ See report Section 9 for the full list.
 | Exp 1–4 | `diagnostics/` | Sec 6.3–6.5 | `3373d51`, `b85a241`, `c8faad3`, `8ffbbf2`, `501fb4c` |
 | Interp-0.25 at low learning rates | `starved/` | Sec 6.7 | `15cdbf6`, `68b1179` |
 | Adaptive-Exact | `rebuild/` | Sec 7 | `c736193`, `ce76d84`, `9d83600`, `5f8d3cb` |
-| beyond LLM | `beyond_llm/` | Sec 8 | `d683382`, `8057d6e`, `ebc7579` |
+| beyond LLM | `beyond_llm/` | Sec 8 | `d683382`, `8057d6e`, `ebc7579`; Adaptive-Exact on the large tasks `ec2b35a`, `cfd5196`, `8295ff7` |
 
 Rebuild the report with `pdflatex paper.tex` (twice) in this folder. The notebook's December
 sections are built by the `build_notebook_section.py` scripts in `diagnostics/`, `starved/`,

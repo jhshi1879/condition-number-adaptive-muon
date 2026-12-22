@@ -126,8 +126,12 @@ usual SGD/AdamW baseline on nine non-LLM tasks:
 CIFAR-10 (airbench), ImageNet 64x64 (ResNet-18), ViT-B/16 full fine-tuning on CUB-200
 and FGVC-Aircraft, ViT-L/16 LoRA on three VTAB-1k tasks, CIFAR-100 distillation and
 YearPredictionMSD regression. Learning rates were tuned on validation splits; held-out
-seeds were scored on the test sets with paired 95% intervals. Answer: no variant beat
-tuned Muon on any task; Adaptive-Exact lost on all three tasks it ran. Section
+seeds were scored on the test sets with paired 95% intervals. Answer: Adaptive-Exact
+beat tuned Muon on ViT-B fine-tuning on Aircraft (+2.8 points) and ViT-L LoRA on
+Clevr-count (+5.0), where AdamW also beat Muon, tied on four tasks and lost on CIFAR-10,
+distillation and regression; it failed the CIFAR-10/regression screen, and its six
+large-task runs were added afterwards to complete the comparison, so the two gains are
+post hoc. No other variant beat Muon on any task. Section
 8.1 (#sec:beyond-tasks) states each task formally, before the results in Section 8.2
 (#sec:beyond-results): data, model, loss, which parameters each arm trains, and metric;
 the same formulation is in the notebook section and SUMMARY.md. Reported in paper.pdf,
@@ -138,7 +142,9 @@ after the rebuild section (source: ../../beyond_llm/build_notebook_section.py; i
 only read saved results). Code, results and logs: ../../beyond_llm/ (README.md,
 RESULTS.md, results/run1/). Commits on branch beyond-llm: code d683382, 2d38e0b,
 25da66d; fixes 0471f81 (distillation teacher load), 1d4c999 (CIFAR-10 fp32 loss);
-results 197c9d3, f8165f5, 62c1b5f, 31f8976, 8057d6e.
+results 197c9d3, f8165f5, 62c1b5f, 31f8976, 8057d6e. Adaptive-Exact on the six large
+tasks, on main: fix ec2b35a (float64 retry of a failed float32 eigensolve), results
+cfd5196, 8295ff7.
 
 Rebuild paper.pdf with
 pdflatex paper.tex (twice). analysis_training_runs_final.pdf was regenerated with

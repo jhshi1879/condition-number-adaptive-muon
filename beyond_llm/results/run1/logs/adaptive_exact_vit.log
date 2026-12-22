@@ -1,0 +1,167 @@
+[finetune-cub] tune adaptive lr=5e-06 seed=0
+  -> accuracy 0.8681135225375626 (937 s)
+[finetune-cub] tune adaptive lr=1e-05 seed=0
+  -> accuracy 0.8447412353923205 (937 s)
+[finetune-cub] tune adaptive lr=2e-05 seed=0
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/workspace/repo/beyond_llm/sweep.py", line 159, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "/workspace/repo/beyond_llm/sweep.py", line 138, in main
+    best[arm] = tune_arm(task, ctx, args, key, arm)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/repo/beyond_llm/sweep.py", line 100, in tune_arm
+    results[lr] = [run(task, ctx, args, key, "tune", arm, lr, s) for s in seeds]
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/repo/beyond_llm/sweep.py", line 69, in run
+    result = task.run_trial(ctx, arm, lr, seed, stage)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/repo/beyond_llm/tasks/finetune.py", line 83, in run_trial
+    return vit_common.train_and_eval(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/repo/beyond_llm/tasks/vit_common.py", line 97, in train_and_eval
+    opt.step()
+  File "/usr/local/lib/python3.12/dist-packages/torch/optim/optimizer.py", line 516, in wrapper
+    out = func(*args, **kwargs)
+          ^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/dist-packages/torch/utils/_contextlib.py", line 120, in decorate_context
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/repo/beyond_llm/optim.py", line 197, in step
+    u = torch.cat([self._block_update(p, state, i, b, group["ns_steps"])
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/repo/beyond_llm/optim.py", line 170, in _block_update
+    return spectral_reweight_eigh(g, o, (1 - alphas[i]) / 2, dtype=self.eigh_dtype)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/repo/beyond_llm/optim.py", line 92, in spectral_reweight_eigh
+    lam, vecs = torch.linalg.eigh(x @ x.T)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^
+torch._C._LinAlgError: linalg.eigh: The algorithm failed to converge because the input matrix is ill-conditioned or has too many repeated eigenvalues (error code: 1).
+[finetune-aircraft] tune adaptive lr=5e-06 seed=0
+  -> accuracy 0.7221722172217222 (587 s)
+[finetune-aircraft] tune adaptive lr=1e-05 seed=0
+  -> accuracy 0.7167716771677167 (588 s)
+[finetune-aircraft] tune adaptive lr=2e-05 seed=0
+  -> accuracy 0.7026702670267027 (588 s)
+[finetune-aircraft] tune adaptive lr=4e-05 seed=0
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/workspace/repo/beyond_llm/sweep.py", line 159, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "/workspace/repo/beyond_llm/sweep.py", line 138, in main
+    best[arm] = tune_arm(task, ctx, args, key, arm)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/repo/beyond_llm/sweep.py", line 100, in tune_arm
+    results[lr] = [run(task, ctx, args, key, "tune", arm, lr, s) for s in seeds]
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/repo/beyond_llm/sweep.py", line 69, in run
+    result = task.run_trial(ctx, arm, lr, seed, stage)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/repo/beyond_llm/tasks/finetune.py", line 83, in run_trial
+    return vit_common.train_and_eval(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/repo/beyond_llm/tasks/vit_common.py", line 97, in train_and_eval
+    opt.step()
+  File "/usr/local/lib/python3.12/dist-packages/torch/optim/optimizer.py", line 516, in wrapper
+    out = func(*args, **kwargs)
+          ^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/dist-packages/torch/utils/_contextlib.py", line 120, in decorate_context
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/repo/beyond_llm/optim.py", line 197, in step
+    u = torch.cat([self._block_update(p, state, i, b, group["ns_steps"])
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/repo/beyond_llm/optim.py", line 170, in _block_update
+    return spectral_reweight_eigh(g, o, (1 - alphas[i]) / 2, dtype=self.eigh_dtype)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/repo/beyond_llm/optim.py", line 92, in spectral_reweight_eigh
+    lam, vecs = torch.linalg.eigh(x @ x.T)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^
+torch._C._LinAlgError: linalg.eigh: The algorithm failed to converge because the input matrix is ill-conditioned or has too many repeated eigenvalues (error code: 1).
+[lora-cifar] tune adaptive lr=0.000125 seed=0
+  -> accuracy 0.79 (196 s)
+[lora-cifar] tune adaptive lr=0.00025 seed=0
+  -> accuracy 0.67 (196 s)
+[lora-cifar] tune adaptive lr=0.0005 seed=0
+  -> accuracy 0.51 (196 s)
+[lora-cifar] tune adaptive lr=0.001 seed=0
+  -> accuracy 0.005 (195 s)
+[lora-cifar] tune adaptive lr=6.25e-05 seed=0
+  -> accuracy 0.79 (196 s)
+[lora-cifar] heldout adaptive lr=0.000125 seed=1000
+  -> accuracy 0.7354 (304 s)
+[lora-cifar] heldout adaptive lr=0.000125 seed=1001
+  -> accuracy 0.7535 (304 s)
+[lora-cifar] heldout adaptive lr=0.000125 seed=1002
+  -> accuracy 0.7525 (304 s)
+{"task": "lora-cifar", "best_lr": {"adaptive": 0.000125}}
+[lora-resisc45] tune adaptive lr=0.000125 seed=0
+  -> accuracy 0.86 (196 s)
+[lora-resisc45] tune adaptive lr=0.00025 seed=0
+  -> accuracy 0.845 (196 s)
+[lora-resisc45] tune adaptive lr=0.0005 seed=0
+  -> accuracy 0.85 (196 s)
+[lora-resisc45] tune adaptive lr=0.001 seed=0
+  -> accuracy 0.035 (195 s)
+[lora-resisc45] tune adaptive lr=6.25e-05 seed=0
+  -> accuracy 0.93 (196 s)
+[lora-resisc45] tune adaptive lr=3.125e-05 seed=0
+  -> accuracy 0.89 (196 s)
+[lora-resisc45] heldout adaptive lr=6.25e-05 seed=1000
+  -> accuracy 0.8890476190476191 (281 s)
+[lora-resisc45] heldout adaptive lr=6.25e-05 seed=1001
+  -> accuracy 0.8860317460317461 (281 s)
+[lora-resisc45] heldout adaptive lr=6.25e-05 seed=1002
+  -> accuracy 0.8895238095238095 (281 s)
+{"task": "lora-resisc45", "best_lr": {"adaptive": 6.25e-05}}
+[lora-clevr_count] tune adaptive lr=0.000125 seed=0
+  -> accuracy 0.58 (196 s)
+[lora-clevr_count] tune adaptive lr=0.00025 seed=0
+  -> accuracy 0.5 (196 s)
+[lora-clevr_count] tune adaptive lr=0.0005 seed=0
+  -> accuracy 0.465 (196 s)
+[lora-clevr_count] tune adaptive lr=0.001 seed=0
+  -> accuracy 0.14 (195 s)
+[lora-clevr_count] tune adaptive lr=6.25e-05 seed=0
+  -> accuracy 0.64 (196 s)
+[lora-clevr_count] tune adaptive lr=3.125e-05 seed=0
+  -> accuracy 0.645 (196 s)
+WARNING [lora-clevr_count] adaptive: best lr 3.125e-05 is still at the grid edge
+[lora-clevr_count] heldout adaptive lr=3.125e-05 seed=1000
+  -> accuracy 0.6858666666666666 (333 s)
+[lora-clevr_count] heldout adaptive lr=3.125e-05 seed=1001
+  -> accuracy 0.6868666666666666 (333 s)
+[lora-clevr_count] heldout adaptive lr=3.125e-05 seed=1002
+  -> accuracy 0.6826 (333 s)
+{"task": "lora-clevr_count", "best_lr": {"adaptive": 3.125e-05}}
+[finetune-cub] tune adaptive lr=2e-05 seed=0
+  -> accuracy 0.8180300500834724 (942 s)
+[finetune-cub] tune adaptive lr=4e-05 seed=0
+  -> accuracy 0.7913188647746243 (943 s)
+[finetune-cub] tune adaptive lr=2.5e-06 seed=0
+  -> accuracy 0.8864774624373957 (938 s)
+[finetune-cub] tune adaptive lr=1.25e-06 seed=0
+  -> accuracy 0.8914858096828047 (938 s)
+WARNING [finetune-cub] adaptive: best lr 1.25e-06 is still at the grid edge
+[finetune-cub] heldout adaptive lr=1.25e-06 seed=1000
+  -> accuracy 0.8969623748705557 (1044 s)
+[finetune-cub] heldout adaptive lr=1.25e-06 seed=1001
+  -> accuracy 0.9016223679668622 (1047 s)
+[finetune-cub] heldout adaptive lr=1.25e-06 seed=1002
+  -> accuracy 0.8954090438384535 (1045 s)
+{"task": "finetune-cub", "best_lr": {"adaptive": 1.25e-06}}
+[finetune-aircraft] tune adaptive lr=4e-05 seed=0
+  -> accuracy 0.6906690669066907 (590 s)
+[finetune-aircraft] tune adaptive lr=2.5e-06 seed=0
+  -> accuracy 0.7182718271827183 (587 s)
+[finetune-aircraft] heldout adaptive lr=5e-06 seed=1000
+  -> accuracy 0.8187818781878188 (1172 s)
+[finetune-aircraft] heldout adaptive lr=5e-06 seed=1001
+  -> accuracy 0.819081908190819 (1169 s)
+[finetune-aircraft] heldout adaptive lr=5e-06 seed=1002
+  -> accuracy 0.8133813381338134 (1172 s)
+{"task": "finetune-aircraft", "best_lr": {"adaptive": 5e-06}}

@@ -77,4 +77,4 @@ Data goes to `$BEYOND_DATA` (default `data/beyond_llm`) on first use. Smoke-test
 
 ## Results
 
-No variant beat LR-tuned Muon on any of the nine tasks. See [RESULTS.md](RESULTS.md) for the table, what was run, the incidents and fixes, and the caveats. See [results/run1/report.md](results/run1/report.md) for per-task details.
+Only Adaptive-Exact (`adaptive`) beat LR-tuned Muon on any task: Aircraft fine-tuning and Clevr-count LoRA, where AdamW also beat Muon. Those runs were added after it failed the screen, so the gains are post hoc. See [RESULTS.md](RESULTS.md) for the table, what was run, the incidents and fixes, and the caveats. See [results/run1/report.md](results/run1/report.md) for per-task details.

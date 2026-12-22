@@ -4,18 +4,18 @@ task (baseline) & Muon & $n$ & baseline & Muon-RMS & Interp-0.25 & NorMuon & Ada
 \midrule
 CIFAR-10, airbench net, 8 ep. (SGD) & 92.6 & 5 & $-3.4^{\triangledown}$ & $-0.1$ & $-0.7^{\triangledown}$ & $-0.0$ & $-1.7^{\triangledown}$\\
  & & & {\scriptsize [$-4.4, -2.5$]} & {\scriptsize [$-0.2, +0.1$]} & {\scriptsize [$-1.0, -0.4$]} & {\scriptsize [$-0.4, +0.3$]} & {\scriptsize [$-2.1, -1.4$]}\\[2pt]
-ImageNet $64^2$, ResNet-18, 16 ep. (SGD) & 55.0 & 2 & $-0.6$ & $-0.0$ & $-0.2$ & $-0.1^{\dagger}$ & ---\\
- & & & {\scriptsize [$-3.2, +2.1$]} & {\scriptsize [$-0.9, +0.9$]} & {\scriptsize [$-1.9, +1.4$]} & {\scriptsize [$-0.1, -0.1$]} & \\[2pt]
-ViT-B/16 full FT, CUB-200 (AdamW) & 89.6 & 3 & $-0.2$ & $+0.0$ & $-3.0^{\triangledown}$ & $-0.3^{\triangledown}$ & ---\\
- & & & {\scriptsize [$-0.6, +0.2$]} & {\scriptsize [$-0.6, +0.6$]} & {\scriptsize [$-3.3, -2.6$]} & {\scriptsize [$-0.5, -0.1$]} & \\[2pt]
-ViT-B/16 full FT, Aircraft (AdamW) & 78.9 & 3 & $+2.4^{\blacktriangle}$ & $+0.0$ & $+0.3$ & $+0.2$ & ---\\
- & & & {\scriptsize [$+1.5, +3.4$]} & {\scriptsize [$-0.7, +0.8$]} & {\scriptsize [$-1.6, +2.3$]} & {\scriptsize [$-2.1, +2.5$]} & \\[2pt]
-ViT-L/16 LoRA, VTAB CIFAR-100 (AdamW) & 74.0 & 3 & $-2.5$ & $-1.8$ & $+2.1$ & $+1.1$ & ---\\
- & & & {\scriptsize [$-5.5, +0.4$]} & {\scriptsize [$-9.4, +5.7$]} & {\scriptsize [$-1.2, +5.4$]} & {\scriptsize [$-3.0, +5.3$]} & \\[2pt]
-ViT-L/16 LoRA, VTAB RESISC45 (AdamW) & 88.8 & 3 & $-2.6^{\triangledown}$ & $-0.4$ & $+0.1$ & $-0.7$ & ---\\
- & & & {\scriptsize [$-3.5, -1.7$]} & {\scriptsize [$-2.1, +1.4$]} & {\scriptsize [$-0.9, +1.1$]} & {\scriptsize [$-1.6, +0.2$]} & \\[2pt]
-ViT-L/16 LoRA, VTAB Clevr-count (AdamW) & 63.5 & 3 & $+7.2^{\blacktriangle}$ & $-1.2$ & $+3.5$ & $-7.7^{\triangledown}$ & ---\\
- & & & {\scriptsize [$+3.0, +11.5$]} & {\scriptsize [$-4.1, +1.7$]} & {\scriptsize [$-0.9, +7.8$]} & {\scriptsize [$-13.3, -2.0$]} & \\[2pt]
+ImageNet $64^2$, ResNet-18, 16 ep. (SGD) & 55.0 & 2 & $-0.6$ & $-0.0$ & $-0.2$ & $-0.1^{\dagger}$ & $-0.8$\\
+ & & & {\scriptsize [$-3.2, +2.1$]} & {\scriptsize [$-0.9, +0.9$]} & {\scriptsize [$-1.9, +1.4$]} & {\scriptsize [$-0.1, -0.1$]} & {\scriptsize [$-2.2, +0.5$]}\\[2pt]
+ViT-B/16 full FT, CUB-200 (AdamW) & 89.6 & 3 & $-0.2$ & $+0.0$ & $-3.0^{\triangledown}$ & $-0.3^{\triangledown}$ & $+0.2$\\
+ & & & {\scriptsize [$-0.6, +0.2$]} & {\scriptsize [$-0.6, +0.6$]} & {\scriptsize [$-3.3, -2.6$]} & {\scriptsize [$-0.5, -0.1$]} & {\scriptsize [$-0.4, +0.8$]}\\[2pt]
+ViT-B/16 full FT, Aircraft (AdamW) & 78.9 & 3 & $+2.4^{\blacktriangle}$ & $+0.0$ & $+0.3$ & $+0.2$ & $+2.8^{\blacktriangle}$\\
+ & & & {\scriptsize [$+1.5, +3.4$]} & {\scriptsize [$-0.7, +0.8$]} & {\scriptsize [$-1.6, +2.3$]} & {\scriptsize [$-2.1, +2.5$]} & {\scriptsize [$+1.5, +4.0$]}\\[2pt]
+ViT-L/16 LoRA, VTAB CIFAR-100 (AdamW) & 74.0 & 3 & $-2.5$ & $-1.8$ & $+2.1$ & $+1.1$ & $+0.7$\\
+ & & & {\scriptsize [$-5.5, +0.4$]} & {\scriptsize [$-9.4, +5.7$]} & {\scriptsize [$-1.2, +5.4$]} & {\scriptsize [$-3.0, +5.3$]} & {\scriptsize [$-1.7, +3.2$]}\\[2pt]
+ViT-L/16 LoRA, VTAB RESISC45 (AdamW) & 88.8 & 3 & $-2.6^{\triangledown}$ & $-0.4$ & $+0.1$ & $-0.7$ & $+0.0$\\
+ & & & {\scriptsize [$-3.5, -1.7$]} & {\scriptsize [$-2.1, +1.4$]} & {\scriptsize [$-0.9, +1.1$]} & {\scriptsize [$-1.6, +0.2$]} & {\scriptsize [$-0.5, +0.6$]}\\[2pt]
+ViT-L/16 LoRA, VTAB Clevr-count (AdamW) & 63.5 & 3 & $+7.2^{\blacktriangle}$ & $-1.2$ & $+3.5$ & $-7.7^{\triangledown}$ & $+5.0^{\blacktriangle}$\\
+ & & & {\scriptsize [$+3.0, +11.5$]} & {\scriptsize [$-4.1, +1.7$]} & {\scriptsize [$-0.9, +7.8$]} & {\scriptsize [$-13.3, -2.0$]} & {\scriptsize [$+1.5, +8.5$]}\\[2pt]
 KD ResNet32x4$\to$8x4, CIFAR-100 (SGD) & 73.1 & 3 & $-1.0$ & $+0.3$ & $+0.2$ & $-0.1$ & $-1.3^{\triangledown}$\\
  & & & {\scriptsize [$-2.3, +0.2$]} & {\scriptsize [$-1.5, +2.1$]} & {\scriptsize [$-1.3, +1.7$]} & {\scriptsize [$-1.4, +1.2$]} & {\scriptsize [$-2.4, -0.3$]}\\[2pt]
 MLP regression, YearPredictionMSD (AdamW) & 10.09 & 5 & $+0.90^{\blacktriangle}$ & $+0.05$ & $-0.08^{\triangledown}$ & $-0.07^{\triangledown}$ & $-0.11^{\triangledown}$\\

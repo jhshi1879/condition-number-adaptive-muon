@@ -39,6 +39,17 @@ Muon's momentum, Newton–Schulz output and step scale. It reweights each block'
 by +0.435 (95% CI [+0.390, +0.479], 3 paired seeds). Results are in [rebuild/RESULTS.md](rebuild/RESULTS.md),
 the final report (Section 7) and the final notebook. Branch `adaptive-rebuild`.
 
+## Muon variants beyond LLM training (December 2026)
+
+[beyond_llm/](beyond_llm/README.md) compares LR-tuned Muon with Muon-RMS, Interp-0.25, Adaptive-Exact and
+NorMuon, and each task's SGD/AdamW baseline, on nine non-LLM tasks (CIFAR-10, ImageNet 64x64, ViT-B/16 full
+fine-tuning on CUB-200 and Aircraft, ViT-L/16 LoRA on three VTAB-1k tasks, CIFAR-100 distillation,
+YearPredictionMSD regression), with per-arm LR tuning and held-out seeds. Only Adaptive-Exact beat Muon on any
+task: Aircraft (+2.8 points) and Clevr-count (+5.0), where AdamW also beat Muon. It had failed the CIFAR-10 and
+regression screen, and its six large-task runs were added afterwards to complete the comparison, so these
+gains are post hoc. Results are in [beyond_llm/RESULTS.md](beyond_llm/RESULTS.md), the final report (Section 8)
+and the final notebook.
+
 ## Training
 
 Use Python 3.10 or later, NumPy, and a CUDA-enabled PyTorch 2.x installation with `torch.compile` support. Install PyTorch using the instructions for your CUDA environment. The trainers require NVIDIA GPUs, NCCL, and `torchrun`; they do not run on CPU or macOS GPU.

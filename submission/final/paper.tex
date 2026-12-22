@@ -39,8 +39,12 @@ exact-SVD form beat its own reference in earlier paired comparisons), lost to
 Muon-RMS by 0.052; the other transforms were not retested. Interp-0.25 helped
 only at learning rates below the optimum, mostly by enlarging the step. On nine non-LLM
 tasks (image classification, full and LoRA fine-tuning of vision transformers,
-distillation and regression), no variant beat LR-tuned Muon. We find no evidence
-that adapting the degree of orthogonalization improves on Muon at these scales.
+distillation and regression), Adaptive-Exact, run on the six large tasks only after it had failed
+a two-task screen, beat LR-tuned Muon on ViT-B fine-tuning on FGVC-Aircraft (+2.8 points) and
+ViT-L LoRA on Clevr-count (+5.0), the two classification tasks where AdamW also beat Muon, and lost on
+three small tasks; no other variant beat Muon on any task. We find no evidence
+that adapting the degree of orthogonalization improves on Muon in GPT pre-training at these scales;
+the two fine-tuning gains are post hoc and need confirmation.
 \end{abstract}
 
 \section{Overview}
@@ -55,9 +59,9 @@ the power transforms were not retested. Given the same scale and its own tuned
 learning rate, Adaptive-Moment loses to Muon-RMS by 0.37 in the six-layer model.
 Interp-0.25 helps only below the tuned learning rate and loses to Muon once
 Muon's rate is tuned (Section~\ref{sec:starved}). Adaptive-Exact, rebuilt on
-Muon's own update path, still loses to tuned Muon (Section~\ref{sec:rebuild}), and on
-nine vision, distillation and regression tasks no variant beats tuned Muon
-(Section~\ref{sec:beyond}).
+Muon's own update path, still loses to tuned Muon (Section~\ref{sec:rebuild}). On
+nine vision, distillation and regression tasks, the only variant that beats tuned Muon anywhere is
+Adaptive-Exact, on two fine-tuning tasks where AdamW also beats Muon (Section~\ref{sec:beyond}).
 
 \section{Contributions and Organization}
 \begin{itemize}
@@ -542,12 +546,15 @@ transform), left a gap of
 $+0.435$ [$+0.390$, $+0.479$] to LR-tuned Muon at 500 steps. This gap is not explained by the
 confounds identified in Section~\ref{sec:followup}; it reflects the rule as specified
 ($\kappa_0=10$, 95/5 percentile ratio) at 124M parameters and 500 steps.
-The same holds beyond language modelling: across nine image-classification, fine-tuning,
-distillation and regression tasks, no variant beat LR-tuned Muon. Adaptive-Exact
-lost on all three tasks it ran, and Interp-0.25's largest positive estimates (LoRA
+Beyond language modelling, across nine image-classification, fine-tuning,
+distillation and regression tasks, Adaptive-Exact lost on CIFAR-10, distillation and regression,
+tied on four tasks, and beat LR-tuned Muon on Aircraft full fine-tuning and Clevr-count LoRA, where
+AdamW also beat Muon; it was run on the large tasks only after failing the screen, so these two gains
+are post hoc. No other variant beat Muon, and Interp-0.25's largest positive estimates (LoRA
 fine-tuning) are not significant.
-We therefore do not recommend scaling up any of
-these transforms, and we claim no optimizer advantage over Muon or AdamW.
+We therefore do not recommend scaling up any of these transforms for pre-training. Adaptive-Exact on
+fine-tuning is a lead to confirm with more seeds and tasks chosen in advance; it matched or trailed
+AdamW on the two tasks it won, so we claim no optimizer advantage over AdamW.
 
 \section*{Project repository and AI assistance}
 Project repository:
